@@ -30,6 +30,28 @@ const dayKey = () => new Date().toISOString().slice(0, 10);
 function hashStr(t) { let h = 2166136261; for (let i = 0; i < t.length; i++) { h ^= t.charCodeAt(i); h = Math.imul(h, 16777619); } return h >>> 0; }
 const DAILY_MUTS = [{ n: 'Glass cannons: 30% less enemy health, 30% more enemies', hp: 0.7, cnt: 1.3 }, { n: 'Tough hides: +50% enemy health', hp: 1.5 }, { n: 'Sprinters: enemies move 25% faster', spd: 1.25 }, { n: 'Swarm: 40% more enemies', cnt: 1.4 }];
 const dailyCfg = () => { const h = hashStr(dayKey()), maps = Object.keys(MAPS); return { day: dayKey(), seed: h, map: maps[h % maps.length], mut: DAILY_MUTS[(h >>> 5) % DAILY_MUTS.length] }; };
+const CH_POOL = [
+  { id: 'k50', n: 'Get 50 kills in one run', t: 50, m: (s) => s.kills, rw: 40 },
+  { id: 'k120', n: 'Get 120 kills in one run', t: 120, m: (s) => s.kills, rw: 80 },
+  { id: 'h15', n: 'Land 15 headshots in one run', t: 15, m: (s) => s.headshots, rw: 50 },
+  { id: 'w6', n: 'Reach wave 6', t: 6, m: (s) => s.wave, rw: 40 },
+  { id: 'w10', n: 'Reach wave 10', t: 10, m: (s) => s.wave, rw: 90 },
+  { id: 'c12', n: 'Reach a 12x combo', t: 12, m: (s) => s.bestCombo, rw: 50 },
+  { id: 'boss1', n: 'Defeat a boss', t: 1, m: (s) => s.bossKills || 0, rw: 60 },
+  { id: 'sc5k', n: 'Score 5,000 in one run', t: 5000, m: (s) => s.score, rw: 70 }
+];
+const dailyCh = () => { const h = hashStr(dayKey() + 'ch'); const picks = []; for (let i = 0; picks.length < 3 && i < 30; i += 5) { const c = CH_POOL[(h >>> i) % CH_POOL.length]; if (picks.indexOf(c) < 0) picks.push(c); } return picks; };
+function chProgress() {
+  const day = dayKey(); if (!save.meta.ch || save.meta.ch.day !== day) save.meta.ch = { day, prog: {}, done: {} };
+  const ch = save.meta.ch; let gained = 0;
+  for (const c of dailyCh()) {
+    if (ch.done[c.id]) continue;
+    const v = c.m(state) || 0;
+    ch.prog[c.id] = Math.max(ch.prog[c.id] || 0, Math.min(c.t, v));
+    if (v >= c.t) { ch.done[c.id] = 1; gained += c.rw; save.meta.cores += c.rw; toast('Challenge complete: ' + c.n + ' (+' + c.rw + ' cores)'); }
+  }
+  persist(); return gained;
+}
 let _rs = 0; function rnd() { if (!isDaily()) return Math.random(); _rs = (_rs + 0x6D2B79F5) | 0; let t = Math.imul(_rs ^ (_rs >>> 15), 1 | _rs); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }
 const ACHX = {};
 const ACH = [
@@ -1427,7 +1449,7 @@ function killCredit(pos, boss) {
   updateHud();
 }
 function onKill(e, head) {
-  if (e.type === 'boss') ACHX.boss = 1;
+  if (e.type === 'boss') { ACHX.boss = 1; state.bossKills = (state.bossKills || 0) + 1; }
   state.kills++; state.combo++; state.comboT = 4; state.bestCombo = Math.max(state.bestCombo, state.combo); if (head) state.headshots++;
   if (!isPvp() && !isTeams()) { if (NET.mode === 'host' && CURSRC) netTo(CURSRC, { t: 'killcred', b: e.type === 'boss' ? 1 : 0, x: r2(e.root.position.x), z: r2(e.root.position.z) }); else killCredit(e.root.position, e.type === 'boss'); }
   recEv('k', e.root.position.x * 10, e.root.position.z * 10); const pts = Math.round(e.T.score * (head ? 1.5 : 1) * comboMult()); state.score += pts;
@@ -1450,10 +1472,10 @@ function showMenu(title, text, btn, fresh) {
 }
 function endGame(win) {
   if (state.over) return; if (NET.mode === 'host') netBroadcast({ t: 'over', win, w: state.wave, sc: state.score, rows: sbRows() }); state.over = true; state.alive = false; state.phase = 'over'; setZoom(false); if (document.exitPointerLock) document.exitPointerLock(); tc.fire = false; mouseDown = false; setMusic(false); sfx(win ? 'win' : 'lose');
-  const newHi = state.score > save.hi; save.hi = Math.max(save.hi, state.score); save.bestWave = Math.max(save.bestWave, win ? MAX_WAVE : state.wave); save.kills += state.kills; save.games++; if (win) save.wins++; save.bestCombo = Math.max(save.bestCombo, state.bestCombo); if (win) { ACHX.win = 1; if (settings.diff === 'nightmare') ACHX.nm = 1; if (isDaily()) ACHX.daily = 1; if (isRush()) ACHX.rush = 1; } checkAch(); const _cores = awardCores(win, state.wave, state.score);
+  const newHi = state.score > save.hi; save.hi = Math.max(save.hi, state.score); save.bestWave = Math.max(save.bestWave, win ? MAX_WAVE : state.wave); save.kills += state.kills; save.games++; if (win) save.wins++; save.bestCombo = Math.max(save.bestCombo, state.bestCombo); if (win) { ACHX.win = 1; if (settings.diff === 'nightmare') ACHX.nm = 1; if (isDaily()) ACHX.daily = 1; if (isRush()) ACHX.rush = 1; } checkAch(); const _cores = awardCores(win, state.wave, state.score); const _chC = chProgress();
   if (REC) { save.meta.replay = { v: 1, map: REC.map, mode: REC.mode, diff: REC.diff, cls: REC.cls, score: state.score, kills: state.kills, wave: state.wave, time: Math.round(state.time), s: REC.s, e: REC.e }; REC = null; persist(); }
   const acc = state.shots ? Math.round(state.hits / state.shots * 100) : 0, mins = Math.floor(state.time / 60), secs = Math.floor(state.time % 60);
-  showMenu(win ? (isStory() ? 'CAMPAIGN COMPLETE' : isDefense() ? 'BASE HELD' : 'VICTORY') : (isDefense() && state.coreHp <= 0 ? 'CORE DESTROYED' : 'YOU FELL'), (win ? (isStory() ? 'The breach is closed. All five stages cleared.<br>' : 'All ' + maxWave() + ' waves cleared.<br>') : 'Reached wave <b>' + state.wave + '</b>.<br>') + 'Score <b>' + state.score + '</b>' + (newHi ? ' (new high score!)' : '') + ' &middot; Kills <b>' + state.kills + '</b> &middot; Headshots <b>' + state.headshots + '</b><br>Accuracy <b>' + acc + '%</b> &middot; Best combo <b>' + state.bestCombo + '</b> &middot; Time <b>' + mins + ':' + String(secs).padStart(2, '0') + '</b> &middot; ' + settings.diff.toUpperCase() + (isEndless() ? ' &middot; ENDLESS' : '') + '<br><b>+' + _cores + ' cores</b>' + (NET.mode === 'host' ? sbTable(sbRows()) : ''), 'PLAY AGAIN', true);
+  showMenu(win ? (isStory() ? 'CAMPAIGN COMPLETE' : isDefense() ? 'BASE HELD' : 'VICTORY') : (isDefense() && state.coreHp <= 0 ? 'CORE DESTROYED' : 'YOU FELL'), (win ? (isStory() ? 'The breach is closed. All five stages cleared.<br>' : 'All ' + maxWave() + ' waves cleared.<br>') : 'Reached wave <b>' + state.wave + '</b>.<br>') + 'Score <b>' + state.score + '</b>' + (newHi ? ' (new high score!)' : '') + ' &middot; Kills <b>' + state.kills + '</b> &middot; Headshots <b>' + state.headshots + '</b><br>Accuracy <b>' + acc + '%</b> &middot; Best combo <b>' + state.bestCombo + '</b> &middot; Time <b>' + mins + ':' + String(secs).padStart(2, '0') + '</b> &middot; ' + settings.diff.toUpperCase() + (isEndless() ? ' &middot; ENDLESS' : '') + '<br><b>+' + _cores + ' cores</b>' + (_chC ? ' (includes <b>+' + _chC + '</b> from daily challenges)' : '') + (NET.mode === 'host' ? sbTable(sbRows()) : ''), 'PLAY AGAIN', true);
 }
 function pauseGame() { if (NET.mode !== 'solo') return; if (state.phase !== 'play' || !state.alive) return; state.alive = false; state.phase = 'paused'; setZoom(false); tc.fire = false; mouseDown = false; if (document.exitPointerLock) document.exitPointerLock(); showMenu('PAUSED', 'Settings apply right away. Difficulty applies to the next run.', 'RESUME', false); }
 function resetGame(noWave) {
@@ -1908,6 +1930,7 @@ function renderMeta() {
   q('permGrid').innerHTML = ['OFFENSE', 'DEFENSE', 'UTILITY'].map((br) => '<div class="permBr">' + br + ' TREE</div>' + PERMS.filter((x) => x.br === br).map((p) => { const l = save.meta.perm[p.k] || 0, mx = l >= p.max, cost = p.cost(l), locked = p.req && !(save.meta.perm[p.req] > 0); return '<button class="chip perm" data-p="' + p.k + '"' + (mx || locked || save.meta.cores < cost ? ' disabled' : '') + '><b>' + p.n + '</b> ' + l + '/' + p.max + '<small>' + p.d + (locked ? ' (needs ' + PERMS.find((x) => x.k === p.req).n + ')' : mx ? ' (max)' : ' - ' + cost + ' cores') + '</small></button>'; }).join('')).join('');
   q('permGrid').querySelectorAll('.perm').forEach((b) => b.addEventListener('click', () => { const p = PERMS.find((x) => x.k === b.dataset.p), l = save.meta.perm[p.k] || 0, cost = p.cost(l); if (l >= p.max || save.meta.cores < cost || (p.req && !(save.meta.perm[p.req] > 0))) return; save.meta.cores -= cost; save.meta.perm[p.k]++; persist(); sfx('powerup', 0.5); renderMeta(); }));
   document.querySelectorAll('#clsRow .chip').forEach((b) => b.classList.toggle('on', b.dataset.c === settings.cls));
+  { const dc = dailyCh(), ch = (save.meta.ch && save.meta.ch.day === dayKey()) ? save.meta.ch : { prog: {}, done: {} }; q('chBox').innerHTML = dc.map((c) => { const dn = ch.done[c.id], p = Math.min(c.t, ch.prog[c.id] || 0); return '<div class="chal' + (dn ? ' chdone' : '') + '"><b>' + (dn ? '\u2713 ' : '') + c.n + '</b><small>' + (dn ? 'done' : p + '/' + c.t) + ' · +' + c.rw + ' cores</small></div>'; }).join(''); }
   q('clsDesc').textContent = (CLS[settings.cls] || CLS.assault).d;
   document.querySelectorAll('#modeRow .chip').forEach((b) => b.classList.toggle('on', b.dataset.mo === settings.mode));
   q('boardBox').innerHTML = save.meta.board.length ? '<table class="sb"><tr><th>#</th><th>Score</th><th>Wave</th><th>Mode</th><th>Class</th><th>Arena</th><th>Diff</th><th>Team</th></tr>' + save.meta.board.map((r, i) => '<tr><td>' + (i + 1) + '</td><td>' + r.s + '</td><td>' + r.w + '</td><td>' + (MODE_N[r.m] || 'Campaign') + '</td><td>' + ((CLS[r.c] || CLS.assault).n) + '</td><td>' + ((MAPS[r.map] || {}).name || r.map) + '</td><td>' + r.d + '</td><td>' + r.n + '</td></tr>').join('') + '</table>' : 'No runs yet. Finish a run to enter the table (kept on this device).';
