@@ -1013,7 +1013,13 @@ function stepEnemies(dt) {
       const hpf = e.hp / e.maxHp;
       if (e.sig === undefined) { e.sig = isStory() ? stageOf(state.wave) : -1; e.sigT = 3; }
       e.sigT -= dt;
-      if (e.sig === 0 && e.sigT <= 0) { e.sigT = 6; if (dist < 9) { hurtT(22 * diff().dmg, p.clone()); player.shake = 0.8; say('RIFT SLAM', 1, ''); spark(p.clone(), 0xff4fd8, 30, 10); sfx('boom', 0.8); } }
+      if (e.sig === 0 && e.sigT <= 0) { e.sigT = 6; if (dist < 9 && !e.slamT) { e.slamT = 0.9; const _rm = new THREE.Mesh(new THREE.RingGeometry(8.2, 9, 40), new THREE.MeshBasicMaterial({ color: 0xff3b3b, transparent: true, opacity: 0.85, side: THREE.DoubleSide, blending: THREE.AdditiveBlending, depthWrite: false, fog: false })); _rm.rotation.x = -Math.PI / 2; _rm.position.y = 0.07; const _dm = new THREE.Mesh(new THREE.CircleGeometry(1, 32), new THREE.MeshBasicMaterial({ color: 0xff3b3b, transparent: true, opacity: 0.35, blending: THREE.AdditiveBlending, depthWrite: false, fog: false })); _dm.rotation.x = -Math.PI / 2; _dm.position.y = 0.06; e.root.add(_rm); e.root.add(_dm); e.slamRing = _rm; e.slamDisc = _dm; say('RIFT SLAM INCOMING', 0.9, 'Get away from the boss!'); sfx('lock', 0.7); } }
+      if (e.slamT) {
+        e.slamT -= dt; const _f = 1 - Math.max(0, e.slamT) / 0.9;
+        if (e.slamDisc) e.slamDisc.scale.setScalar(Math.max(0.05, _f * 9));
+        if (e.slamRing) e.slamRing.material.opacity = 0.4 + 0.5 * Math.abs(Math.sin(t * 12));
+        if (e.slamT <= 0) { if (e.slamRing) { e.root.remove(e.slamRing); e.slamRing = null; } if (e.slamDisc) { e.root.remove(e.slamDisc); e.slamDisc = null; } e.slamT = 0; if (dist < 9) { hurtT(22 * diff().dmg, p.clone()); player.shake = 0.8; say('RIFT SLAM', 1, ''); } spark(p.clone(), 0xff4fd8, 30, 10); sfx('boom', 0.8); }
+      }
       else if (e.sig === 1 && e.sigT <= 0) { e.sigT = 9; const _ba = Math.random() * 6.283; spark(p.clone().setY(1.4), 0xb69cff, 20, 6); p.x = Math.max(-R + 2, Math.min(R - 2, player.pos.x + Math.cos(_ba) * 7)); p.z = Math.max(-R + 2, Math.min(R - 2, player.pos.z + Math.sin(_ba) * 7)); spark(p.clone().setY(1.4), 0xb69cff, 20, 6); say('BLINK', 0.8, ''); sfx('shieldbreak', 0.6); }
       else if (e.sig === 2 && e.sigT <= 0) { e.sigT = 8; say('ASSEMBLY', 1.4, 'The Overlord builds reinforcements'); for (let k = 0; k < 2; k++) spawnEnemy('grunt'); sfx('boss', 0.5); }
       else if (e.sig === 3 && e.sigT <= 0) { e.sigT = 5; let _hl = 0; for (const o of enemies) { if (o.dead || o === e || o.hp <= 0) continue; o.hp = Math.min(o.maxHp, o.hp + o.maxHp * 0.04); _hl++; } if (_hl) { say('OVERCHARGE', 1, 'The Tempest empowers the swarm'); sfx('powerup', 0.5); } }
