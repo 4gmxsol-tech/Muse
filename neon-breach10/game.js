@@ -967,6 +967,13 @@ function stepEnemies(dt) {
       }
     } else if (e.type === 'boss') {
       const hpf = e.hp / e.maxHp;
+      if (e.sig === undefined) { e.sig = isStory() ? stageOf(state.wave) : -1; e.sigT = 3; }
+      e.sigT -= dt;
+      if (e.sig === 0 && e.sigT <= 0) { e.sigT = 6; if (dist < 9) { hurtT(22 * diff().dmg, p.clone()); player.shake = 0.8; say('RIFT SLAM', 1, ''); spark(p.clone(), 0xff4fd8, 30, 10); sfx('boom', 0.8); } }
+      else if (e.sig === 1 && e.sigT <= 0) { e.sigT = 9; const _ba = Math.random() * 6.283; spark(p.clone().setY(1.4), 0xb69cff, 20, 6); p.x = Math.max(-R + 2, Math.min(R - 2, player.pos.x + Math.cos(_ba) * 7)); p.z = Math.max(-R + 2, Math.min(R - 2, player.pos.z + Math.sin(_ba) * 7)); spark(p.clone().setY(1.4), 0xb69cff, 20, 6); say('BLINK', 0.8, ''); sfx('shieldbreak', 0.6); }
+      else if (e.sig === 2 && e.sigT <= 0) { e.sigT = 8; say('ASSEMBLY', 1.4, 'The Overlord builds reinforcements'); for (let k = 0; k < 2; k++) spawnEnemy('grunt'); sfx('boss', 0.5); }
+      else if (e.sig === 3 && e.sigT <= 0) { e.sigT = 5; let _hl = 0; for (const o of enemies) { if (o.dead || o === e || o.hp <= 0) continue; o.hp = Math.min(o.maxHp, o.hp + o.maxHp * 0.04); _hl++; } if (_hl) { say('OVERCHARGE', 1, 'The Tempest empowers the swarm'); sfx('powerup', 0.5); } }
+      else if (e.sig === 4) { e.spiralA = (e.spiralA || 0) + dt * 2.2; e.spiralT = (e.spiralT === undefined ? 1 : e.spiralT) - dt; if (e.spiralT <= 0 && dist < 40) { e.spiralT = 0.9; for (let k = 0; k < 3; k++) enemyShoot(e, e.spiralA + k * 2.094, 12, 0); } }
       if (e.charging) {
         e.chargeDur -= dt; stepToward(e, player.pos.x, player.pos.z, 11, dt); moving = true; e.mat.emissive.setHex(0x550044);
         if (!e.chargeHit && dist < 3.2) { e.chargeHit = true; hurtT(26 * diff().dmg, p.clone()); player.shake = 0.6; }
