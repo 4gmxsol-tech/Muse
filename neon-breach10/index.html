@@ -199,6 +199,8 @@ body.touch #fsBtn{left:26px;right:auto;top:146px}.tbtn .sv{font-size:28px}#btnFi
 body.labels .tbtn[data-l]{align-content:center;line-height:1;padding-top:2px}body.labels .tbtn[data-l]::after{content:attr(data-l);display:block;font-size:9px;letter-spacing:.06em;margin-top:2px}body.labels #btnFire .sv{font-size:34px}body.labels .tbtn .sv{font-size:22px}body.labels #btnPause .sv{font-size:16px}
 #menuTools{display:flex;gap:8px;justify-content:center;flex-wrap:wrap;margin:4px 0 8px}#menuTools button{font-size:15px;padding:9px 16px;display:inline-flex;gap:8px;align-items:center;border-color:#8a7aa8;color:#fff}
 #hudGear{display:none;position:fixed;left:26px;top:192px;z-index:70;height:38px;padding:0 10px;border-radius:12px;border:1px solid #fff4;background:rgba(15,12,24,.65);color:#fff;font:700 12px system-ui;cursor:pointer;align-items:center;gap:5px}body.touch #hudGear{display:flex}body.menuopen #hudGear{display:none}
+#btnPing{right:240px;bottom:200px;width:56px;height:56px}#radar{pointer-events:auto;transition:transform .2s;transform-origin:0 0}#radar.big{transform:scale(1.8);position:relative;z-index:5}
+body.onTarget #cross i{background:#ff4d4d!important;box-shadow:0 0 6px #f00}body.onTarget #cross{transform:scale(1.25)}
 body.standalone-ok #pwaBtn{display:none!important}
 </style></head><body>
 <div id="hud">
@@ -220,6 +222,7 @@ body.standalone-ok #pwaBtn{display:none!important}
  <div class="tbtn" id="btnRel" data-l="RELOAD"><span data-i="reload"></span></div>
  <div class="tbtn" id="btnZoom" data-l="ZOOM"><span data-i="zoom"></span></div>
  <div class="tbtn" id="btnSwap" data-l="SWAP"><span data-i="gun"></span><span data-i="swap"></span></div>
+ <div class="tbtn" id="btnPing" data-l="PING"><span data-i="ping"></span></div>
  <div class="tbtn" id="btnPause" data-l="PAUSE">II</div>
 </div>
 <div id="shop" class="ov"><div class="card" style="max-width:820px">

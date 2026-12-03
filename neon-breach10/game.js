@@ -1056,6 +1056,19 @@ function hurt(n, src) {
 }
 // radar
 const rc = $('radar'), rg = rc.getContext('2d');
+const pings = []; const PING_COLS = ['#ffd23f', '#4fd1ff', '#7be0a4', '#ff7ad9', '#ffa14a', '#b69cff'];
+function showPing(x, z, name, pid) {
+  const col = PING_COLS[(pid || 0) % PING_COLS.length]; const g0 = new THREE.Group(); g0.position.set(x, 0, z);
+  const beam = new THREE.Mesh(new THREE.CylinderGeometry(0.12, 0.12, 14, 8, 1, true), new THREE.MeshBasicMaterial({ color: col, transparent: true, opacity: 0.9, depthWrite: false, blending: THREE.AdditiveBlending, fog: false })); beam.position.y = 7;
+  const ring = new THREE.Mesh(new THREE.RingGeometry(0.8, 1.1, 32), new THREE.MeshBasicMaterial({ color: col, transparent: true, opacity: 0.9, side: THREE.DoubleSide, depthWrite: false, fog: false })); ring.rotation.x = -Math.PI / 2; ring.position.y = 0.05; g0.add(beam); g0.add(ring); scene.add(g0);
+  pings.push({ x, z, t: performance.now(), m: g0, col }); if (pings.length > 8) { const o = pings.shift(); scene.remove(o.m); } sfx('ui', 0.6); if (name) toast(name + ' pinged');
+}
+const _pd = new THREE.Vector3();
+function doPing() {
+  if (state.phase !== 'play') return; camera.getWorldDirection(_pd); let t = 40; if (_pd.y < -0.01) t = Math.min(60, -camera.position.y / _pd.y);
+  const x = Math.max(-R, Math.min(R, camera.position.x + _pd.x * t)), z = Math.max(-R, Math.min(R, camera.position.z + _pd.z * t));
+  showPing(x, z, '', NET.pid || 0); if (NET.mode === 'host') netBroadcast({ t: 'ping', pid: 0, x, z }); else if (NET.mode === 'client') netSend({ t: 'ping', x, z });
+}
 function drawRadar() {
   const S = rc.width, c = S / 2, sc = c / 32; rg.clearRect(0, 0, S, S); rg.save(); rg.beginPath(); rg.arc(c, c, c - 1, 0, 7); rg.clip();
   const cy = Math.cos(player.yaw), sy = Math.sin(player.yaw);
@@ -1069,6 +1082,10 @@ function drawRadar() {
     rg.fillStyle = e.type === 'boss' ? '#ff4fd8' : e.type === 'heavy' ? '#ff3d3d' : e.type === 'scout' ? '#7cff6b' : '#ff9a4a'; rg.beginPath(); rg.arc(a, b, e.type === 'boss' ? 5 : 3.2, 0, 7); rg.fill();
   });
   if (NET.mode !== 'solo') for (const pl of NET.players.values()) { if (pl.pid === NET.pid) continue; let [a, b] = tr(pl.pos.x, pl.pos.z); const d = Math.hypot(a - c, b - c), lim = c - 7; if (d > lim) { a = c + (a - c) / d * lim; b = c + (b - c) / d * lim; } rg.fillStyle = '#4fd1ff'; rg.strokeStyle = '#fff'; rg.lineWidth = 1.5; rg.beginPath(); rg.rect(a - 3.5, b - 3.5, 7, 7); rg.fill(); rg.stroke(); }
+  { const now = performance.now(); for (let i = pings.length - 1; i >= 0; i--) { const pg = pings[i], age = (now - pg.t) / 1000; if (age > 7) { scene.remove(pg.m); pings.splice(i, 1); continue; } pg.m.children[0].material.opacity = 0.9 * Math.min(1, (7 - age) / 1.5); pg.m.scale.setScalar(1 + 0.15 * Math.sin(age * 6));
+      let [a, b] = tr(pg.x, pg.z); const d = Math.hypot(a - c, b - c), lim = c - 8; if (d > lim) { a = c + (a - c) / d * lim; b = c + (b - c) / d * lim; }
+      rg.strokeStyle = pg.col; rg.lineWidth = 2.5; rg.beginPath(); rg.arc(a, b, 5 + (age * 9) % 9, 0, 7); rg.stroke(); rg.fillStyle = pg.col; rg.beginPath(); rg.arc(a, b, 3, 0, 7); rg.fill(); } }
+  { let on = false; camera.getWorldDirection(_fw); for (const e of enemies) { if (e.dead) continue; const ex = e.root.position.x - camera.position.x, ey = e.root.position.y + 1.2 * e.scale - camera.position.y, ez = e.root.position.z - camera.position.z, el = Math.hypot(ex, ey, ez) || 1; if (el < 70 && (_fw.x * ex + _fw.y * ey + _fw.z * ez) / el > 0.9993) { on = true; break; } } document.body.classList.toggle('onTarget', on && state.phase === 'play'); }
   rg.fillStyle = 'rgba(255,255,255,.12)'; rg.beginPath(); rg.moveTo(c, c); rg.arc(c, c, c, -Math.PI / 2 - 0.65, -Math.PI / 2 + 0.65); rg.fill();
   rg.fillStyle = '#fff'; rg.beginPath(); rg.moveTo(c, c - 7); rg.lineTo(c + 5, c + 5); rg.lineTo(c - 5, c + 5); rg.closePath(); rg.fill(); rg.restore();
 }
@@ -1267,6 +1284,7 @@ $('wl').addEventListener('touchstart', _wlTap, { passive: false }); $('wl').addE
 const keys = {}; let mouseDown = false, locked = false, mouseLatch = false;
 addEventListener('keydown', (e) => {
   if (e.code === 'Escape') { pauseGame(); return; }
+  if (e.code === 'KeyG') { doPing(); return; }
   keys[e.code] = true; if (!state.alive) return;
   if (e.code === 'KeyR') reload();
   if (e.code === 'KeyQ') useAbility();
@@ -1319,6 +1337,7 @@ bindHold($('btnJump'), () => { if (player.onGround) { player.vel.y = 6.4; player
 bindHold($('btnRel'), () => reload());
 bindHold($('btnSwap'), () => cycleWeapon());
 bindHold($('btnPause'), () => pauseGame());
+bindHold($('btnPing'), () => doPing());
 bindHold($('btnZoom'), () => setZoom(!state.zoomed));
 addEventListener('touchstart', (e) => {
   if (!state.alive) return;
@@ -1701,6 +1720,7 @@ function hostAccept(c) {
     else if (m.t === 'brl') { const b = barrels[m.i]; if (b && !b.dead && isFinite(m.d)) damageBarrel(b, Math.min(m.d, 200), b.pos.clone()); }
     else if (m.t === 'take') { const k = pickups.findIndex((p) => p.id === m.id); const pl = NET.players.get(pid); if (k >= 0 && pl && pl.pos.distanceTo(pickups[k].m.position) < 4.5) { const p = pickups[k]; netTo(pid, { t: 'give', k: p.kind, v: p.val }); scene.remove(p.m); pickups.splice(k, 1); } }
     else if (m.t === 'emo') { const pl = NET.players.get(pid); showEmo(pl ? pl.name : '', String(m.e).slice(0, 4)); netBroadcastExcept(pid, { t: 'emo', pid, e: String(m.e).slice(0, 4) }); }
+    else if (m.t === 'ping') { const pl = NET.players.get(pid); const px = +m.x || 0, pz = +m.z || 0; showPing(px, pz, pl ? pl.name : '', pid); netBroadcastExcept(pid, { t: 'ping', pid, x: px, z: pz }); }
     else if (m.t === 'ready') NET.ready.add(pid);
     else if (m.t === 'rev') { const t = +m.pid; if (t === 0 ? state.down : (NET.players.get(t) && !NET.players.get(t).alive)) hostRevive(t, pid); }
     else if (m.t === 'pulse') { healPulse(+m.x || 0, +m.z || 0, 40); netBroadcastExcept(pid, { t: 'pulse', x: m.x, z: m.z }); }
@@ -1786,6 +1806,7 @@ function clientMsg(m) {
     case 'vl': (m.list || []).forEach((p) => voicePeer(p, 1)); break;
     case 'vfull': voiceFail('Voice is full (8 talkers max)'); break;
     case 'sig': voiceSig(m.from, m.d); break;
+    case 'ping': { const p = NET.players.get(m.pid); showPing(+m.x || 0, +m.z || 0, m.pid === 0 ? 'Host' : (p ? p.name : ''), m.pid); break; }
     case 'emo': { const p = NET.players.get(m.pid); showEmo(m.pid === 0 ? 'Host' : (p ? p.name : ''), String(m.e).slice(0, 4)); break; }
     case 'pulse': healPulse(+m.x || 0, +m.z || 0, 40); break;
     case 'revive': reviveInPlace(); break;
