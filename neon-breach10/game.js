@@ -83,9 +83,10 @@ const ACH = [
   { id: 'rich', n: 'Big Spender', d: 'Hold 1000 coins at once', t: () => state.coins >= 1000 },
   { id: 'explorer', n: 'Explorer', d: 'Play all 5 arenas', t: () => (save.meta.maps || []).length >= 5 },
   { id: 'daily', n: 'Daily Driver', d: 'Finish a daily challenge', t: () => !!ACHX.daily },
-  { id: 'rush', n: 'Boss Hunter', d: 'Finish Boss rush', t: () => !!ACHX.rush }
+  { id: 'rush', n: 'Boss Hunter', d: 'Finish Boss rush', t: () => !!ACHX.rush },
+  { id: 'stalker', n: 'Ghost Buster', d: 'Kill 10 stalkers (total)', t: () => (save.meta.stalkK || 0) >= 10 }
 ];
-const COLS = [{ id: 'default', n: 'Team color', hex: 0 }, { id: 'crimson', n: 'Crimson', hex: 0xff3b4f, ach: 'first_blood' }, { id: 'gold', n: 'Gold', hex: 0xffc94a, ach: 'wave5' }, { id: 'emerald', n: 'Emerald', hex: 0x2ee27a, ach: 'sharpshooter' }, { id: 'ice', n: 'Ice', hex: 0x7fe8ff, ach: 'centurion' }, { id: 'violet', n: 'Violet', hex: 0xa66bff, ach: 'boss' }, { id: 'ember', n: 'Ember', hex: 0xff7a1a, ach: 'combo' }, { id: 'void', n: 'Void', hex: 0x6a2aff, ach: 'victor' }];
+const COLS = [{ id: 'default', n: 'Team color', hex: 0 }, { id: 'crimson', n: 'Crimson', hex: 0xff3b4f, ach: 'first_blood' }, { id: 'gold', n: 'Gold', hex: 0xffc94a, ach: 'wave5' }, { id: 'emerald', n: 'Emerald', hex: 0x2ee27a, ach: 'sharpshooter' }, { id: 'ice', n: 'Ice', hex: 0x7fe8ff, ach: 'centurion' }, { id: 'violet', n: 'Violet', hex: 0xa66bff, ach: 'boss' }, { id: 'ember', n: 'Ember', hex: 0xff7a1a, ach: 'combo' }, { id: 'void', n: 'Void', hex: 0x6a2aff, ach: 'victor' }, { id: 'wraith', n: 'Wraith', hex: 0xd05aff, ach: 'stalker' }];
 const SKINS = [{ id: 'stock', n: 'Stock' }, { id: 'tint', n: 'Color tint', ach: 'first_blood' }, { id: 'gold', n: 'Gold plated', ach: 'wave10' }, { id: 'neon', n: 'Neon glow', ach: 'victor' }];
 const hasAch = (a) => !a || !!save.meta.ach[a];
 const colHex = (id) => { const c = COLS.find((x) => x.id === id); return c && c.hex && hasAch(c.ach) ? c.hex : 0; };
@@ -114,7 +115,7 @@ const PERMS = [
 let CURSRC = 0; const STATS = new Map();
 const stat = (pid) => { let x = STATS.get(pid); if (!x) { x = { k: 0, d: 0, r: 0 }; STATS.set(pid, x); } return x; };
 const WEV = { cnt: 1, hp: 1, spd: 1, name: '' };
-const WAVE_EVENTS = { 3: { n: 'SWARM', sub: 'Extra drones incoming', cnt: 1.4 }, 6: { n: 'ARMORED', sub: 'Enemies take more punishment', hp: 1.4 }, 8: { n: 'BLITZ', sub: 'Enemies move faster', spd: 1.25 }, 11: { n: 'SWARM', sub: 'A huge group is coming', cnt: 1.5 }, 12: { n: 'ARMORED BLITZ', sub: 'Tough and fast', hp: 1.3, spd: 1.2 }, 13: { n: 'HORDE', sub: 'Survive the flood', cnt: 1.6 }, 14: { n: 'ELITE', sub: 'The last push', hp: 1.5, spd: 1.1 } };
+const WAVE_EVENTS = { 7: { n: 'AMBUSH', sub: 'They were here all along', ambush: 1 }, 3: { n: 'SWARM', sub: 'Extra drones incoming', cnt: 1.4 }, 6: { n: 'ARMORED', sub: 'Enemies take more punishment', hp: 1.4 }, 8: { n: 'BLITZ', sub: 'Enemies move faster', spd: 1.25 }, 11: { n: 'SWARM', sub: 'A huge group is coming', cnt: 1.5 }, 12: { n: 'ARMORED BLITZ', sub: 'Tough and fast', hp: 1.3, spd: 1.2 }, 13: { n: 'HORDE', sub: 'Survive the flood', cnt: 1.6 }, 14: { n: 'ELITE', sub: 'The last push', hp: 1.5, spd: 1.1 } };
 const STAGES = [
   { n: 'STAGE 1: THE BREACH', story: 'Drones pour through the rift. Hold the line.', boss: 'GATEKEEPER', bsub: 'The Gatekeeper guards the rift' },
   { n: 'STAGE 2: NEON DISTRICT', story: 'The city fell in one night. Take it back block by block.', boss: 'WARDEN', bsub: 'The Warden patrols the ruins' },
@@ -1485,12 +1486,13 @@ const isBossWave = (w) => w > 0 && (isRush() || (isStory() ? w % 3 === 0 : w % 5
 const waveTotal = (w) => { if (isRush()) return 2 + Math.min(w, 8); const c = Math.min(w, 24); return isBossWave(w) ? 4 + c : 5 + c * 2; };
 function startWave() {
   if (isPvp()) { state.wave = 1; state.toSpawn = 0; state.bossPending = false; updateHud(); return; }
-  state.wave++; const w = state.wave; const ev = evFor(w) || {}; WEV.cnt = ev.cnt || 1; WEV.hp = ev.hp || 1; WEV.spd = ev.spd || 1; WEV.name = ev.n || ''; if (isDaily()) { const mu = dailyCfg().mut; WEV.cnt *= mu.cnt || 1; WEV.hp *= mu.hp || 1; WEV.spd *= mu.spd || 1; } state.toSpawn = Math.round(waveTotal(w) * (diff().cnt || 1) * WEV.cnt * (1 + 0.6 * (Math.min(NET.count(), 8) - 1))); state.bossPending = isBossWave(w); state.betweenT = 0; state.waveClear = false;
+  state.wave++; const w = state.wave; const ev = evFor(w) || {}; WEV.cnt = ev.cnt || 1; WEV.hp = ev.hp || 1; WEV.spd = ev.spd || 1; WEV.name = ev.n || ''; WEV.ambush = ev.ambush || 0; if (isDaily()) { const mu = dailyCfg().mut; WEV.cnt *= mu.cnt || 1; WEV.hp *= mu.hp || 1; WEV.spd *= mu.spd || 1; } state.toSpawn = Math.round(waveTotal(w) * (diff().cnt || 1) * WEV.cnt * (1 + 0.6 * (Math.min(NET.count(), 8) - 1))); state.bossPending = isBossWave(w); state.betweenT = 0; state.waveClear = false;
   const stg = isStory() ? STAGES[stageOf(w)] : null; const stageStart = isStory() && w % 3 === 1;
   if (stageStart) say(stg.n, 4, stg.story); else say(isBossWave(w) ? 'BOSS WAVE ' + w : 'WAVE ' + w + (ev.n ? ': ' + ev.n : ''), 2.4, isBossWave(w) ? bossSub(w) : (ev.sub || 'Eliminate all drones'));
   recEv('w', w, 0); sfx('wave'); updateHud(); spawnT = 0.6; netBroadcast({ t: 'wv', w, boss: isBossWave(w), ev: ev.n || '', evs: ev.sub || '', st: stageStart ? stg.n : '', ss: stageStart ? stg.story : '' });
 }
 function pickType(w) {
+  if (WEV.ambush && rnd() < 0.5) return 'stalker';
   if (NET.mode === 'solo' && w >= 3 && rnd() < 0.12) return 'drone';
   { const q = rnd(); if (w >= 5 && q < 0.07) return 'stalker'; if (w >= 6 && q >= 0.07 && q < 0.14) return 'guardian'; if (w >= 4 && q >= 0.14 && q < 0.26) return 'sentinel'; if (w >= 2 && q < 0.26 + Math.min(0.1 + w * 0.015, 0.22) * 0.8 && q >= 0.26) return 'bomber'; }
   const r = rnd(); const heavyP = w >= 3 ? Math.min(0.12 + (w - 3) * 0.025, 0.28) : 0; const scoutP = Math.min(0.28 + w * 0.02, 0.42);
@@ -1508,6 +1510,7 @@ function killCredit(pos, boss) {
 }
 function onKill(e, head) {
   if (e.type === 'boss') { ACHX.boss = 1; state.bossKills = (state.bossKills || 0) + 1; }
+  if (e.type === 'stalker') { save.meta.stalkK = (save.meta.stalkK || 0) + 1; }
   state.kills++; state.combo++; state.comboT = 4; state.bestCombo = Math.max(state.bestCombo, state.combo); if (head) state.headshots++;
   if (!isPvp() && !isTeams()) { if (NET.mode === 'host' && CURSRC) netTo(CURSRC, { t: 'killcred', b: e.type === 'boss' ? 1 : 0, x: r2(e.root.position.x), z: r2(e.root.position.z) }); else killCredit(e.root.position, e.type === 'boss'); }
   recEv('k', e.root.position.x * 10, e.root.position.z * 10); const pts = Math.round(e.T.score * (head ? 1.5 : 1) * comboMult()); state.score += pts;
