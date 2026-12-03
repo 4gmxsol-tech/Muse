@@ -74,7 +74,7 @@ function leave() { document.body.classList.remove('editing'); bar.style.display 
 $('edBtn').addEventListener('click', enter);
 $('custLayout').addEventListener('click', enter);
 $('custSet').addEventListener('click', () => { $('setPanel').open = true; sets.open = true; sets.scrollIntoView({ block: 'center', behavior: 'smooth' }); });
-$('hudGear').addEventListener('click', () => { const G = window.__game; if (G && G.net.mode === 'solo' && G.state.phase === 'play') G.pauseGame(); enter(); }); $('edDone').addEventListener('click', leave);
+$('hudGear').addEventListener('click', () => { const G = window.__game; if (G && G.net.mode === 'solo' && G.state.phase === 'play') G.pauseGame(); enter(); }); $('hudSet').addEventListener('click', () => { const G = window.__game; if (G && G.net.mode === 'solo' && G.state.phase === 'play') G.pauseGame(); $('setPanel').open = true; sets.open = true; sets.scrollIntoView({ block: 'center' }); }); $('edDone').addEventListener('click', leave);
 $('edReset').addEventListener('click', () => { if (sel) delete U.lay[sel]; else U.lay = {}; applyLayout(); save(); });
 const scale = (d) => { if (!sel) return; const l = curL(sel); l.s = Math.max(.4, Math.min(2.5, +((l.s || 1) + d).toFixed(2))); applyLayout(); };
 $('edPlus').addEventListener('click', () => scale(.1)); $('edMinus').addEventListener('click', () => scale(-.1));
