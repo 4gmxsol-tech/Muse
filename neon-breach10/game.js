@@ -782,6 +782,7 @@ LG.grp = new THREE.Group(); LG.grp.visible = false; scene.add(LG.grp);
   LG.beam = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.16, LG.len), LG.mat); LG.beam.position.set(0, 0.55, -LG.len / 2); LG.arm = new THREE.Group(); LG.arm.add(LG.beam); LG.arm.position.y = 0; LG.grp.add(LG.arm); LG.arm2 = LG.arm.clone(); LG.arm2.rotation.y = Math.PI; }
 LG.grp.add(LG.arm2);
 function laserTick(dt, t) {
+  if (!LG.px && LG.px !== 0) { const free = (x, z) => !colliders.some((c) => c.maxX > x - 2.2 && c.minX < x + 2.2 && c.maxZ > z - 2.2 && c.minZ < z + 2.2); let best = [0, 0]; const cand = [[0, 0]]; for (let r = 4; r <= 16; r += 4) for (let k = 0; k < 8; k++) cand.push([Math.round(Math.cos(k * 0.785) * r), Math.round(Math.sin(k * 0.785) * r)]); for (const c of cand) if (free(c[0], c[1])) { best = c; break; } LG.px = best[0]; LG.pz = best[1]; LG.grp.position.set(LG.px, 0, LG.pz); }
   const live = !isPvp() && state.phase === 'play' && !state.over && (state.wave || 1) >= 3 && !state.waveBreak;
   LG.grp.visible = live; if (!live) return;
   LG.cyc = (LG.cyc + dt) % 13; const c = LG.cyc; const mode = c < 6 ? 'off' : c < 8 ? 'warn' : 'on'; LG.mode = mode;
@@ -790,7 +791,7 @@ function laserTick(dt, t) {
   LG.mat.opacity = mode === 'warn' ? 0.12 + 0.1 * Math.abs(Math.sin(t * 14)) : 0.85; LG.beam.scale.x = LG.arm2.children[0].scale.x = mode === 'on' ? 1 : 0.4;
   if (mode !== 'on') return;
   LG.tickP -= dt; LG.tickE -= dt;
-  const hitD = (px, pz) => { for (const A of [LG.ph, LG.ph + Math.PI]) { const dx = -Math.sin(A), dz = -Math.cos(A); const rx = px, rz = pz; const along = rx * dx + rz * dz; if (along < 0 || along > LG.len) continue; const perp = Math.abs(rx * dz - rz * dx); if (perp < 0.6) return true; } return false; };
+  const hitD = (px, pz) => { for (const A of [LG.ph, LG.ph + Math.PI]) { const dx = -Math.sin(A), dz = -Math.cos(A); const rx = px - LG.px, rz = pz - LG.pz; const along = rx * dx + rz * dz; if (along < 0 || along > LG.len) continue; const perp = Math.abs(rx * dz - rz * dx); if (perp < 0.6) return true; } return false; };
   if (LG.tickP <= 0 && state.alive && !state.down && player.pos.y < 1.7 + 0.9 && hitD(player.pos.x, player.pos.z)) { LG.tickP = 0.45; hurt(14, 'laser'); player.shake = Math.max(player.shake, 0.2); toast('LASER GATE - jump it'); }
   if (LG.tickE <= 0 && NET.mode !== 'client') { LG.tickE = 0.4; for (const e of enemies) { if (e.dead) continue; if (hitD(e.root.position.x, e.root.position.z)) damageEnemy(e, 18, false, e.root.position.clone().setY(1), true); } }
 }
@@ -2217,7 +2218,7 @@ function hostSnapshot() {
   for (const p of NET.players.values()) pl.push([p.pid, r2(p.pos.x), r2(p.pos.y), r2(p.pos.z), r2(p.yaw), r2(p.pitch), Math.round(p.hp), p.alive ? 1 : 0, p.mv, p.cur]);
   const dp = deployables.map((d) => [d.id, d.kind === 'turret' ? 1 : 0, r2(d.x), r2(d.z), Math.round(d.life)]);
   const bt = BOTS.map((b) => [r2(b.grp.position.x), r2(b.grp.position.z), r2(b.grp.rotation.y), Math.max(0, Math.round(b.hp / b.maxHp * 100))]);
-  return { t: 's', w: state.wave, sc: state.score, ts: state.toSpawn + (state.bossPending ? 1 : 0), brk: state.waveBreak ? 1 : 0, ch: isDefense() ? Math.round(state.coreHp) : -1, en, bo, pk, pl, dp, bt };
+  return { t: 's', w: state.wave, sc: state.score, ts: state.toSpawn + (state.bossPending ? 1 : 0), brk: state.waveBreak ? 1 : 0, ch: isDefense() ? Math.round(state.coreHp) : -1, en, bo, pk, pl, dp, bt, lg: [+LG.cyc.toFixed(2), +LG.ph.toFixed(2)] };
 }
 function hostTick(dt) {
   if (NET.pvp && NET.started && !state.over && performance.now() > NET.pvp.end) { const L = pvpLeader(); if (L.team != null) pvpEnd(null, L.team); else pvpEnd(L.pid); }
@@ -2297,6 +2298,7 @@ function clientKill(e) {
 function removeEnemy(e) { scene.remove(e.root); if (e.laser) scene.remove(e.laser); e.root.traverse((o) => { if (o.isMesh) { const k = enemyMeshes.indexOf(o); if (k >= 0) enemyMeshes.splice(k, 1); } }); const k = enemies.indexOf(e); if (k >= 0) enemies.splice(k, 1); NET.emap.delete(e.id); }
 function applySnap(s) {
   state.wave = s.w; state.score = s.sc; state.toSpawn = s.ts;
+  if (s.lg) { LG.cyc = +s.lg[0] || 0; LG.ph = +s.lg[1] || 0; }
   if (s.ch != null && s.ch >= 0) { state.coreHp = s.ch; updateHud(); }
   const seen = new Set();
   for (const r of s.en) {
@@ -2518,7 +2520,7 @@ $('shareBtn').addEventListener('click', () => {
   if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(t).then(done, () => { window.prompt('Copy your result:', t); });
   else window.prompt('Copy your result:', t);
 });
-window.__game = { LG, spawnEnemy, MEV, mevStart, deployables, bots: BOTS, spawnBot, deploy, damageEnemy, pauseGame, hurt, shareText, pvpScore, pvpDamage, pvpShot, pvpDown, pvpEnd, isPvp, hostBreak, healPulse, useAbility, CLS, STATS, weapons, camera, net: NET, state, enemies, player, fire, barrels, switchTo, setZoom, keys, startWave, openShop, pickups, save, settings, endGame, pauseGame, spawnEnemy,
+window.__game = { LG, colliders, spawnEnemy, MEV, mevStart, deployables, bots: BOTS, spawnBot, deploy, damageEnemy, pauseGame, hurt, shareText, pvpScore, pvpDamage, pvpShot, pvpDown, pvpEnd, isPvp, hostBreak, healPulse, useAbility, CLS, STATS, weapons, camera, net: NET, state, enemies, player, fire, barrels, switchTo, setZoom, keys, startWave, openShop, pickups, save, settings, endGame, pauseGame, spawnEnemy,
   hurt, skipToWave(n) { enemies.splice(0).forEach((e) => { scene.remove(e.root); if (e.laser) scene.remove(e.laser); }); enemyMeshes.length = 0; state.wave = n - 1; state.toSpawn = 0; state.bossPending = false; state.waveClear = false; startWave(); },
   killAll() { enemies.filter((e) => !e.dead).forEach((e) => damageEnemy(e, 99999, false, e.root.position.clone().setY(1.2))); }, ghost: () => GHOST };
 
