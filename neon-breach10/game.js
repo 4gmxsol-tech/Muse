@@ -2431,7 +2431,7 @@ function avatarFire(pl, cur) {
   const av = ensureAvatar(pl); if (av.anim) av.anim.flashT = 0.08; const from = new THREE.Vector3();
   if (av.anim) av.anim.glow.getWorldPosition(from); else from.copy(pl.pos);
   const dir = new THREE.Vector3(-Math.sin(pl.yaw) * Math.cos(pl.pitch), Math.sin(pl.pitch), -Math.cos(pl.yaw) * Math.cos(pl.pitch));
-  if (cur !== 'gl' && cur !== 'flame') tracer(from, from.clone().addScaledVector(dir, 45), 0x9fd0ff); sfx(cur || 'rifle', 0.3);
+  if (cur !== 'gl' && cur !== 'flame') tracer(from, from.clone().addScaledVector(dir, 45), cur === 'arc' ? 0xb05aff : 0x9fd0ff); sfx(cur || 'rifle', 0.3);
 }
 function stepAvatars(dt) {
   const k = Math.min(1, dt * 12);
