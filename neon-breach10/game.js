@@ -16,7 +16,9 @@ const DIFF = { easy: { dmg: 0.6, hp: 0.8, coin: 1.3 }, normal: { dmg: 1, hp: 1, 
 const diff = () => (gameMode() === 'daily' ? DIFF.hard : DIFF[settings.diff] || DIFF.normal);
 const MAX_WAVE = 15, MAXP = 16, VOICE_MAX = 8;
 const gameMode = () => (NET.mode === 'client' ? NET.gm || (NET.endless ? 'endless' : 'campaign') : settings.mode || 'campaign');
-const isPvp = () => gameMode() === 'pvp' && NET.mode !== 'solo';
+const isPvp = () => (gameMode() === 'pvp' || gameMode() === 'teams') && NET.mode !== 'solo';
+const isTeams = () => gameMode() === 'teams' && NET.mode !== 'solo';
+const pvpTeam = (pid) => (+pid) % 2;
 function pvpName(pid) { const p = NET.players.get(pid); if (p) return p.name + (pid === 0 ? ' (host)' : ''); return pid === 0 ? (NET.name || 'Host') + ' (host)' : '?'; }
 const isEndless = () => gameMode() === 'endless', isRush = () => gameMode() === 'rush', isDaily = () => gameMode() === 'daily';
 const MODE_N = { C: 'Campaign', E: 'Endless', R: 'Boss rush', D: 'Daily' };
@@ -1175,7 +1177,7 @@ function fire() {
   playSheet(puffSheet, muzzle.clone().add(new THREE.Vector3(0, 0.03, 0).applyQuaternion(camera.quaternion)), state.cur === 'shotgun' ? 0.5 : 0.28, 9, THREE.NormalBlending);
   if (W.kind === 'blade') {
     camera.getWorldDirection(_fw); let hit = 0; for (const e of enemies) { if (e.dead) continue; const ex = e.root.position.x - origin.x, ez = e.root.position.z - origin.z, ed = Math.hypot(ex, ez); if (ed < 3.6 + e.scale * 0.5 && (ex * _fw.x + ez * _fw.z) / (ed || 1) > 0.35) { damageEnemy(e, W.dmg * dmgMul(), false, e.root.position.clone().setY(1.3 * e.scale)); hit++; } }
-    if (isPvp()) for (const pl of NET.players.values()) { if (pl.pid === NET.pid || !pl.alive) continue; const ex = pl.pos.x - origin.x, ez = pl.pos.z - origin.z, ed = Math.hypot(ex, ez); if (ed < 4 && (ex * _fw.x + ez * _fw.z) / (ed || 1) > 0.35) { pvpDamage({ pl, head: false, point: pl.pos.clone().setY(pl.pos.y - 0.75) }, W.dmg * dmgMul()); hit++; } }
+    if (isPvp()) for (const pl of NET.players.values()) { if (pl.pid === NET.pid || !pl.alive) continue; if (isTeams() && pvpTeam(pl.pid) === pvpTeam(NET.pid || 0)) continue; const ex = pl.pos.x - origin.x, ez = pl.pos.z - origin.z, ed = Math.hypot(ex, ez); if (ed < 4 && (ex * _fw.x + ez * _fw.z) / (ed || 1) > 0.35) { pvpDamage({ pl, head: false, point: pl.pos.clone().setY(pl.pos.y - 0.75) }, W.dmg * dmgMul()); hit++; } }
     if (hit) { state.hits++; player.shake = Math.max(player.shake, 0.12); } weaponRoot.rotation.z = 0.5; updateHud(); return;
   }
   if (W.kind === 'turret' || W.kind === 'mine') {
@@ -1413,7 +1415,7 @@ $('play').addEventListener('click', () => {
   if (NET.mode !== 'solo' && state.over) { location.href = location.pathname; return; }
   if (NET.mode === 'client') return;
   const resume = state.phase === 'paused'; $('menu').style.display = 'none';
-  if (!resume) { if (NET.mode === 'host') { NET.started = true; if (isPvp()) { NET.pvp = { end: performance.now() + 300000, target: 10, sc: {} }; NET.pvpEnd = NET.pvp.end; } else { NET.pvp = null; NET.pvpEnd = 0; } netBroadcast({ t: 'start', e: isEndless() ? 1 : 0, gm: gameMode(), pt: isPvp() ? 300 : 0 }); } resetGame(); }
+  if (!resume) { if (NET.mode === 'host') { NET.started = true; if (isPvp()) { NET.pvp = { end: performance.now() + 300000, target: isTeams() ? 20 : 10, sc: {} }; NET.pvpEnd = NET.pvp.end; } else { NET.pvp = null; NET.pvpEnd = 0; } netBroadcast({ t: 'start', e: isEndless() ? 1 : 0, gm: gameMode(), pt: isPvp() ? 300 : 0 }); } resetGame(); }
   state.alive = true; state.phase = 'play'; setMusic(true); if (!IS_TOUCH && renderer.domElement.requestPointerLock) renderer.domElement.requestPointerLock();
 });
 $('mapDesc').textContent = TH.desc;
@@ -1591,7 +1593,10 @@ function frame() {
   else if (NET.mode === 'host') { if (NET.started && !state.over) { stepEnemies(dt); stepBolts(dt); stepPickups(dt); waveLogic(dt); hostTick(dt); } }
   else if (NET.started) { clientStep(dt); stepPickups(dt); }
   if (state.respawnT > 0) { state.respawnT -= dt; if (state.respawnT <= 0) { state.respawnT = 0; pvpRespawn(); } }
-  if (isPvp()) { const el = $('left'); const end = NET.mode === 'host' ? (NET.pvp ? NET.pvp.end : 0) : NET.pvpEnd; if (el && end) { const sc = Math.max(0, Math.round((end - performance.now()) / 1000)); el.innerHTML = I('gun') + ' ' + (state.pk || 0) + ' K · ' + Math.floor(sc / 60) + ':' + String(sc % 60).padStart(2, '0'); } }
+  if (isPvp()) { const el = $('left'); const end = NET.mode === 'host' ? (NET.pvp ? NET.pvp.end : 0) : NET.pvpEnd; if (el && end) { const sc = Math.max(0, Math.round((end - performance.now()) / 1000)); let txt;
+    if (isTeams()) { let ta = 0, tb = 0; const src = NET.mode === 'host' ? Object.entries(NET.pvp ? NET.pvp.sc : {}).map(([k2, v2]) => [+k2, v2.k]) : (NET.lastRows || []).map((r) => [r[0], r[3]]); for (const [pid, kk] of src) { if (pvpTeam(pid)) tb += kk; else ta += kk; } txt = I('gun') + ' A ' + ta + ' : ' + tb + ' B · '; }
+    else txt = I('gun') + ' ' + (state.pk || 0) + ' K · ';
+    el.innerHTML = txt + Math.floor(sc / 60) + ':' + String(sc % 60).padStart(2, '0'); } }
   if (NET.mode !== 'solo') stepAvatars(dt);
   stepWeapon(dt); stepFx(dt); stepSheets(dt);
   { const a = dust.geometry.attributes.position.array; for (let i = 0; i < a.length; i += 3) { a[i] += Math.sin(t * 0.3 + i) * dt * 0.15; a[i + 1] += dt * 0.12; if (a[i + 1] > 9) a[i + 1] = 0; } dust.geometry.attributes.position.needsUpdate = true; }
@@ -1718,7 +1723,7 @@ function classTick(dt) {
 function pvpShot(origin, dir, maxD) {
   if (!isPvp()) return null; let best = null;
   for (const pl of NET.players.values()) {
-    if (pl.pid === NET.pid || !pl.alive) continue;
+    if (pl.pid === NET.pid || !pl.alive) continue; if (isTeams() && pvpTeam(pl.pid) === pvpTeam(NET.pid || 0)) continue;
     const cx = pl.pos.x - origin.x, cy = (pl.pos.y - 0.75) - origin.y, cz = pl.pos.z - origin.z;
     const t = cx * dir.x + cy * dir.y + cz * dir.z; if (t < 0.5 || t > maxD) continue;
     const px = origin.x + dir.x * t, py = origin.y + dir.y * t, pz = origin.z + dir.z * t;
@@ -1748,8 +1753,9 @@ function pvpRespawn() {
 }
 function pvpRows() {
   const S = NET.pvp ? NET.pvp.sc : {}; const g = (p) => (S[p] || { k: 0, d: 0 });
-  const rows = [[0, NET.name || 'Host', settings.cls, g(0).k, g(0).d]];
-  for (const p of NET.players.values()) rows.push([p.pid, p.name, p.cls || 'assault', g(p.pid).k, g(p.pid).d]);
+  const tp = (p) => (isTeams() ? (pvpTeam(p) ? 'B · ' : 'A · ') : '');
+  const rows = [[0, tp(0) + (NET.name || 'Host'), settings.cls, g(0).k, g(0).d]];
+  for (const p of NET.players.values()) rows.push([p.pid, tp(p.pid) + p.name, p.cls || 'assault', g(p.pid).k, g(p.pid).d]);
   return rows;
 }
 function pvpTable(rows) {
@@ -1759,15 +1765,22 @@ function pvpTable(rows) {
 function pvpScore(k, v) {
   if (!NET.pvp) NET.pvp = { end: performance.now() + 300000, target: 10, sc: {} };
   const S = NET.pvp.sc; const g = (p) => (S[p] = S[p] || { k: 0, d: 0 });
-  g(v).d++; const ok = k != null && k !== v && (k === 0 || NET.players.has(k)); if (ok) g(k).k++;
+  g(v).d++; const ok = k != null && k !== v && (k === 0 || NET.players.has(k)) && (!isTeams() || pvpTeam(k) !== pvpTeam(v)); if (ok) g(k).k++;
   const feed = ok ? pvpName(k) + ' eliminated ' + pvpName(v) : pvpName(v) + ' fell';
   netBroadcast({ t: 'pscore', rows: pvpRows(), feed });
   say(feed, 1.8); state.pk = g(0).k; updateHud();
-  if (ok && g(k).k >= NET.pvp.target) pvpEnd(k);
+  if (ok) {
+    if (isTeams()) { let tk = 0; for (const key in S) if (pvpTeam(key) === pvpTeam(k)) tk += S[key].k; if (tk >= NET.pvp.target) pvpEnd(null, pvpTeam(k)); }
+    else if (g(k).k >= NET.pvp.target) pvpEnd(k);
+  }
 }
-function pvpLeader() { let w = 0, bk = -1; for (const r of pvpRows()) if (r[3] > bk) { bk = r[3]; w = r[0]; } return w; }
-function pvpEnd(winnerPid) {
-  if (state.over) return; const rows = pvpRows(); const wname = pvpName(winnerPid).toUpperCase() + ' WINS';
+function pvpLeader() {
+  const rows = pvpRows();
+  if (isTeams()) { let a = 0, b = 0; for (const r of rows) { if (pvpTeam(r[0])) b += r[3]; else a += r[3]; } return { team: a >= b ? 0 : 1 }; }
+  let w = 0, bk = -1; for (const r of rows) if (r[3] > bk) { bk = r[3]; w = r[0]; } return { pid: w };
+}
+function pvpEnd(winnerPid, team) {
+  if (state.over) return; const rows = pvpRows(); const wname = (team != null ? 'TEAM ' + (team ? 'B' : 'A') : pvpName(winnerPid).toUpperCase()) + ' WINS';
   netBroadcast({ t: 'over', pvp: 1, rows, wname, target: NET.pvp ? NET.pvp.target : 10 });
   state.over = true; state.alive = false; state.phase = 'over'; state.respawnT = 0; setZoom(false); if (document.exitPointerLock) document.exitPointerLock(); tc.fire = false; mouseDown = false; setMusic(false); sfx('win');
   showMenu(wname, 'PvP arena - first to ' + (NET.pvp ? NET.pvp.target : 10) + ' kills.<br>' + pvpTable(rows), 'BACK TO LOBBY', true);
@@ -1929,7 +1942,7 @@ function hostSnapshot() {
   return { t: 's', w: state.wave, sc: state.score, ts: state.toSpawn + (state.bossPending ? 1 : 0), brk: state.waveBreak ? 1 : 0, en, bo, pk, pl };
 }
 function hostTick(dt) {
-  if (NET.pvp && NET.started && !state.over && performance.now() > NET.pvp.end) pvpEnd(pvpLeader());
+  if (NET.pvp && NET.started && !state.over && performance.now() > NET.pvp.end) { const L = pvpLeader(); if (L.team != null) pvpEnd(null, L.team); else pvpEnd(L.pid); }
   NET.snapT -= dt; if (NET.snapT <= 0 && NET.conns.size) { NET.snapT = 1 / (NET.conns.size > 8 ? 7 : NET.conns.size > 4 ? 10 : 15); netBroadcast(hostSnapshot()); }
   if (state.waveBreak) {
     NET.breakT -= dt; const all = NET.hostReady && [...NET.players.keys()].every((k) => NET.ready.has(k));
@@ -1977,7 +1990,7 @@ function clientMsg(m) {
     case 'vl': (m.list || []).forEach((p) => voicePeer(p, 1)); break;
     case 'vfull': voiceFail('Voice is full (8 talkers max)'); break;
     case 'sig': voiceSig(m.from, m.d); break;
-    case 'pscore': { if (m.feed) say(m.feed, 1.8); const r = (m.rows || []).find((x) => x[0] === NET.pid); if (r) { state.pk = r[3]; updateHud(); } break; }
+    case 'pscore': { NET.lastRows = m.rows || []; if (m.feed) say(m.feed, 1.8); const r = (m.rows || []).find((x) => x[0] === NET.pid); if (r) { state.pk = r[3]; updateHud(); } break; }
     case 'ping': { const p = NET.players.get(m.pid); showPing(+m.x || 0, +m.z || 0, m.pid === 0 ? 'Host' : (p ? p.name : ''), m.pid); break; }
     case 'mev': mevStart(m.k, m.pts); break;
     case 'emo': { const p = NET.players.get(m.pid); showEmo(m.pid === 0 ? 'Host' : (p ? p.name : ''), String(m.e).slice(0, 4)); break; }
@@ -2055,7 +2068,7 @@ function ensureAvatar(pl) {
   if (ROBOT) { buildRobot(av, pTint(pl), {}, 1); root.add(av.model); } else { const b = new THREE.Mesh(new THREE.BoxGeometry(0.7, 1.9, 0.5), new THREE.MeshStandardMaterial({ color: 0x66aaff })); b.position.y = 0.95; root.add(b); }
   const cv = document.createElement('canvas'); cv.width = 320; cv.height = 80; av.cv = cv; av.tex = new THREE.CanvasTexture(cv); av.tagKey = '';
   const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: av.tex, transparent: true, depthTest: false })); sp.scale.set(2.8, 0.7, 1); sp.position.y = 2.7; sp.renderOrder = 997; root.add(sp);
-  const col = pl.col || [0x4fd1ff, 0xffd23f, 0x7cff6b, 0xff7ad9, 0xff8a3d, 0xa98bff, 0xffffff, 0x3dffd0][pl.pid % 8];
+  const col = isTeams() ? (pvpTeam(pl.pid) ? 0xff8a3d : 0x4fd1ff) : (pl.col || [0x4fd1ff, 0xffd23f, 0x7cff6b, 0xff7ad9, 0xff8a3d, 0xa98bff, 0xffffff, 0x3dffd0][pl.pid % 8]);
   const beam = new THREE.Mesh(new THREE.CylinderGeometry(0.07, 0.07, 14, 8, 1, true), new THREE.MeshBasicMaterial({ color: col, transparent: true, opacity: 0.4, blending: THREE.AdditiveBlending, depthWrite: false, fog: false })); beam.position.y = 9; root.add(beam);
   const ring = new THREE.Mesh(new THREE.RingGeometry(0.7, 0.9, 24), new THREE.MeshBasicMaterial({ color: col, transparent: true, opacity: 0.7, side: THREE.DoubleSide, blending: THREE.AdditiveBlending, depthWrite: false })); ring.rotation.x = -Math.PI / 2; ring.position.y = 0.05; root.add(ring);
   root.position.set(pl.pos.x, pl.pos.y - 1.7, pl.pos.z); scene.add(root); av.root = root; pl.av = av; return av;
