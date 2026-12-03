@@ -96,3 +96,22 @@ applyLayout(); applyStyle();
 export { U, applyLayout };
 
 document.getElementById('radar').addEventListener('click', (e) => { if (document.body.classList.contains('editing')) return; e.currentTarget.classList.toggle('big'); });
+
+// first-run visual tutorial
+(function () {
+  let seen = false; try { seen = !!localStorage.getItem('nb10tut'); } catch (e) {}
+  const t = document.createElement('div'); t.id = 'tut';
+  const touch = document.body.classList.contains('touch') || ('ontouchstart' in window);
+  const steps = touch ? [['move', 'Move', 'left thumb'], ['look', 'Look', 'drag right side'], ['flame', 'Fire', 'big button'], ['reload', 'Reload', ''], ['ping', 'Ping', 'tell team']] : [['move', 'Move', 'W A S D'], ['look', 'Aim', 'mouse'], ['flame', 'Fire', 'click'], ['reload', 'Reload', 'R'], ['ping', 'Ping', 'G']];
+  t.innerHTML = '<div class="tc">' + steps.map(([i, l, s]) => '<div class="st"><span data-i="' + i + '"></span><b class="t">' + l + '</b><small>' + s + '</small></div>').join('') + '<div class="tx">tap to start</div></div>';
+  const st = document.createElement('style');
+  st.textContent = '#tut{position:fixed;inset:0;z-index:250;display:none;place-items:center;background:rgba(5,4,10,.82)}#tut.on{display:grid}#tut .tc{display:flex;gap:18px;flex-wrap:wrap;justify-content:center;max-width:90vw}#tut .st{width:92px;text-align:center;color:#fff}#tut .st [data-i]{font-size:44px;color:#ffb25a;display:block;animation:tp 1.2s ease-in-out infinite alternate}#tut .st b{display:block;margin-top:4px}#tut small{color:#a79fbd;font-size:12px}#tut .tx{width:100%;text-align:center;color:#ffd23f;margin-top:14px;font:700 14px system-ui}@keyframes tp{from{transform:scale(1)}to{transform:scale(1.15)}}';
+  document.head.appendChild(st); document.body.appendChild(t);
+  window.SVGP.look = '<circle cx="12" cy="12" r="9"/><path d="M12 7v10M7 12h10M9 9l-2-2M15 9l2-2"/>'; window.SVGP.move = window.SVGP.move || '';
+  const fill = () => t.querySelectorAll('[data-i]').forEach((el) => { if (!el.firstChild && window.SVGP[el.dataset.i]) el.innerHTML = '<svg class="sv" viewBox="0 0 24 24" width="1em" height="1em" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">' + window.SVGP[el.dataset.i] + '</svg>'; });
+  fill();
+  const hide = () => { t.classList.remove('on'); try { localStorage.setItem('nb10tut', '1'); } catch (e) {} };
+  t.addEventListener('click', hide); t.addEventListener('touchstart', hide); document.addEventListener('keydown', () => { if (t.classList.contains('on')) hide(); }); document.addEventListener('mousedown', () => { if (t.classList.contains('on')) hide(); }, true);
+  document.getElementById('play').addEventListener('click', () => { if (seen) return; seen = true; t.classList.add('on'); setTimeout(hide, 9000); });
+  window.__showTut = () => { t.classList.add('on'); };
+})();

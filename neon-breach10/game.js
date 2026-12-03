@@ -1329,6 +1329,9 @@ function onKill(e, head) {
   state.kills++; state.combo++; state.comboT = 4; state.bestCombo = Math.max(state.bestCombo, state.combo); if (head) state.headshots++;
   const pts = Math.round(e.T.score * (head ? 1.5 : 1) * comboMult()); state.score += pts;
   floatText(e.root.position.clone().setY(2.2 * e.scale), '+' + pts + (comboMult() > 1 ? ' x' + comboMult() : ''), 'k'); if (state.combo > 1 && state.combo % 3 === 0) sfx('combo');
+  if (state.combo === 5) { state.hp = Math.min(state.maxHp, state.hp + 25); say('STREAK x5', 1.4, '+25 health'); sfx('powerup', 0.6); }
+  else if (state.combo === 10) { ORDER.forEach((k) => { if (state.unlocked[k]) { state.ammo[k].res += Math.ceil(WEAPONS[k].res * 0.3); } }); say('STREAK x10', 1.4, '+ammo'); sfx('powerup', 0.7); }
+  else if (state.combo === 15) { say('STREAK x15', 1.6, 'AIRSTRIKE'); sfx('boss', 0.6); enemies.forEach((o, i) => { if (o.dead || o === e) return; const sx = o.root.position.x, sz = o.root.position.z; setTimeout(() => { if (state.over) return; mevBlast({ x: sx, z: sz }); }, 300 + i * 150); }); }
   dropLoot(e); if (e.type === 'boss') { say('BOSS DEFEATED', 2.6, 'Big coin drop'); sfx('win', 0.8); }
 }
 function showMenu(title, text, btn, fresh) {
