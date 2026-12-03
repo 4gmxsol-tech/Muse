@@ -82,7 +82,7 @@ function kbRender() {
   Object.keys(KB_NAMES).forEach((a) => {
     const row = document.createElement('div'); row.style.cssText = 'display:flex;justify-content:space-between;align-items:center;padding:4px 2px;gap:8px';
     const lb = document.createElement('span'); lb.className = 't'; lb.textContent = KB_NAMES[a];
-    const btn = document.createElement('button'); btn.className = 'chip'; btn.type = 'button'; btn.dataset.act = a; btn.textContent = pretty(KB[a] || '?');
+    const btn = document.createElement('button'); btn.className = 'chip'; btn.type = 'button'; btn.dataset.act = a; btn.textContent = pretty(KB[a] || KB_DEF[a] || '?');
     btn.addEventListener('click', () => {
       btn.textContent = 'press a key...';
       const cap = (ev) => { ev.preventDefault(); ev.stopPropagation(); if (ev.code === 'Escape') { kbRender(); return; } KB[a] = ev.code; try { localStorage.setItem('nb10keys', JSON.stringify(KB)); } catch (e) {} kbRender(); };
