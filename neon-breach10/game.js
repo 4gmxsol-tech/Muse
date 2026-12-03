@@ -52,6 +52,18 @@ function chProgress() {
   }
   persist(); return gained;
 }
+function chLive() {
+  if (NET.mode === 'client') return;
+  const day = dayKey(); if (!save.meta.ch || save.meta.ch.day !== day) save.meta.ch = { day, prog: {}, done: {} };
+  const ch = save.meta.ch; ch.marks = ch.marks || {};
+  for (const c of dailyCh()) {
+    if (ch.done[c.id]) continue;
+    const v = c.m(state) || 0;
+    if (v >= c.t) { ch.done[c.id] = 1; save.meta.cores += c.rw; persist(); say('CHALLENGE COMPLETE', 2, c.n + ' \u00b7 +' + c.rw + ' cores'); sfx('powerup', 0.7); continue; }
+    if (v > (ch.prog[c.id] || 0)) ch.prog[c.id] = Math.min(c.t, v);
+    if (v / c.t >= 0.5 && !ch.marks[c.id]) { ch.marks[c.id] = 1; toast('Challenge ' + Math.round(v / c.t * 100) + '%: ' + c.n); }
+  }
+}
 let _rs = 0; function rnd() { if (!isDaily()) return Math.random(); _rs = (_rs + 0x6D2B79F5) | 0; let t = Math.imul(_rs ^ (_rs >>> 15), 1 | _rs); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }
 const ACHX = {};
 const ACH = [
@@ -1707,7 +1719,7 @@ function frame() {
   fpsN++;
   requestAnimationFrame(frame); const dt = Math.min(0.05, clock.getDelta()); t += dt;
   if (state.alive) {
-    state.time += dt; recSample(); classTick(dt); if (((state.time * 1) | 0) !== state._ach) { state._ach = (state.time * 1) | 0; checkAch(); } stepPlayer(dt); if (state.rageT > 0) state.rageT -= dt; if (state.hasteT > 0) state.hasteT -= dt;
+    state.time += dt; recSample(); classTick(dt); if (((state.time * 1) | 0) !== state._ach) { state._ach = (state.time * 1) | 0; checkAch(); chLive(); } stepPlayer(dt); if (state.rageT > 0) state.rageT -= dt; if (state.hasteT > 0) state.hasteT -= dt;
     const firing = mouseDown || tc.fire;
     if (firing && WEAPONS[state.cur].auto) fire(); else if (firing && !mouseLatch) { fire(); mouseLatch = true; }
     if (!firing) mouseLatch = false;
