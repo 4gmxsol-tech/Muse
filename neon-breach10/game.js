@@ -1169,7 +1169,7 @@ const SHOP = [
   { name: 'Match barrel', sal: 1, desc: () => 'Craft: +15% damage', cost: () => 10, can: () => !state.mods.barrel, buy: () => { state.mods.barrel = 1; }, max: () => state.mods.barrel, owned: () => state.mods.barrel },
   { name: 'Stabilizer', sal: 1, desc: () => 'Craft: -40% weapon spread', cost: () => 6, can: () => !state.mods.stab, buy: () => { state.mods.stab = 1; }, max: () => state.mods.stab, owned: () => state.mods.stab },
   { name: 'Combat bot', sal: 1, desc: () => 'Craft: a ground bot that follows you and shoots enemies. ' + BOTS.length + '/2 built', cost: () => 15, can: () => BOTS.length < 2, buy: () => { spawnBot(); } }
-].concat(['smg', 'shotgun', 'sniper', 'gl', 'flame', 'bow', 'blade', 'turret', 'mine'].map((k) => ({ name: 'Unlock ' + WEAPONS[k].name, desc: () => ({ smg: 'Fast automatic fire', shotgun: '9 pellets, brutal up close', sniper: 'One-shot power, scope zoom', gl: 'Bouncing grenades, big blast. Careful up close', flame: 'Short range stream, sets enemies on fire', bow: 'Energy arrow pierces up to 3 enemies', blade: 'Melee sweep, never runs out', turret: 'Deploy a turret for 24s (host/solo)', mine: 'Deploy a mine that blasts on contact (host/solo)' })[k], cost: () => WEAPONS[k].cost, can: () => !state.unlocked[k], buy: () => { state.unlocked[k] = true; state.ammo[k] = { mag: effMag(k), res: WEAPONS[k].res }; }, max: () => state.unlocked[k], owned: () => state.unlocked[k] })));
+].concat(['smg', 'shotgun', 'sniper', 'gl', 'flame', 'bow', 'blade', 'turret', 'mine'].map((k) => ({ name: 'Unlock ' + WEAPONS[k].name, desc: () => ({ smg: 'Fast automatic fire', shotgun: '9 pellets, brutal up close', sniper: 'One-shot power, scope zoom', gl: 'Bouncing grenades, big blast. Careful up close', flame: 'Short range stream, sets enemies on fire', bow: 'Energy arrow pierces up to 3 enemies', blade: 'Melee sweep, never runs out', turret: 'Deploy a turret for 24s', mine: 'Deploy a mine that blasts on contact' })[k], cost: () => WEAPONS[k].cost, can: () => !state.unlocked[k], buy: () => { state.unlocked[k] = true; state.ammo[k] = { mag: effMag(k), res: WEAPONS[k].res }; }, max: () => state.unlocked[k], owned: () => state.unlocked[k] })));
 function renderShop() {
   $('shopCoins').innerHTML = I('coin') + ' ' + state.coins + ' &nbsp;&middot;&nbsp; ' + I('bolt') + ' ' + state.salvage + ' salvage'; const g = $('shopGrid'); g.innerHTML = '';
   SHOP.forEach((it) => {
@@ -1211,9 +1211,10 @@ function fire() {
     if (hit) { state.hits++; player.shake = Math.max(player.shake, 0.12); } weaponRoot.rotation.z = 0.5; updateHud(); return;
   }
   if (W.kind === 'turret' || W.kind === 'mine') {
-    if (NET.mode === 'client') { a.mag++; say('Deployables work for the host or solo only', 1.6); updateHud(); return; }
     camera.getWorldDirection(_pd); let t = 6; if (_pd.y < -0.01) t = Math.max(2, Math.min(14, -camera.position.y / _pd.y));
-    const x = Math.max(-R + 1, Math.min(R - 1, origin.x + _pd.x * t)), z = Math.max(-R + 1, Math.min(R - 1, origin.z + _pd.z * t)); deploy(W.kind, x, z); updateHud(); if (a.mag === 0 && a.res > 0) setTimeout(() => { if (!state.over && state.alive) reload(); }, 300); return;
+    const x = Math.max(-R + 1, Math.min(R - 1, origin.x + _pd.x * t)), z = Math.max(-R + 1, Math.min(R - 1, origin.z + _pd.z * t));
+    if (NET.mode === 'client') { netSend({ t: 'deploy', k: W.kind, x, z }); say(WEAPONS[W.kind].name + ' requested', 1.2); updateHud(); if (a.mag === 0 && a.res > 0) setTimeout(() => { if (!state.over && state.alive) reload(); }, 300); return; }
+    deploy(W.kind, x, z); updateHud(); if (a.mag === 0 && a.res > 0) setTimeout(() => { if (!state.over && state.alive) reload(); }, 300); return;
   }
   if (W.kind === 'bow') {
     const dir = new THREE.Vector3(0, 0, -1).applyQuaternion(camera.quaternion); ray.set(origin, dir); ray.far = 140;
@@ -1271,7 +1272,7 @@ function deploy(kind, x, z) {
   const m = new THREE.Group(); m.position.set(x, 0, z);
   if (kind === 'turret') { box(0.7, 0.5, 0.7, mats.gun, 0, 0.25, 0, m); const head = new THREE.Group(); head.position.y = 0.7; box(0.4, 0.3, 0.4, mats.dark, 0, 0, 0, head); cyl(0.07, 0.8, mats.dark, 0, 0, -0.5, head, 8); box(0.12, 0.12, 0.12, cyanM, 0, 0.22, 0, head); m.add(head); m.userData.head = head; }
   else { cyl(0.45, 0.14, mats.dark, 0, 0.07, 0, m, 14).rotation.x = 0; const led = box(0.12, 0.08, 0.12, new THREE.MeshBasicMaterial({ color: 0xff3a3a }), 0, 0.17, 0, m); m.userData.led = led; }
-  scene.add(m); deployables.push({ kind, x, z, m, life: kind === 'turret' ? 24 : 60, cd: 0.5, t: 0 }); sfx('ui', 0.8); spark(new THREE.Vector3(x, 0.3, z), 0x40e8ff, 8, 3);
+  scene.add(m); deployables.push({ kind, x, z, m, life: kind === 'turret' ? 24 : 60, cd: 0.5, t: 0, id: NET.nextId++ }); sfx('ui', 0.8); spark(new THREE.Vector3(x, 0.3, z), 0x40e8ff, 8, 3);
 }
 function updateDeployables(dt) {
   for (let i = deployables.length - 1; i >= 0; i--) {
@@ -1287,7 +1288,7 @@ function updateDeployables(dt) {
   }
 }
 const BOTS = [];
-function spawnBot() {
+function spawnBot(remote) {
   const g = new THREE.Group();
   const body = new THREE.Mesh(new THREE.BoxGeometry(0.7, 0.6, 0.9), new THREE.MeshStandardMaterial({ color: 0x3a4a5e, roughness: 0.4, metalness: 0.7 })); body.position.y = 0.55; g.add(body);
   const head = new THREE.Mesh(new THREE.BoxGeometry(0.4, 0.3, 0.4), new THREE.MeshStandardMaterial({ color: 0x2a3646, emissive: 0x40e8ff, emissiveIntensity: 0.5, roughness: 0.4 })); head.position.y = 1.05; g.add(head);
@@ -1297,7 +1298,7 @@ function spawnBot() {
   const treadR = treadL.clone(); treadR.position.x = 0.32; g.add(treadR);
   g.position.set(player.pos.x + 1.5, 0, player.pos.z + 1.5); scene.add(g);
   BOTS.push({ grp: g, head, hp: 120, maxHp: 120, fireT: 0.5, t: 0 });
-  sfx('ui', 0.8); spark(g.position.clone().setY(0.6), 0x40e8ff, 10, 4);
+  if (!remote) { sfx('ui', 0.8); spark(g.position.clone().setY(0.6), 0x40e8ff, 10, 4); }
 }
 function hurtBot(b, n) {
   if (b.hp <= 0) return; b.hp -= n; spark(b.grp.position.clone().setY(0.8), 0x40e8ff, 4, 3);
@@ -1402,11 +1403,15 @@ function spawnEnemy(type) {
   do { const a = Math.random() * 6.283; x = Math.max(-27, Math.min(27, Math.cos(a) * 25)); z = Math.max(-27, Math.min(27, Math.sin(a) * 25)); tries++; } while (Math.hypot(x - player.pos.x, z - player.pos.z) < 15 && tries < 24);
   return makeEnemy(type || pickType(state.wave), x, z, state.wave);
 }
+function killCredit(pos, boss) {
+  state.hp = Math.min(state.maxHp, state.hp + state.maxHp * 0.02); const _a = state.ammo[state.cur]; if (_a) _a.res += 4;
+  if (boss) { state.salvage += 5; floatText(pos.clone().setY(2.6), '+5 salvage', 'k'); } else if (Math.random() < 0.35) { state.salvage++; floatText(pos.clone().setY(1.8), '+1 salvage', 'k'); }
+  updateHud();
+}
 function onKill(e, head) {
   if (e.type === 'boss') ACHX.boss = 1;
   state.kills++; state.combo++; state.comboT = 4; state.bestCombo = Math.max(state.bestCombo, state.combo); if (head) state.headshots++;
-  if (!isPvp() && !isTeams()) { state.hp = Math.min(state.maxHp, state.hp + state.maxHp * 0.02); const _a = state.ammo[state.cur]; if (_a) _a.res += 4; }
-  if (e.type === 'boss') { state.salvage += 5; floatText(e.root.position.clone().setY(2.6), '+5 salvage', 'k'); } else if (Math.random() < 0.35) { state.salvage++; floatText(e.root.position.clone().setY(1.8), '+1 salvage', 'k'); }
+  if (!isPvp() && !isTeams()) { if (NET.mode === 'host' && CURSRC) netTo(CURSRC, { t: 'killcred', b: e.type === 'boss' ? 1 : 0, x: r2(e.root.position.x), z: r2(e.root.position.z) }); else killCredit(e.root.position, e.type === 'boss'); }
   const pts = Math.round(e.T.score * (head ? 1.5 : 1) * comboMult()); state.score += pts;
   floatText(e.root.position.clone().setY(2.2 * e.scale), '+' + pts + (comboMult() > 1 ? ' x' + comboMult() : ''), 'k'); if (state.combo > 1 && state.combo % 3 === 0) sfx('combo');
   if (state.combo === 5) { state.hp = Math.min(state.maxHp, state.hp + 25); say('STREAK x5', 1.4, '+25 health'); sfx('powerup', 0.6); }
@@ -1695,7 +1700,7 @@ function frame() {
 // =====================================================================
 // CO-OP MULTIPLAYER (WebRTC via PeerJS, host-authoritative)
 // =====================================================================
-const KINDS = ['health', 'armor', 'ammo', 'coin', 'rage', 'haste'], TYPE_NAMES = ['grunt', 'scout', 'heavy', 'boss', 'bomber', 'sentinel', 'guardian'], ANIMS = ['Idle', 'Walking', 'Running', 'Punch', 'Death'];
+const KINDS = ['health', 'armor', 'ammo', 'coin', 'rage', 'haste'], TYPE_NAMES = ['grunt', 'scout', 'heavy', 'boss', 'bomber', 'sentinel', 'guardian', 'drone'], ANIMS = ['Idle', 'Walking', 'Running', 'Punch', 'Death'];
 const r2 = (v) => Math.round(v * 100) / 100;
 function netSend(m) { if (NET.hostConn && NET.hostConn.open) { try { NET.hostConn.send(m); } catch (e) {} } }
 function netBroadcast(m) { if (NET.mode !== 'host') return; for (const c of NET.conns.values()) if (c.open) { try { c.send(m); } catch (e) {} } }
@@ -1780,7 +1785,7 @@ function healPulse(x, z, a) { spark(new THREE.Vector3(x, 1, z), 0x5dff9a, 30, 7)
 function useAbility() {
   if (!state.alive || state.over || state.abT > 0 || state.phase !== 'play') return;
   const c = state.cls || 'assault'; state.abT = 25;
-  if (c === 'engineer') { if (NET.mode === 'client') { state.abT = 0; say('Deploy works for the host or solo only', 1.6); return; } camera.getWorldDirection(_pd); let t = 7; if (_pd.y < -0.01) t = Math.max(2, Math.min(14, -camera.position.y / _pd.y)); deploy('turret', Math.max(-R + 1, Math.min(R - 1, camera.position.x + _pd.x * t)), Math.max(-R + 1, Math.min(R - 1, camera.position.z + _pd.z * t))); }
+  if (c === 'engineer') { if (NET.mode === 'client') { camera.getWorldDirection(_pd); let t2 = 7; if (_pd.y < -0.01) t2 = Math.max(2, Math.min(14, -camera.position.y / _pd.y)); netSend({ t: 'deploy', k: 'turret', x: Math.max(-R + 1, Math.min(R - 1, camera.position.x + _pd.x * t2)), z: Math.max(-R + 1, Math.min(R - 1, camera.position.z + _pd.z * t2)) }); say('Turret requested', 1.2); return; } camera.getWorldDirection(_pd); let t = 7; if (_pd.y < -0.01) t = Math.max(2, Math.min(14, -camera.position.y / _pd.y)); deploy('turret', Math.max(-R + 1, Math.min(R - 1, camera.position.x + _pd.x * t)), Math.max(-R + 1, Math.min(R - 1, camera.position.z + _pd.z * t))); }
   else if (c === 'ghost') state.cloakT = 5;
   else if (c === 'pyro') { for (const e of enemies) { if (e.dead) continue; if (Math.hypot(e.root.position.x - player.pos.x, e.root.position.z - player.pos.z) < 9) { e.burn = 4; damageEnemy(e, 30 * dmgMul(), false, e.root.position.clone().setY(1.2 * e.scale), true); } } for (let k = 0; k < 24; k++) { const a = k / 24 * 6.283; spark(new THREE.Vector3(player.pos.x + Math.cos(a) * 8, 0.4, player.pos.z + Math.sin(a) * 8), 0xff7a20, 3, 3); } }
   else if (c === 'assault') state.hasteT = 6; else if (c === 'sniper') state.rageT = 6; else if (c === 'tank') state.drT = 6;
@@ -1978,6 +1983,7 @@ function hostAccept(c) {
     else if (m.t === 'hit') { const e = enemies.find((x) => x.id === m.id); if (e && !e.dead && isFinite(m.d)) { CURSRC = pid; damageEnemy(e, Math.min(Math.max(m.d, 0), 600), !!m.h, e.root.position.clone().setY((m.h ? 1.9 : 1.2) * e.scale), true); CURSRC = 0; } }
     else if (m.t === 'burn') { const e = enemies.find((x) => x.id === m.id); if (e && !e.dead) e.burn = 3; }
     else if (m.t === 'brl') { const b = barrels[m.i]; if (b && !b.dead && isFinite(m.d)) damageBarrel(b, Math.min(m.d, 200), b.pos.clone()); }
+    else if (m.t === 'deploy') { if ((m.k === 'turret' || m.k === 'mine') && isFinite(+m.x) && isFinite(+m.z)) deploy(m.k, Math.max(-R + 1, Math.min(R - 1, +m.x)), Math.max(-R + 1, Math.min(R - 1, +m.z))); }
     else if (m.t === 'take') { const k = pickups.findIndex((p) => p.id === m.id); const pl = NET.players.get(pid); if (k >= 0 && pl && pl.pos.distanceTo(pickups[k].m.position) < 4.5) { const p = pickups[k]; netTo(pid, { t: 'give', k: p.kind, v: p.val }); scene.remove(p.m); pickups.splice(k, 1); } }
     else if (m.t === 'emo') { const pl = NET.players.get(pid); showEmo(pl ? pl.name : '', String(m.e).slice(0, 4)); netBroadcastExcept(pid, { t: 'emo', pid, e: String(m.e).slice(0, 4) }); }
     else if (m.t === 'ping') { const pl = NET.players.get(pid); const px = +m.x || 0, pz = +m.z || 0; showPing(px, pz, pl ? pl.name : '', pid); netBroadcastExcept(pid, { t: 'ping', pid, x: px, z: pz }); }
@@ -2040,13 +2046,15 @@ function pickTarget(ref) {
 function hurtT(n, src) { if (!CUR.t || CUR.t.local) hurt(n, src); else if (CUR.t.core) hurtCore(n, src); else if (CUR.t.bot) hurtBot(CUR.t.bot, n); else netTo(CUR.t.pid, { t: 'hurt', n, x: src.x, z: src.z }); }
 function tgtEye() { return (CUR.t && !CUR.t.local) ? CUR.t.pos.clone() : camera.position.clone(); }
 function hostSnapshot() {
-  const en = enemies.filter((e) => e.id != null).map((e) => [e.id, TYPE_NAMES.indexOf(e.type), r2(e.root.position.x), r2(e.root.position.z), r2(e.root.rotation.y), e.anim ? Math.max(0, ANIMS.indexOf(e.anim.cur)) : 0, Math.max(0, r2(e.hp / e.maxHp)), e.dead ? 1 : 0, (e.flash > 0 ? 1 : 0) | (e.anim && e.anim.flashT > 0 ? 2 : 0) | (e.shield > 0 ? 4 : 0) | (e.aiming ? 8 : 0)]);
+  const en = enemies.filter((e) => e.id != null).map((e) => [e.id, TYPE_NAMES.indexOf(e.type), r2(e.root.position.x), r2(e.root.position.z), r2(e.root.rotation.y), e.anim ? Math.max(0, ANIMS.indexOf(e.anim.cur)) : 0, Math.max(0, r2(e.hp / e.maxHp)), e.dead ? 1 : 0, (e.flash > 0 ? 1 : 0) | (e.anim && e.anim.flashT > 0 ? 2 : 0) | (e.shield > 0 ? 4 : 0) | (e.aiming ? 8 : 0), r2(e.root.position.y)]);
   const bo = bolts.map((b) => [b.id, r2(b.m.position.x), r2(b.m.position.y), r2(b.m.position.z), r2(b.v.x), r2(b.v.y), r2(b.v.z), b.k || 0]);
   const pk = pickups.map((p) => [p.id, KINDS.indexOf(p.kind), r2(p.m.position.x), r2(p.m.position.z), Math.round(p.life), p.val]);
   const mv = Math.hypot(player.vel.x, player.vel.z) > 0.5 ? 1 : 0;
   const pl = [[0, r2(player.pos.x), r2(player.pos.y), r2(player.pos.z), r2(player.yaw), r2(player.pitch), Math.round(state.hp), state.down ? 0 : 1, mv, state.cur]];
   for (const p of NET.players.values()) pl.push([p.pid, r2(p.pos.x), r2(p.pos.y), r2(p.pos.z), r2(p.yaw), r2(p.pitch), Math.round(p.hp), p.alive ? 1 : 0, p.mv, p.cur]);
-  return { t: 's', w: state.wave, sc: state.score, ts: state.toSpawn + (state.bossPending ? 1 : 0), brk: state.waveBreak ? 1 : 0, ch: isDefense() ? Math.round(state.coreHp) : -1, en, bo, pk, pl };
+  const dp = deployables.map((d) => [d.id, d.kind === 'turret' ? 1 : 0, r2(d.x), r2(d.z), Math.round(d.life)]);
+  const bt = BOTS.map((b) => [r2(b.grp.position.x), r2(b.grp.position.z), r2(b.grp.rotation.y), Math.max(0, Math.round(b.hp / b.maxHp * 100))]);
+  return { t: 's', w: state.wave, sc: state.score, ts: state.toSpawn + (state.bossPending ? 1 : 0), brk: state.waveBreak ? 1 : 0, ch: isDefense() ? Math.round(state.coreHp) : -1, en, bo, pk, pl, dp, bt };
 }
 function hostTick(dt) {
   if (NET.pvp && NET.started && !state.over && performance.now() > NET.pvp.end) { const L = pvpLeader(); if (L.team != null) pvpEnd(null, L.team); else pvpEnd(L.pid); }
@@ -2112,6 +2120,7 @@ function clientMsg(m) {
     case 'brk': revive(); openShop(); renderSb(m.rows); $('nextWave').textContent = 'READY'; break;
     case 'hurt': state.lastBy = (m.by === undefined ? null : m.by); if (state.alive || state.phase === 'play') hurt(m.n, new THREE.Vector3(m.x, 0, m.z)); break;
     case 'give': applyPickup(m.k, m.v, player.pos.clone().setY(1)); updateHud(); break;
+    case 'killcred': killCredit(new THREE.Vector3(m.x || 0, 0, m.z || 0), !!m.b); break;
     case 'boom': { const b = barrels[m.i]; if (b) explode(b); break; }
     case 'fire': { const p = NET.players.get(m.pid); if (p) avatarFire(p, m.cur); break; }
     case 'over': if (state.over) break; if (m.pvp) { state.over = true; state.alive = false; state.phase = 'over'; state.respawnT = 0; setZoom(false); if (document.exitPointerLock) document.exitPointerLock(); tc.fire = false; mouseDown = false; setMusic(false); sfx('win'); showMenu(m.wname || 'MATCH OVER', 'PvP arena - first to ' + (m.target || 10) + ' kills.<br>' + pvpTable(m.rows), 'BACK TO LOBBY', true); break; } state.over = true; state.alive = false; state.phase = 'over'; setZoom(false); if (document.exitPointerLock) document.exitPointerLock(); setMusic(false); sfx(m.win ? 'win' : 'lose'); showMenu(m.win ? (isStory() ? 'CAMPAIGN COMPLETE' : 'VICTORY') : 'YOU FELL', (m.win ? (isStory() ? 'The breach is closed. The team cleared all five stages.<br>' : 'The team cleared all ' + maxWave() + ' waves.<br>') : 'The team fell on wave <b>' + m.w + '</b>.<br>') + 'Team score <b>' + m.sc + '</b><br><b>+' + awardCores(m.win, m.w, m.sc) + ' cores</b>' + sbTable(m.rows), 'BACK TO LOBBY', true); break;
@@ -2130,7 +2139,7 @@ function applySnap(s) {
   for (const r of s.en) {
     const id = r[0]; seen.add(id); let e = NET.emap.get(id);
     if (!e) { if (r[7]) continue; e = makeEnemy(TYPE_NAMES[r[1]] || 'grunt', r[2], r[3], state.wave); e.id = id; e.maxHp = 100; e.net = {}; e.hpW = 1; NET.emap.set(id, e); }
-    const n = e.net; n.x = r[2]; n.z = r[3]; n.ry = r[4]; n.a = r[5]; n.fl = r[8]; e.hp = r[6] * e.maxHp;
+    const n = e.net; n.x = r[2]; n.z = r[3]; n.ry = r[4]; n.a = r[5]; n.fl = r[8]; n.y = r[9] || 0; e.hp = r[6] * e.maxHp;
     if (r[7] && !e.dead) clientKill(e);
   }
   for (const e of enemies.slice()) if (e.id != null && !seen.has(e.id) && !e.dead) removeEnemy(e);
@@ -2142,6 +2151,15 @@ function applySnap(s) {
   const ps = new Set();
   for (const r of s.pk) { ps.add(r[0]); let p = pickups.find((q) => q.id === r[0]); if (!p) { dropPickup({ x: r[2], z: r[3] }, KINDS[r[1]], r[5], r[0], true); p = pickups[pickups.length - 1]; } p.life = r[4]; }
   for (let i = pickups.length - 1; i >= 0; i--) if (!ps.has(pickups[i].id)) { scene.remove(pickups[i].m); pickups.splice(i, 1); }
+  // deployables (mirrored, logic runs host-side)
+  { const ds = new Set();
+    for (const r of s.dp || []) { ds.add(r[0]); let d = deployables.find((q) => q.id === r[0]); if (!d) { deploy(r[1] ? 'turret' : 'mine', r[2], r[3]); d = deployables[deployables.length - 1]; d.id = r[0]; d.remote = true; } d.life = r[4]; }
+    for (let i = deployables.length - 1; i >= 0; i--) if (deployables[i].remote && !ds.has(deployables[i].id)) { const d = deployables[i]; if (d.kind === 'mine') { playSheet(boomSheet, new THREE.Vector3(d.x, 0.8, d.z), 3.6, 22, THREE.NormalBlending); sfx('boom', 0.6); } scene.remove(d.m); deployables.splice(i, 1); } }
+  // bots (mirrored)
+  { const btl = s.bt || [];
+    while (BOTS.length < btl.length) spawnBot(true);
+    while (BOTS.length > btl.length) { const b = BOTS.pop(); spark(b.grp.position.clone().setY(0.6), 0xffa14a, 16, 7); sfx('boom', 0.5); scene.remove(b.grp); }
+    btl.forEach((r, i) => { const b = BOTS[i]; b.grp.position.x = r[0]; b.grp.position.z = r[1]; b.grp.rotation.y = r[2]; b.hp = r[3] / 100 * b.maxHp; }); }
   // players
   for (const r of s.pl) { if (r[0] === NET.pid) continue; const p = mkPlayer(r[0]); p.pos.set(r[1], r[2], r[3]); p.yaw = r[4]; p.pitch = r[5]; p.hp = r[6]; p.alive = !!r[7]; p.mv = r[8]; p.cur = r[9]; }
   for (const k of [...NET.players.keys()]) if (!s.pl.some((r) => r[0] === k) && k !== NET.pid) { const p = NET.players.get(k); if (p.av) scene.remove(p.av.root); NET.players.delete(k); }
@@ -2152,7 +2170,7 @@ function clientStep(dt) {
     if (e.id == null) continue; const n = e.net; if (!n) continue;
     if (e.dead) { e.deadT += dt; if (e.anim) { e.anim.mixer.update(dt); e.anim.gun.visible = e.deadT < 0.6; e.mat.emissive.setHex(e.deadT < 0.25 ? 0xff5a20 : 0x000000); } if (e.deadT > 1.6) e.root.position.y -= (e.deadT - 1.6) * 1.5; if (e.deadT > 3) removeEnemy(e); continue; }
     if (e.type === 'boss') boss = e;
-    const p = e.root.position; p.x += (n.x - p.x) * k; p.z += (n.z - p.z) * k; let da = n.ry - e.root.rotation.y; da = Math.atan2(Math.sin(da), Math.cos(da)); e.root.rotation.y += da * k;
+    const p = e.root.position; p.x += (n.x - p.x) * k; p.z += (n.z - p.z) * k; if (n.y !== undefined) p.y += (n.y - p.y) * k; let da = n.ry - e.root.rotation.y; da = Math.atan2(Math.sin(da), Math.cos(da)); e.root.rotation.y += da * k;
     if (e.anim) {
       const nm = ANIMS[n.a] || 'Idle'; animPlay(e, nm, nm === 'Punch' ? 0.1 : 0.2, nm === 'Running' ? 1.2 : nm === 'Punch' ? 1.6 : 1);
       if (n.fl & 2) { if (!e.gunPrev) { e.anim.flashT = 0.08; const wp = new THREE.Vector3(); e.anim.glow.getWorldPosition(wp); playSheet(flashSheet, wp, 0.7 * e.scale, 40, THREE.AdditiveBlending); } e.gunPrev = true; } else e.gunPrev = false;
@@ -2222,7 +2240,7 @@ $('shareBtn').addEventListener('click', () => {
   if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(t).then(done, () => { window.prompt('Copy your result:', t); });
   else window.prompt('Copy your result:', t);
 });
-window.__game = { spawnEnemy, MEV, mevStart, deployables, bots: BOTS, spawnBot, pauseGame, hurt, shareText, pvpScore, pvpDamage, pvpShot, pvpDown, pvpEnd, isPvp, hostBreak, healPulse, useAbility, CLS, STATS, weapons, camera, net: NET, state, enemies, player, fire, barrels, switchTo, setZoom, keys, startWave, openShop, pickups, save, settings, endGame, pauseGame, spawnEnemy,
+window.__game = { spawnEnemy, MEV, mevStart, deployables, bots: BOTS, spawnBot, deploy, damageEnemy, pauseGame, hurt, shareText, pvpScore, pvpDamage, pvpShot, pvpDown, pvpEnd, isPvp, hostBreak, healPulse, useAbility, CLS, STATS, weapons, camera, net: NET, state, enemies, player, fire, barrels, switchTo, setZoom, keys, startWave, openShop, pickups, save, settings, endGame, pauseGame, spawnEnemy,
   hurt, skipToWave(n) { enemies.splice(0).forEach((e) => { scene.remove(e.root); if (e.laser) scene.remove(e.laser); }); enemyMeshes.length = 0; state.wave = n - 1; state.toSpawn = 0; state.bossPending = false; state.waveClear = false; startWave(); },
   killAll() { enemies.filter((e) => !e.dead).forEach((e) => damageEnemy(e, 99999, false, e.root.position.clone().setY(1.2))); } };
 
