@@ -824,6 +824,7 @@ const TYPES = {
   sentinel: { s: 1.05, body: 0x2a5a6a, visor: 0x40e0ff, hp: 55, hpw: 5, speed: 2.4, ranged: true, coin: 18, score: 220, label: 'Sentinel' },
   guardian: { s: 1.4, body: 0x6a6a30, visor: 0xffd23f, hp: 160, hpw: 12, speed: 1.9, ranged: true, coin: 30, score: 300, label: 'Guardian', shield: 140 },
   drone: { s: 0.62, body: 0x4a4a7a, visor: 0xff4fd8, hp: 45, hpw: 5, speed: 3.4, ranged: true, coin: 12, score: 150, label: 'Drone' },
+  stalker: { s: 0.9, body: 0x23203a, visor: 0xd05aff, hp: 55, hpw: 5, speed: 4.6, ranged: false, coin: 12, score: 180, label: 'Stalker' },
   boss: { s: 2.4, body: 0x3a1f5c, visor: 0xff2bd6, hp: 1500, hpw: 0, speed: 2.3, ranged: true, coin: 300, score: 2500, label: 'Boss' }
 };
 const COVERS = colliders.filter((c) => (c.maxX - c.minX) >= 1.4 && (c.maxZ - c.minZ) >= 1.4 && c.h >= 1.5 && (c.maxX - c.minX) < 20 && (c.maxZ - c.minZ) < 20);
@@ -834,7 +835,7 @@ try {
   const gltf = await new GLTFLoader().loadAsync('./models/RobotExpressive.glb');
   const bb = new THREE.Box3().setFromObject(gltf.scene); ROBOT = { scene: gltf.scene, clips: gltf.animations, h: bb.max.y - bb.min.y, minY: bb.min.y };
 } catch (err) { console.warn('robot model failed, using blocky fallback', err); }
-const ROBOT_TINT = { p0: 0x4fd1ff, p1: 0xffd23f, p2: 0x7cff6b, p3: 0xff7ad9, p4: 0xff8a3d, p5: 0xa98bff, p6: 0xf2f2f2, p7: 0x3dffd0, grunt: 0x6f94ff, scout: 0x6bff8a, heavy: 0xff7a6a, boss: 0xc27bff, bomber: 0xff6a2a, sentinel: 0x40d0ff, guardian: 0xd8c040 };
+const ROBOT_TINT = { p0: 0x4fd1ff, p1: 0xffd23f, p2: 0x7cff6b, p3: 0xff7ad9, p4: 0xff8a3d, p5: 0xa98bff, p6: 0xf2f2f2, p7: 0x3dffd0, grunt: 0x6f94ff, scout: 0x6bff8a, heavy: 0xff7a6a, boss: 0xc27bff, bomber: 0xff6a2a, sentinel: 0x40d0ff, guardian: 0xd8c040, stalker: 0xc05aff };
 function buildRobot(e, type, T, s) {
   const model = SkeletonUtils.clone(ROBOT.scene); const k = (2.05 * s) / ROBOT.h; model.scale.setScalar(k); model.position.y = -ROBOT.minY * k;
   const main = new THREE.MeshStandardMaterial({ color: ROBOT_TINT[type], roughness: 0.45, metalness: 0.5, emissive: 0x000000 });
@@ -1015,6 +1016,20 @@ function stepEnemies(dt) {
         stepToward(e, player.pos.x, player.pos.z, e.speed * 1.25, dt); moving = true;
         if (dist < 1.9) { e.atkT -= dt; if (e.atkT <= 0) { hurtT(9 * diff().dmg, p.clone()); e.atkT = 0.7; e.armR.rotation.x = -2.2; } }
       }
+    } else if (e.type === 'stalker') {
+      // cloaked flanker: shimmers while cloaked, uncloaks for good when close or hit
+      if (e.cloaked === undefined) e.cloaked = true;
+      if (e.cloaked && (dist < 13 || e.flash > 0)) { e.cloaked = false; e.root.visible = true; spark(p.clone().setY(1.3), 0xd05aff, 22, 6); sfx('shieldbreak', 0.7); if (!state._stalkW) { state._stalkW = 1; say('STALKER', 1.2, 'Cloaked flankers - watch for the shimmer'); } }
+      e.root.visible = e.cloaked ? Math.sin(e.t * 9) > 0.2 : true;
+      if (e.sub !== 'rush') {
+        e.flankT -= dt;
+        if (!e.flankPt || e.flankT <= 0) { const a = Math.atan2(p.z - player.pos.z, p.x - player.pos.x) + e.flankSide * 1.2; e.flankPt = { x: player.pos.x + Math.cos(a) * 7, z: player.pos.z + Math.sin(a) * 7 }; e.flankT = 0.5; }
+        const d = stepToward(e, e.flankPt.x, e.flankPt.z, e.speed, dt); moving = true;
+        if (d < 2 || dist < 8) e.sub = 'rush';
+      } else {
+        stepToward(e, player.pos.x, player.pos.z, e.speed * 1.3, dt); moving = true;
+        if (dist < 1.9) { e.atkT -= dt; if (e.atkT <= 0) { hurtT(12 * diff().dmg, p.clone()); e.atkT = 0.65; e.armR.rotation.x = -2.2; } }
+      }
     } else if (e.type === 'drone') {
       e.orb = (e.orb === undefined ? Math.random() * 6.283 : e.orb) + dt * 0.45 * e.strafe; const want = 12 + Math.sin(e.t * 0.6) * 3;
       stepToward(e, player.pos.x + Math.cos(e.orb) * want, player.pos.z + Math.sin(e.orb) * want, e.speed * 1.3, dt); moving = true;
@@ -1104,14 +1119,14 @@ function stepEnemies(dt) {
     if (e.type === 'sentinel') updateLaser(e, e.aiming, e.lock || tgtEye());
     if (e.anim) {
       const A = e.anim; const fast = e.speed > 3.4 || e.charging;
-      const rushing = e.type === 'scout' && e.sub === 'rush' && dist < 2.6;
+      const rushing = (e.type === 'scout' || e.type === 'stalker') && e.sub === 'rush' && dist < 2.6;
       if (rushing) animPlay(e, 'Punch', 0.1, 1.6); else if (moving) animPlay(e, fast ? 'Running' : 'Walking', 0.2, Math.max(0.7, e.speed / (fast ? 4.4 : 2.6))); else animPlay(e, 'Idle', 0.25, 1);
       if (A.flashT > 0) { A.flashT -= dt; A.flash.intensity = A.flashT > 0 ? 6 : 0; A.glow.scale.setScalar(A.flashT > 0 ? 2.2 : 1); }
       A.mixer.update(dt);
       if (e.hitK > 0.01) { e.hitK *= Math.pow(0.015, dt); e.model.rotation.x = -e.hitK * 0.55 * (e.type === 'boss' ? 0.4 : 1); e.model.rotation.z = (e.hitSide || 1) * e.hitK * 0.3; e.model.position.z = -e.hitK * 0.18; if (e.type !== 'boss' && e.hitDir) { e.root.position.x += e.hitDir.x * e.hitK * dt * 4; e.root.position.z += e.hitDir.z * e.hitK * dt * 4; e.root.position.x = Math.max(-R + 1, Math.min(R - 1, e.root.position.x)); e.root.position.z = Math.max(-R + 1, Math.min(R - 1, e.root.position.z)); } } else { e.hitK = 0; e.model.rotation.x = 0; e.model.rotation.z = 0; e.model.position.z = 0; }
     }
     const sw = moving ? Math.sin(e.t * Math.max(2, e.speed) * 2.3) * 0.7 : 0; e.legL.rotation.x = sw; e.legR.rotation.x = -sw; e.armL.rotation.x = -sw * 0.6;
-    if (e.type === 'scout' && e.sub === 'rush') e.armR.rotation.x += (-1.0 - e.armR.rotation.x) * Math.min(1, dt * 10); else e.armR.rotation.x = -1.35 + Math.sin(e.t * 3) * 0.04;
+    if ((e.type === 'scout' || e.type === 'stalker') && e.sub === 'rush') e.armR.rotation.x += (-1.0 - e.armR.rotation.x) * Math.min(1, dt * 10); else e.armR.rotation.x = -1.35 + Math.sin(e.t * 3) * 0.04;
     if (e.rotor) e.rotor.rotation.z += dt * 18; if (e.flinch > 0) { e.flinch -= dt; e.root.position.y = e.fly ? e.hoverY : (e.anim ? 0 : Math.sin(e.flinch * 40) * 0.03); } else e.root.position.y = e.fly ? e.hoverY + Math.sin(e.t * 2.2) * 0.25 : 0;
     if (e.flash > 0) { e.flash -= dt; e.mat.emissive.setHex(e.flashHead ? 0xffffff : 0xff2a14); e.mat.emissiveIntensity = e.flashHead ? 0.9 : 0.75; } else if (!e.charging && e.type !== 'bomber') e.mat.emissive.setHex(0x000000);
     // health bar faces the camera
@@ -1228,7 +1243,7 @@ function drawRadar() {
   rg.fillStyle = 'rgba(190,190,210,.38)'; COVERS.forEach((cv) => { const [a, b] = tr((cv.minX + cv.maxX) / 2, (cv.minZ + cv.maxZ) / 2); rg.fillRect(a - 2.5, b - 2.5, 5, 5); });
   pickups.forEach((p) => { const [a, b] = tr(p.m.position.x, p.m.position.z); rg.fillStyle = '#' + PK[p.kind].col.toString(16).padStart(6, '0'); const _ps = p.kind === 'ammo' ? 2.5 + Math.sin(p.t * 6) : 1.5; rg.fillRect(a - _ps, b - _ps, _ps * 2, _ps * 2); });
   enemies.forEach((e) => {
-    if (e.dead) return; let [a, b] = tr(e.root.position.x, e.root.position.z); const d = Math.hypot(a - c, b - c), lim = c - 7; if (d > lim) { a = c + (a - c) / d * lim; b = c + (b - c) / d * lim; }
+    if (e.dead) return; if (e.type === 'stalker' && e.cloaked !== false) return; let [a, b] = tr(e.root.position.x, e.root.position.z); const d = Math.hypot(a - c, b - c), lim = c - 7; if (d > lim) { a = c + (a - c) / d * lim; b = c + (b - c) / d * lim; }
     rg.fillStyle = e.type === 'boss' ? '#ff4fd8' : e.type === 'heavy' ? '#ff3d3d' : e.type === 'scout' ? '#7cff6b' : e.type === 'drone' ? '#b69cff' : '#ff9a4a'; rg.beginPath(); rg.arc(a, b, e.type === 'boss' ? 5 : 3.2, 0, 7); rg.fill();
   });
   if (NET.mode !== 'solo') for (const pl of NET.players.values()) { if (pl.pid === NET.pid) continue; let [a, b] = tr(pl.pos.x, pl.pos.z); const d = Math.hypot(a - c, b - c), lim = c - 7; if (d > lim) { a = c + (a - c) / d * lim; b = c + (b - c) / d * lim; } rg.fillStyle = isPvp() ? '#ff5e62' : '#4fd1ff'; rg.strokeStyle = '#fff'; rg.lineWidth = 1.5; rg.beginPath(); rg.rect(a - 3.5, b - 3.5, 7, 7); rg.fill(); rg.stroke(); }
@@ -1477,7 +1492,7 @@ function startWave() {
 }
 function pickType(w) {
   if (NET.mode === 'solo' && w >= 3 && rnd() < 0.12) return 'drone';
-  { const q = rnd(); if (w >= 6 && q < 0.10) return 'guardian'; if (w >= 4 && q < 0.22) return 'sentinel'; if (w >= 2 && q < 0.22 + Math.min(0.1 + w * 0.015, 0.22) * 0.8 && q >= 0.22) return 'bomber'; }
+  { const q = rnd(); if (w >= 5 && q < 0.07) return 'stalker'; if (w >= 6 && q >= 0.07 && q < 0.14) return 'guardian'; if (w >= 4 && q >= 0.14 && q < 0.26) return 'sentinel'; if (w >= 2 && q < 0.26 + Math.min(0.1 + w * 0.015, 0.22) * 0.8 && q >= 0.26) return 'bomber'; }
   const r = rnd(); const heavyP = w >= 3 ? Math.min(0.12 + (w - 3) * 0.025, 0.28) : 0; const scoutP = Math.min(0.28 + w * 0.02, 0.42);
   if (r < heavyP) return 'heavy'; if (r < heavyP + scoutP) return 'scout'; return 'grunt';
 }
@@ -1527,7 +1542,7 @@ function resetGame(noWave) {
   enemies.splice(0).forEach((e) => { scene.remove(e.root); if (e.laser) scene.remove(e.laser); if (e.blinkRing) scene.remove(e.blinkRing); if (e.blinkDisc) scene.remove(e.blinkDisc); }); enemyMeshes.length = 0; bolts.splice(0).forEach((b) => scene.remove(b.m)); pickups.splice(0).forEach((p) => scene.remove(p.m)); BOTS.splice(0).forEach((b) => scene.remove(b.grp));
   for (const b of barrels) { if (b.dead) { b.dead = false; b.hp = 30; scene.add(b.grp); solids.push(b.mesh); b.mesh.userData.barrel = b; } }
   Object.assign(state, { hp: 100, maxHp: 100, armor: 0, coins: 0, score: 0, wave: 0, cur: 'rifle', kills: 0, over: false, fireT: 0, reloadT: 0, switchT: 0, combo: 0, comboT: 0, bestCombo: 0, dmgLvl: 0, hpLvl: 0, rateLvl: 0, time: 0, shots: 0, hits: 0, headshots: 0, bossPending: false, toSpawn: 0, waveClear: false, betweenT: 0, unlocked: { pistol: true, rifle: true, smg: false, shotgun: false, sniper: false, gl: false, flame: false }, rageT: 0, hasteT: 0 });
-  state.coreMax = 600; state.coreHp = 600; state.slowT = 0; buildCore(); state.salvage = 0; state.mods = {};
+  state.coreMax = 600; state.coreHp = 600; state.slowT = 0; state._stalkW = 0; buildCore(); state.salvage = 0; state.mods = {};
   { const cl = CLS[settings.cls] || CLS.assault, P = save.meta.perm; state.cls = CLS[settings.cls] ? settings.cls : 'assault'; state.maxHp = 100 + 10 * P.hp + cl.hp; state.hp = state.maxHp; state.armor = (cl.armor || 0) + 12 * (P.arm || 0); if (cl.sniper) state.unlocked.sniper = true; (cl.kit || []).forEach((k) => { state.unlocked[k] = true; }); state.cloakT = 0; state.abT = 0; state.drT = 0; state.revT = 0; STATS.clear(); _rs = dailyCfg().seed; }
   state.down = false; state.waveBreak = false; refillAmmo(); player.pos.set(spawnX(), 1.7, spawnZ(NET.pid || 0)); player.yaw = 0; player.pitch = 0; player.vel.set(0, 0, 0); clearGhost(); showWeapon(); $('bossbar').style.display = 'none'; updateHud(); if (NET.mode !== 'client') recStart(); if (!noWave && window.__pendingGhost && NET.mode !== 'client') { const _GR = window.__pendingGhost; window.__pendingGhost = null; if (startGhost(_GR)) { say('GHOST RACE', 2.6, 'Beat wave ' + _GR.wave + ' \u00b7 ' + _GR.score + ' pts'); if (_GR.map !== MAP || _GR.mode !== gameMode()) toast('Ghost was recorded on ' + _GR.map + ' (' + _GR.mode + ', ' + _GR.diff + ')'); } } if (!noWave) startWave();
 }
@@ -1786,7 +1801,7 @@ function frame() {
 // =====================================================================
 // CO-OP MULTIPLAYER (WebRTC via PeerJS, host-authoritative)
 // =====================================================================
-const KINDS = ['health', 'armor', 'ammo', 'coin', 'rage', 'haste'], TYPE_NAMES = ['grunt', 'scout', 'heavy', 'boss', 'bomber', 'sentinel', 'guardian', 'drone'], ANIMS = ['Idle', 'Walking', 'Running', 'Punch', 'Death'];
+const KINDS = ['health', 'armor', 'ammo', 'coin', 'rage', 'haste'], TYPE_NAMES = ['grunt', 'scout', 'heavy', 'boss', 'bomber', 'sentinel', 'guardian', 'drone', 'stalker'], ANIMS = ['Idle', 'Walking', 'Running', 'Punch', 'Death'];
 const r2 = (v) => Math.round(v * 100) / 100;
 function netSend(m) { if (NET.hostConn && NET.hostConn.open) { try { NET.hostConn.send(m); } catch (e) {} } }
 function netBroadcast(m) { if (NET.mode !== 'host') return; for (const c of NET.conns.values()) if (c.open) { try { c.send(m); } catch (e) {} } }
@@ -2135,7 +2150,7 @@ function pickTarget(ref) {
 function hurtT(n, src) { if (!CUR.t || CUR.t.local) hurt(n, src); else if (CUR.t.core) hurtCore(n, src); else if (CUR.t.bot) hurtBot(CUR.t.bot, n); else netTo(CUR.t.pid, { t: 'hurt', n, x: src.x, z: src.z }); }
 function tgtEye() { return (CUR.t && !CUR.t.local) ? CUR.t.pos.clone() : camera.position.clone(); }
 function hostSnapshot() {
-  const en = enemies.filter((e) => e.id != null).map((e) => [e.id, TYPE_NAMES.indexOf(e.type), r2(e.root.position.x), r2(e.root.position.z), r2(e.root.rotation.y), e.anim ? Math.max(0, ANIMS.indexOf(e.anim.cur)) : 0, Math.max(0, r2(e.hp / e.maxHp)), e.dead ? 1 : 0, (e.flash > 0 ? 1 : 0) | (e.anim && e.anim.flashT > 0 ? 2 : 0) | (e.shield > 0 ? 4 : 0) | (e.aiming ? 8 : 0), r2(e.root.position.y)]);
+  const en = enemies.filter((e) => e.id != null).map((e) => [e.id, TYPE_NAMES.indexOf(e.type), r2(e.root.position.x), r2(e.root.position.z), r2(e.root.rotation.y), e.anim ? Math.max(0, ANIMS.indexOf(e.anim.cur)) : 0, Math.max(0, r2(e.hp / e.maxHp)), e.dead ? 1 : 0, (e.flash > 0 ? 1 : 0) | (e.anim && e.anim.flashT > 0 ? 2 : 0) | (e.shield > 0 ? 4 : 0) | (e.aiming ? 8 : 0) | (e.cloaked ? 16 : 0), r2(e.root.position.y)]);
   const bo = bolts.map((b) => [b.id, r2(b.m.position.x), r2(b.m.position.y), r2(b.m.position.z), r2(b.v.x), r2(b.v.y), r2(b.v.z), b.k || 0]);
   const pk = pickups.map((p) => [p.id, KINDS.indexOf(p.kind), r2(p.m.position.x), r2(p.m.position.z), Math.round(p.life), p.val]);
   const mv = Math.hypot(player.vel.x, player.vel.z) > 0.5 ? 1 : 0;
@@ -2268,6 +2283,7 @@ function clientStep(dt) {
     }
     if (e.shieldMesh) { e.shieldMesh.visible = !!(n.fl & 4); e.shieldMesh.material.opacity = 0.2 + Math.sin(performance.now() / 250) * 0.04; }
     if (e.type === 'sentinel') updateLaser(e, !!(n.fl & 8), tgtEye());
+    if (e.type === 'stalker') { e.cloaked = !!(n.fl & 16); e.root.visible = e.cloaked ? Math.sin(performance.now() / 90) > 0.2 : true; }
     if (n.fl & 1) { e.mat.emissive.setHex(0xffffff); e.mat.emissiveIntensity = 0.8; } else e.mat.emissive.setHex(0x000000);
     if (e.hp < e.maxHp && e.type !== 'boss') { e.bar.visible = true; e.bar.quaternion.copy(e.root.quaternion).invert().multiply(camera.quaternion); const f = Math.max(0.001, e.hp / e.maxHp); e.barFg.scale.x = f; e.barFg.position.x = -(1 - f) * e.barW / 2; }
   }
