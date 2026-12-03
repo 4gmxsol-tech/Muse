@@ -2422,7 +2422,7 @@ $('tutBtn').addEventListener('click', () => { if (window.__showTut) { window.__s
 $('raceBtn').addEventListener('click', () => {
   const c = window.prompt('Paste a replay code to race its ghost:');
   if (!c) return;
-  try { const R = JSON.parse(decodeURIComponent(escape(atob(c.trim())))); if (!R || !R.s || R.s.length < 4) throw 0; window.__pendingGhost = R; toast('Ghost loaded - press PLAY to race it'); sfx('ui', 0.6); }
+  try { const R = JSON.parse(decodeURIComponent(escape(atob(c.trim())))); if (!R || !R.s || R.s.length < 4) throw 0; if (R.map && MAPS[R.map] && R.map !== MAP) { localStorage.setItem('nb10ghostx', JSON.stringify(R)); toast('Ghost was on ' + MAPS[R.map].name + ' - switching maps'); sfx('ui', 0.6); setTimeout(() => { location.search = '?map=' + R.map; }, 700); return; } window.__pendingGhost = R; toast('Ghost loaded - press PLAY to race it'); sfx('ui', 0.6); }
   catch (err) { toast('Invalid replay code'); }
 });
 $('bestBtn').addEventListener('click', () => {
@@ -2430,6 +2430,7 @@ $('bestBtn').addEventListener('click', () => {
   if (!g0) { toast('No best run for this map and mode yet'); return; }
   window.__pendingGhost = g0.gh; toast('Best ghost loaded (wave ' + g0.gh.wave + ', ' + g0.gh.score + ' pts) - press PLAY to race it'); sfx('ui', 0.6);
 });
+{ try { const _gx = localStorage.getItem('nb10ghostx'); if (_gx) { localStorage.removeItem('nb10ghostx'); const R = JSON.parse(_gx); if (R && R.s && R.s.length >= 4) { window.__pendingGhost = R; toast('Ghost loaded on ' + (MAPS[R.map] ? MAPS[R.map].name : 'its map') + ' - press PLAY to race it'); } } } catch (e) {} }
 $('loadRpBtn').addEventListener('click', () => {
   const c = window.prompt('Paste a replay code to watch it:');
   if (!c) return;
