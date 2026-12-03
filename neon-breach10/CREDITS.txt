@@ -1,0 +1,3 @@
+Enemy/player model + skeletal animations: "RobotExpressive" by Tomas Laulhe (quaternius.com), CC0 1.0. Via three.js examples (modified by Don McCurdy).
+three.js: MIT (lib/LICENSE-three). PeerJS 1.5.4: MIT (lib/LICENSE-peerjs), WebRTC peer-to-peer; signaling via the free public PeerJS cloud server (0.peerjs.com) and Google STUN; no TURN relay.
+Round 6: new arenas (Depot, Dust Bowl, Foundry), enemies (Bomber, Sentinel, Guardian), weapons (Grenade Launcher, Flamethrower), pickups (Rage, Haste), reverb and new sounds: all generated in code, no new third-party assets.
