@@ -166,6 +166,7 @@ const puffSheet = makeSheet(2, 2, 48, (g, f, s) => {
   gr.addColorStop(0, `rgba(200,190,175,${0.7 - k * 0.5})`); gr.addColorStop(1, 'rgba(160,150,140,0)');
   g.fillStyle = gr; g.beginPath(); g.arc(cx, cx, r, 0, 7); g.fill();
 });
+const dust = (() => { const n = 160, g = new THREE.BufferGeometry(), a = new Float32Array(n * 3); for (let i = 0; i < n; i++) { a[i * 3] = (Math.random() - 0.5) * 56; a[i * 3 + 1] = Math.random() * 9; a[i * 3 + 2] = (Math.random() - 0.5) * 56; } g.setAttribute('position', new THREE.BufferAttribute(a, 3)); const pts = new THREE.Points(g, new THREE.PointsMaterial({ color: 0xffc99a, size: 0.07, transparent: true, opacity: 0.45, depthWrite: false })); scene.add(pts); return pts; })();
 const sheetAnims = []; // {m, tex, sheet, fps, life, t, grow}
 function playSheet(sheet, pos, scale, fps, blending, hold) {
   const tex = sheet.tex.clone(); tex.needsUpdate = true;
@@ -1065,9 +1066,9 @@ function stepWeapon(dt) {
   if (state.switchT > 0) { state.switchT -= dt; if (state.switchT <= 0.175 && pendingWeapon) { state.cur = pendingWeapon; pendingWeapon = null; showWeapon(); updateHud(); } }
   weaponKick = Math.max(0, weaponKick - dt * 9); player.kick *= Math.pow(0.0004, dt);
   const W = WEAPONS[state.cur]; const spd = Math.hypot(player.vel.x, player.vel.z);
-  const bobX = Math.sin(player.bob) * 0.012 * Math.min(1, spd / 4), bobY = Math.abs(Math.cos(player.bob)) * 0.012 * Math.min(1, spd / 4);
+  const bobX = Math.sin(player.bob) * 0.022 * Math.min(1, spd / 4), bobY = Math.abs(Math.cos(player.bob)) * 0.02 * Math.min(1, spd / 4);
   let rx = 0, ry = 0, rz = 0;
-  if (state.reloadT > 0) { const k = 1 - state.reloadT / W.reload, e = Math.sin(k * Math.PI); ry -= 0.18 * e; rx = -0.7 * e; rz = 0.4 * e; }
+  if (state.reloadT > 0) { const k = 1 - state.reloadT / W.reload, e = Math.sin(k * Math.PI); ry -= 0.26 * e; rx = -0.95 * e + Math.sin(k * Math.PI * 4) * 0.04; rz = 0.5 * e; weaponRoot.rotation.z += (0.55 * e - weaponRoot.rotation.z) * Math.min(1, dt * 14); }
   if (state.switchT > 0) { const k = 1 - state.switchT / 0.35, e = Math.sin(k * Math.PI); ry -= 0.45 * e; rx = -0.8 * e; }
   // sway from look movement
   player.lookDX *= Math.pow(0.001, dt); player.lookDY *= Math.pow(0.001, dt);
@@ -1103,6 +1104,7 @@ function frame() {
     if (state.comboT > 0) { state.comboT -= dt; if (state.comboT <= 0) state.combo = 0; }
   }
   stepWeapon(dt); stepFx(dt); stepSheets(dt);
+  { const a = dust.geometry.attributes.position.array; for (let i = 0; i < a.length; i += 3) { a[i] += Math.sin(t * 0.3 + i) * dt * 0.15; a[i + 1] += dt * 0.12; if (a[i + 1] > 9) a[i + 1] = 0; } dust.geometry.attributes.position.needsUpdate = true; }
   if (hitT > 0) { hitT -= dt; if (hitT <= 0) $('hit').style.opacity = 0; }
   if (vigT > 0) { vigT -= dt; if (vigT <= 0) $('vig').style.opacity = 0; }
   if (dirT > 0) { dirT -= dt; if (dirT <= 0) $('dirInd').style.opacity = 0; }
