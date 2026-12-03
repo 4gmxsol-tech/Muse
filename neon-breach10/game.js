@@ -2196,6 +2196,21 @@ function clientStep(dt) {
 }
 // ---------- avatars ----------
 function pTint(pl) { if (pl.col) { const k = 'c' + pl.col; ROBOT_TINT[k] = pl.col; return k; } return 'p' + (pl.pid % 8); }
+function addClassGear(av, cls) {
+  const g = new THREE.Group(); av.gear = g; av.root.add(g);
+  const S = (c) => new THREE.MeshStandardMaterial({ color: c, roughness: 0.5, metalness: 0.45 });
+  const B = (c) => new THREE.MeshBasicMaterial({ color: c });
+  const bx = (w, h, d, m, x, y, z, rx, ry, rz) => { const q = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), m); q.position.set(x, y, z); q.rotation.set(rx || 0, ry || 0, rz || 0); g.add(q); return q; };
+  switch (cls) {
+    case 'medic': { bx(0.72, 0.22, 0.72, S(0xf2f2f2), 0, 2.06, 0); bx(0.2, 0.07, 0.03, B(0xff3b3b), 0, 2.06, 0.37); bx(0.07, 0.2, 0.03, B(0xff3b3b), 0, 2.06, 0.37); bx(0.5, 0.5, 0.22, S(0xf2f2f2), 0, 0.75, -0.35); bx(0.24, 0.08, 0.03, B(0xff3b3b), 0, 0.75, -0.47); bx(0.08, 0.24, 0.03, B(0xff3b3b), 0, 0.75, -0.47); break; }
+    case 'sniper': { const hood = new THREE.Mesh(new THREE.ConeGeometry(0.58, 0.55, 8), S(0x3c4a34)); hood.position.set(0, 2.1, 0); g.add(hood); bx(0.7, 0.09, 0.06, B(0x66e0ff), 0, 1.62, 0.6); bx(0.08, 0.95, 0.08, S(0x2a2e38), 0.25, 0.9, -0.35, 0.3, 0, 0); break; }
+    case 'engineer': { const hat = new THREE.Mesh(new THREE.SphereGeometry(0.6, 12, 8, 0, Math.PI * 2, 0, Math.PI / 2), S(0xffc93c)); hat.position.set(0, 2.0, 0); g.add(hat); const brim = new THREE.Mesh(new THREE.CylinderGeometry(0.74, 0.74, 0.05, 14), S(0xffc93c)); brim.position.set(0, 1.98, 0); g.add(brim); bx(0.5, 0.45, 0.2, S(0x5a5f6b), 0, 0.75, -0.35); const ant = new THREE.Mesh(new THREE.CylinderGeometry(0.02, 0.02, 0.6, 6), S(0x2a2e38)); ant.position.set(0.2, 1.15, -0.35); g.add(ant); const tip = new THREE.Mesh(new THREE.SphereGeometry(0.05, 8, 6), B(0xff8a3d)); tip.position.set(0.2, 1.48, -0.35); g.add(tip); break; }
+    case 'ghost': { const hood = new THREE.Mesh(new THREE.ConeGeometry(0.62, 0.62, 8), S(0x14161d)); hood.position.set(0, 2.08, 0); g.add(hood); const cloak = new THREE.Mesh(new THREE.PlaneGeometry(0.95, 1.05), new THREE.MeshStandardMaterial({ color: 0x14161d, transparent: true, opacity: 0.8, side: THREE.DoubleSide })); cloak.position.set(0, 0.62, -0.36); g.add(cloak); bx(0.5, 0.07, 0.05, B(0x3dffd0), 0, 1.62, 0.6); break; }
+    case 'pyro': { const tk = new THREE.Mesh(new THREE.CylinderGeometry(0.2, 0.2, 0.62, 10), S(0xd8542a)); tk.position.set(0, 0.8, -0.4); g.add(tk); const cap = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.08, 0.14, 8), S(0x2a2e38)); cap.position.set(0, 1.16, -0.4); g.add(cap); bx(0.66, 0.13, 0.06, B(0xff3b3b), 0, 1.66, 0.6); break; }
+    case 'tank': { bx(0.45, 0.2, 0.45, S(0x3a3f4c), -0.62, 1.14, 0); bx(0.45, 0.2, 0.45, S(0x3a3f4c), 0.62, 1.14, 0); bx(0.7, 0.5, 0.12, S(0x3a3f4c), 0, 0.85, 0.28); bx(0.75, 0.1, 0.75, S(0x3a3f4c), 0, 2.0, 0); bx(0.55, 0.2, 0.55, S(0x3a3f4c), 0, 2.12, 0); break; }
+    default: { bx(0.72, 0.12, 0.32, S(0x8a6a3c), 0, 0.85, 0.05, 0, 0, 0.5); bx(0.14, 0.16, 0.12, S(0x6b5335), -0.18, 0.35, 0.18); bx(0.14, 0.16, 0.12, S(0x6b5335), 0.18, 0.35, 0.18); break; }
+  }
+}
 function ensureAvatar(pl) {
   if (pl.av) return pl.av; const av = {}; const root = new THREE.Group();
   if (ROBOT) { buildRobot(av, pTint(pl), {}, 1); root.add(av.model); } else { const b = new THREE.Mesh(new THREE.BoxGeometry(0.7, 1.9, 0.5), new THREE.MeshStandardMaterial({ color: 0x66aaff })); b.position.y = 0.95; root.add(b); }
@@ -2204,7 +2219,7 @@ function ensureAvatar(pl) {
   const col = isTeams() ? (pvpTeam(pl.pid) ? 0xff8a3d : 0x4fd1ff) : (pl.col || [0x4fd1ff, 0xffd23f, 0x7cff6b, 0xff7ad9, 0xff8a3d, 0xa98bff, 0xffffff, 0x3dffd0][pl.pid % 8]);
   const beam = new THREE.Mesh(new THREE.CylinderGeometry(0.07, 0.07, 14, 8, 1, true), new THREE.MeshBasicMaterial({ color: col, transparent: true, opacity: 0.4, blending: THREE.AdditiveBlending, depthWrite: false, fog: false })); beam.position.y = 9; root.add(beam);
   const ring = new THREE.Mesh(new THREE.RingGeometry(0.7, 0.9, 24), new THREE.MeshBasicMaterial({ color: col, transparent: true, opacity: 0.7, side: THREE.DoubleSide, blending: THREE.AdditiveBlending, depthWrite: false })); ring.rotation.x = -Math.PI / 2; ring.position.y = 0.05; root.add(ring);
-  root.position.set(pl.pos.x, pl.pos.y - 1.7, pl.pos.z); scene.add(root); av.root = root; pl.av = av; return av;
+  root.position.set(pl.pos.x, pl.pos.y - 1.7, pl.pos.z); scene.add(root); av.root = root; addClassGear(av, pl.cls || 'assault'); pl.av = av; return av;
 }
 function avatarFire(pl, cur) {
   const av = ensureAvatar(pl); if (av.anim) av.anim.flashT = 0.08; const from = new THREE.Vector3();
@@ -2216,10 +2231,11 @@ function stepAvatars(dt) {
   const k = Math.min(1, dt * 12);
   for (const pl of NET.players.values()) {
     if (pl.pid === NET.pid) continue; const av = ensureAvatar(pl), r = av.root;
-    { const d = Math.round(Math.hypot(pl.pos.x - player.pos.x, pl.pos.z - player.pos.z)); const key = pl.name + '|' + d; if (key !== av.tagKey) { av.tagKey = key; const g = av.cv.getContext('2d'); g.clearRect(0, 0, 320, 80); g.font = 'bold 38px system-ui,Arial'; g.textAlign = 'center'; g.lineWidth = 7; g.strokeStyle = '#000'; g.fillStyle = '#fff'; g.strokeText(pl.name, 160, 40); g.fillText(pl.name, 160, 40); g.font = 'bold 26px system-ui,Arial'; g.fillStyle = '#9fe8ff'; g.strokeText(d + ' m', 160, 72); g.fillText(d + ' m', 160, 72); av.tex.needsUpdate = true; } }
+    { const d = Math.round(Math.hypot(pl.pos.x - player.pos.x, pl.pos.z - player.pos.z)); const cl = (CLS[pl.cls] || CLS.assault).n; const key = pl.name + '|' + d + '|' + cl; if (key !== av.tagKey) { av.tagKey = key; const g = av.cv.getContext('2d'); g.clearRect(0, 0, 320, 80); g.font = 'bold 38px system-ui,Arial'; g.textAlign = 'center'; g.lineWidth = 7; g.strokeStyle = '#000'; g.fillStyle = '#fff'; g.strokeText(pl.name, 160, 38); g.fillText(pl.name, 160, 38); g.font = 'bold 24px system-ui,Arial'; g.fillStyle = '#9fe8ff'; g.strokeText(cl + ' \u00b7 ' + d + ' m', 160, 70); g.fillText(cl + ' \u00b7 ' + d + ' m', 160, 70); av.tex.needsUpdate = true; } }
     r.position.x += (pl.pos.x - r.position.x) * k; r.position.z += (pl.pos.z - r.position.z) * k; r.position.y = Math.max(0, pl.pos.y - 1.7);
     let da = pl.yaw + Math.PI - r.rotation.y; da = Math.atan2(Math.sin(da), Math.cos(da)); r.rotation.y += da * k;
     if (av.anim) {
+      if (av.gear) av.gear.visible = !!pl.alive;
       animPlay(av, pl.alive ? (pl.mv ? 'Running' : 'Idle') : 'Death', 0.2, 1);
       if (av.anim.flashT > 0) { av.anim.flashT -= dt; av.anim.flash.intensity = av.anim.flashT > 0 ? 6 : 0; av.anim.glow.scale.setScalar(av.anim.flashT > 0 ? 2.2 : 1); }
       av.anim.mixer.update(dt);
