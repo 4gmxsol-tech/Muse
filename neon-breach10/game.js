@@ -424,11 +424,14 @@ function sfx(kind, vol = 1) {
   if (!AC) return; const t0 = AC.currentTime; const out = AC.createGain(); out.gain.value = vol * settings.sfx; out.connect(master); const RV = 0.965 + Math.random() * 0.07; if (rev && settings.quality !== 'low' && WET[kind]) { const sd = AC.createGain(); sd.gain.value = WET[kind]; out.connect(sd); sd.connect(revIn); }
   const noise = (dur, f0, f1, gain) => { const s = AC.createBufferSource(); s.buffer = noiseBuf(dur); const f = AC.createBiquadFilter(); f.type = 'lowpass'; f.frequency.setValueAtTime(f0, t0); f.frequency.exponentialRampToValueAtTime(f1, t0 + dur); const g = AC.createGain(); g.gain.setValueAtTime(gain, t0); g.gain.exponentialRampToValueAtTime(0.001, t0 + dur); s.connect(f); f.connect(g); g.connect(out); s.start(t0); };
   const tone = (f0, f1, dur, gain, type = 'sine', delay = 0) => { const o = AC.createOscillator(); o.type = type; o.frequency.setValueAtTime(f0 * RV, t0 + delay); o.frequency.exponentialRampToValueAtTime(f1 * RV, t0 + delay + dur); const g = AC.createGain(); g.gain.setValueAtTime(gain, t0 + delay); g.gain.exponentialRampToValueAtTime(0.001, t0 + delay + dur); o.connect(g); g.connect(out); o.start(t0 + delay); o.stop(t0 + delay + dur); };
-  if (kind === 'rifle') { noise(0.16, 5000, 400, 0.9); tone(160, 45, 0.12, 0.8); tone(70, 32, 0.2, 0.6); noise(0.5, 1200, 150, 0.18); }
-  else if (kind === 'shotgun') { noise(0.35, 3500, 200, 1.2); tone(110, 30, 0.28, 1.0); tone(55, 26, 0.3, 0.8); noise(0.7, 1000, 100, 0.2); tone(500, 300, 0.05, 0.25, 'square', 0.5); tone(380, 260, 0.06, 0.25, 'square', 0.7); }
-  else if (kind === 'pistol') { noise(0.12, 4200, 500, 0.8); tone(220, 70, 0.09, 0.7); }
-  else if (kind === 'smg') { noise(0.1, 5200, 600, 0.7); tone(200, 60, 0.07, 0.6); }
-  else if (kind === 'sniper') { noise(0.5, 2800, 120, 1.3); tone(90, 28, 0.4, 1.1); tone(2400, 600, 0.12, 0.3, 'sawtooth'); noise(1.0, 900, 80, 0.25); }
+  const crack = (gain, dur = 0.03, fc = 2600) => { const s = AC.createBufferSource(); s.buffer = noiseBuf(dur + 0.02); const f = AC.createBiquadFilter(); f.type = 'highpass'; f.frequency.value = fc; const gg = AC.createGain(); gg.gain.setValueAtTime(gain, t0); gg.gain.exponentialRampToValueAtTime(0.001, t0 + dur); s.connect(f); f.connect(gg); gg.connect(out); s.start(t0); };
+  const click = (delay, fc, gain, dur = 0.03) => { const s = AC.createBufferSource(); s.buffer = noiseBuf(dur + 0.02); const f = AC.createBiquadFilter(); f.type = 'bandpass'; f.frequency.value = fc; f.Q.value = 3; const gg = AC.createGain(); gg.gain.setValueAtTime(gain, t0 + delay); gg.gain.exponentialRampToValueAtTime(0.001, t0 + delay + dur); s.connect(f); f.connect(gg); gg.connect(out); s.start(t0 + delay); };
+  const thump = (f0, f1, dur, gain) => tone(f0, f1, dur, gain, 'sine');
+  if (kind === 'rifle') { crack(0.9, 0.03); noise(0.14, 6500, 500, 0.8); thump(170, 40, 0.14, 0.95); tone(65, 28, 0.28, 0.6); noise(0.7, 1100, 120, 0.22); click(0.05, 3000, 0.12, 0.02); }
+  else if (kind === 'shotgun') { crack(1.1, 0.045, 1800); noise(0.4, 4200, 180, 1.2); thump(120, 28, 0.32, 1.1); tone(52, 24, 0.4, 0.8); noise(0.9, 900, 90, 0.25); click(0.42, 1300, 0.5, 0.05); click(0.5, 900, 0.7, 0.07); click(0.62, 1700, 0.5, 0.04); }
+  else if (kind === 'pistol') { crack(0.8, 0.02, 3200); noise(0.11, 5200, 500, 0.7); thump(240, 70, 0.1, 0.75); noise(0.35, 1500, 200, 0.12); }
+  else if (kind === 'smg') { crack(0.7, 0.018, 3600); noise(0.09, 6000, 700, 0.6); thump(210, 60, 0.07, 0.6); click(0.03, 4200, 0.12, 0.012); }
+  else if (kind === 'sniper') { crack(1.2, 0.05, 1500); noise(0.55, 3200, 110, 1.3); thump(95, 26, 0.5, 1.2); tone(2400, 500, 0.1, 0.25, 'sawtooth'); noise(1.4, 800, 70, 0.3); click(0.7, 1500, 0.55, 0.04); click(0.82, 700, 0.7, 0.08); click(0.98, 1900, 0.55, 0.04); }
   else if (kind === 'gl') { noise(0.2, 2200, 200, 0.8); tone(140, 40, 0.18, 0.9); tone(420, 160, 0.14, 0.4, 'square'); tone(300, 600, 0.08, 0.2, 'triangle', 0.22); }
   else if (kind === 'flame') { noise(0.3, 1600, 500, 0.55); tone(70, 55, 0.3, 0.3, 'sawtooth'); }
   else if (kind === 'snipeshot') { tone(2200, 300, 0.3, 0.5, 'sawtooth'); noise(0.3, 4000, 300, 0.7); tone(120, 40, 0.3, 0.7); }
@@ -438,8 +441,8 @@ function sfx(kind, vol = 1) {
   else if (kind === 'ui') { tone(700, 1100, 0.05, 0.22, 'triangle'); tone(1400, 1600, 0.03, 0.08, 'sine', 0.03); }
   else if (kind === 'powerup') { [440, 554, 659, 880].forEach((f, i) => tone(f, f * 1.02, 0.14, 0.35, 'triangle', i * 0.07)); }
   else if (kind === 'boom') { noise(1.1, 1500, 60, 1.6); tone(70, 22, 0.9, 1.2, 'sine'); }
-  else if (kind === 'reload') { tone(900, 700, 0.05, 0.25, 'square'); tone(500, 420, 0.07, 0.25, 'square', 0.65); }
-  else if (kind === 'empty') tone(300, 200, 0.05, 0.3, 'square');
+  else if (kind === 'reload') { click(0, 2000, 0.55, 0.025); click(0.12, 800, 0.7, 0.07); click(0.7, 1500, 0.6, 0.03); click(0.78, 600, 0.8, 0.08); click(1.05, 2400, 0.5, 0.05); click(1.12, 1100, 0.6, 0.06); }
+  else if (kind === 'empty') { click(0, 1800, 0.6, 0.02); click(0.02, 900, 0.4, 0.03); }
   else if (kind === 'hit') tone(1200, 800, 0.06, 0.35, 'triangle');
   else if (kind === 'headshot') tone(1800, 1100, 0.1, 0.45, 'triangle');
   else if (kind === 'die') { noise(0.5, 2000, 100, 0.8); tone(300, 40, 0.45, 0.7, 'sawtooth'); }
@@ -1029,8 +1032,8 @@ function updateHud() {
   $('score').textContent = state.score; $('wave').textContent = Math.max(1, state.wave); $('waveMax').textContent = isEndless() ? '/ ∞' : '/ ' + maxWave(); $('coins').innerHTML = I('coin') + ' ' + state.coins;
   const living = enemies.filter((e) => !e.dead).length; $('left').innerHTML = state.wave ? I('enemy') + ' ' + (living + state.toSpawn + (state.bossPending ? 1 : 0)) : '';
   const m = comboMult(); $('combo').innerHTML = state.combo >= 2 ? I('flame') + ' x' + m + ' (' + state.combo + ')' : ''; $('combobar').firstElementChild.style.width = state.combo >= 2 ? (state.comboT / 4 * 100) + '%' : '0';
-  const a = state.ammo[state.cur]; $('pw').innerHTML = (state.rageT > 0 ? '<b class="r">' + I('rage') + ' ' + Math.ceil(state.rageT) + '</b>' : '') + (state.hasteT > 0 ? '<b class="h">' + I('bolt') + ' ' + Math.ceil(state.hasteT) + '</b>' : ''); $('ammo').textContent = a.mag; $('res').textContent = a.res; $('wname').innerHTML = I(WICON[state.cur] || 'gun') + (state.reloadT > 0 ? ' ' + I('reload') : '');
-  $('wl').innerHTML = ORDER.map((k, i) => `<span data-k="${k}" class="${k === state.cur ? 'on' : ''} ${state.unlocked[k] ? '' : 'lock'}"><kbd>${i + 1}</kbd>${I(WICON[k])}</span>`).join('');
+  const a = state.ammo[state.cur]; $('pw').innerHTML = (state.rageT > 0 ? '<b class="r">' + I('rage') + ' ' + Math.ceil(state.rageT) + '</b>' : '') + (state.hasteT > 0 ? '<b class="h">' + I('bolt') + ' ' + Math.ceil(state.hasteT) + '</b>' : ''); $('ammo').textContent = a.mag; $('res').textContent = a.res; $('wname').innerHTML = I(WICON[state.cur] || 'gun') + '<span class="t">' + (SHORT[state.cur] || '') + '</span>' + (state.reloadT > 0 ? ' ' + I('reload') : '');
+  $('wl').innerHTML = ORDER.map((k, i) => `<span data-k="${k}" class="${k === state.cur ? 'on' : ''} ${state.unlocked[k] ? '' : 'lock'}"><kbd>${i + 1}</kbd>${I(WICON[k])}<small class="t">${SHORT[k]}</small></span>`).join('');
   $('hpbar').classList.toggle('low', state.hp < state.maxHp * 0.35); document.body.classList.toggle('lowhp', state.hp > 0 && state.hp < state.maxHp * 0.3 && state.phase === 'play');
 }
 function hitMarker(head) { const h = $('hit'); h.style.opacity = 1; h.style.borderColor = head ? '#ffd23f' : '#ff4d4d'; hitT = 0.15; }
@@ -1898,7 +1901,7 @@ $('copyLink').addEventListener('click', () => { const l = $('roomLink'); l.selec
 renderer.domElement.addEventListener('click', () => { if (NET.mode !== 'solo' && NET.started && state.phase === 'play' && state.alive && !IS_TOUCH && !locked && renderer.domElement.requestPointerLock) renderer.domElement.requestPointerLock(); });
 
 updateHud(); frame();
-window.__game = { hurt, hostBreak, healPulse, useAbility, CLS, STATS, weapons, camera, net: NET, state, enemies, player, fire, barrels, switchTo, setZoom, keys, startWave, openShop, pickups, save, settings, endGame, pauseGame, spawnEnemy,
+window.__game = { pauseGame, hurt, hostBreak, healPulse, useAbility, CLS, STATS, weapons, camera, net: NET, state, enemies, player, fire, barrels, switchTo, setZoom, keys, startWave, openShop, pickups, save, settings, endGame, pauseGame, spawnEnemy,
   hurt, skipToWave(n) { enemies.splice(0).forEach((e) => { scene.remove(e.root); if (e.laser) scene.remove(e.laser); }); enemyMeshes.length = 0; state.wave = n - 1; state.toSpawn = 0; state.bossPending = false; state.waveClear = false; startWave(); },
   killAll() { enemies.filter((e) => !e.dead).forEach((e) => damageEnemy(e, 99999, false, e.root.position.clone().setY(1.2))); } };
 

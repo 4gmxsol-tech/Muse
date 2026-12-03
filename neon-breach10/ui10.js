@@ -1,6 +1,6 @@
 // Round 10b: HUD layout editor + cosmetic/UI customization. Stored in localStorage 'nb10ui'.
 const KEY = 'nb10ui';
-const DEF = { lay: {}, xh: 'cross', xc: '#ffffff', xs: 26, hudA: 100, hudS: 100, dmg: true, accent: '#ff8a3d', btnA: 100 };
+const DEF = { lay: {}, xh: 'cross', xc: '#ffffff', xs: 26, hudA: 100, hudS: 100, dmg: true, accent: '#ff8a3d', btnA: 100, labels: true };
 let U; try { U = Object.assign({}, DEF, JSON.parse(localStorage.getItem(KEY) || '{}')); } catch (e) { U = Object.assign({}, DEF); }
 if (!U.lay) U.lay = {};
 const save = () => { try { localStorage.setItem(KEY, JSON.stringify(U)); } catch (e) {} };
@@ -15,7 +15,7 @@ function applyStyle() {
   r.setProperty('--accent', U.accent); r.setProperty('--xc', U.xc); r.setProperty('--xs', U.xs + 'px');
   const hud = $('hud'); if (hud) hud.style.opacity = U.hudA / 100;
   const tc = $('tc'); if (tc) tc.style.opacity = U.btnA / 100;
-  document.body.classList.toggle('nodmg', !U.dmg);
+  document.body.classList.toggle('nodmg', !U.dmg); document.body.classList.toggle('labels', U.labels !== false);
   document.body.dataset.xh = U.xh;
   document.body.style.setProperty('--hs', U.hudS / 100);
 }
@@ -48,16 +48,17 @@ document.head.appendChild(css);
 
 // settings panel (icon-first)
 const sets = document.createElement('details'); sets.className = 'panel'; sets.id = 'uiPanel';
-sets.innerHTML = '<summary><span data-i="gear"></span></summary>' +
+sets.innerHTML = '<summary><span data-i="gear"></span> Customize</summary>' +
  '<div class="sec">Layout</div><div><button class="chip" id="edBtn" title="Move and resize buttons and HUD" aria-label="Edit layout"><span class="ic" data-i="move"></span></button></div>' +
  '<div class="sec">Crosshair</div><div id="xhRow"><button class="chip" data-xh="cross"><span class="ic" data-i="xh1"></span></button><button class="chip" data-xh="gap"><span class="ic" data-i="xh2"></span></button><button class="chip" data-xh="dot"><span class="ic" data-i="xh3"></span></button><button class="chip" data-xh="ring"><span class="ic" data-i="xh4"></span></button></div>' +
  '<div class="set"><label><span data-i="paint"></span> <input type="color" id="uXc"></label><label><span data-i="zoom"></span> <input type="range" id="uXs" min="12" max="60"></label></div>' +
- '<div class="sec">HUD</div><div class="set"><label><span data-i="eye"></span> HUD <input type="range" id="uHudA" min="20" max="100"></label><label><span data-i="eye"></span> Buttons <input type="range" id="uBtnA" min="20" max="100"></label><label><span data-i="paint"></span> <input type="color" id="uAcc"></label><label><span data-i="dmg"></span> <input type="checkbox" id="uDmg"></label></div>';
+ '<div class="sec">HUD</div><div class="set"><label><span data-i="eye"></span> HUD <input type="range" id="uHudA" min="20" max="100"></label><label><span data-i="eye"></span> Buttons <input type="range" id="uBtnA" min="20" max="100"></label><label><span data-i="paint"></span> <input type="color" id="uAcc"></label><label><span data-i="dmg"></span> Damage numbers <input type="checkbox" id="uDmg"></label><label><span data-i="tag"></span> Labels <input type="checkbox" id="uLab"></label></div>';
 const sp = $('setPanel'); sp.parentNode.insertBefore(sets, sp.nextSibling);
-$('uXc').value = U.xc; $('uXs').value = U.xs; $('uHudA').value = U.hudA; $('uBtnA').value = U.btnA; $('uAcc').value = U.accent; $('uDmg').checked = U.dmg;
+$('uXc').value = U.xc; $('uXs').value = U.xs; $('uHudA').value = U.hudA; $('uBtnA').value = U.btnA; $('uAcc').value = U.accent; $('uDmg').checked = U.dmg; $('uLab').checked = U.labels !== false;
 const mark = () => document.querySelectorAll('#xhRow .chip').forEach((b) => b.classList.toggle('on', b.dataset.xh === U.xh));
 document.querySelectorAll('#xhRow .chip').forEach((b) => b.addEventListener('click', () => { U.xh = b.dataset.xh; save(); applyStyle(); mark(); }));
 [['uXc', 'xc', 0], ['uXs', 'xs', 1], ['uHudA', 'hudA', 1], ['uBtnA', 'btnA', 1], ['uAcc', 'accent', 0]].forEach(([id, k, n]) => $(id).addEventListener('input', () => { U[k] = n ? +$(id).value : $(id).value; save(); applyStyle(); }));
+$('uLab').addEventListener('change', () => { U.labels = $('uLab').checked; save(); applyStyle(); });
 $('uDmg').addEventListener('change', () => { U.dmg = $('uDmg').checked; save(); applyStyle(); });
 mark();
 
@@ -70,7 +71,10 @@ function pick(k) { Object.values(els).forEach((e) => e && e.classList.remove('se
 function curL(k) { return U.lay[k] || (U.lay[k] = { x: 0, y: 0, s: 1 }); }
 function enter() { document.body.classList.add('editing'); bar.style.display = 'flex'; Object.entries(els).forEach(([k, e]) => { if (e) e.dataset.edit = k; }); if (typeof window.__editEnter === 'function') window.__editEnter(); pick(null); }
 function leave() { document.body.classList.remove('editing'); bar.style.display = 'none'; Object.values(els).forEach((e) => { if (e) { delete e.dataset.edit; e.classList.remove('sel'); } }); save(); sets.open = true; }
-$('edBtn').addEventListener('click', enter); $('edDone').addEventListener('click', leave);
+$('edBtn').addEventListener('click', enter);
+$('custLayout').addEventListener('click', enter);
+$('custSet').addEventListener('click', () => { $('setPanel').open = true; sets.open = true; sets.scrollIntoView({ block: 'center', behavior: 'smooth' }); });
+$('hudGear').addEventListener('click', () => { const G = window.__game; if (G && G.net.mode === 'solo' && G.state.phase === 'play') G.pauseGame(); enter(); }); $('edDone').addEventListener('click', leave);
 $('edReset').addEventListener('click', () => { if (sel) delete U.lay[sel]; else U.lay = {}; applyLayout(); save(); });
 const scale = (d) => { if (!sel) return; const l = curL(sel); l.s = Math.max(.4, Math.min(2.5, +((l.s || 1) + d).toFixed(2))); applyLayout(); };
 $('edPlus').addEventListener('click', () => scale(.1)); $('edMinus').addEventListener('click', () => scale(-.1));
@@ -85,7 +89,7 @@ document.addEventListener('pointerup', up, true); document.addEventListener('poi
 // block game inputs while editing
 ['touchstart', 'mousedown', 'click'].forEach((n) => document.addEventListener(n, (ev) => { if (document.body.classList.contains('editing') && !ev.target.closest('#edBar')) { ev.stopPropagation(); if (ev.cancelable) ev.preventDefault(); } }, true));
 // need icons: extend
-window.__uiIcons = { gear: '<circle cx="12" cy="12" r="3.500"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M5 5l2 2M17 17l2 2M19 5l-2 2M7 17l-2 2"/>', move: '<path d="M12 2v20M2 12h20M12 2l-3 3M12 2l3 3M12 22l-3-3M12 22l3-3M2 12l3-3M2 12l3 3M22 12l-3-3M22 12l-3 3"/>', xh1: '<path d="M12 3v18M3 12h18"/>', xh2: '<path d="M12 3v6M12 15v6M3 12h6M15 12h6"/>', xh3: '<circle cx="12" cy="12" r="3" fill="currentColor"/>', xh4: '<circle cx="12" cy="12" r="7"/>', paint: '<path d="M12 3C6 3 3 7 3 11c0 4 3 6 5 6 2 0 1 4 4 4 5 0 9-4 9-9S17 3 12 3z"/><circle cx="8" cy="10" r="1" fill="currentColor"/><circle cx="12" cy="7" r="1" fill="currentColor"/><circle cx="16" cy="10" r="1" fill="currentColor"/>', eye: '<path d="M2 12s4-7 10-7 10 7 10 7-4 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/>', minus: '<path d="M5 12h14" stroke-width="4"/>' };
+window.__uiIcons = { gear: '<circle cx="12" cy="12" r="3.500"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M5 5l2 2M17 17l2 2M19 5l-2 2M7 17l-2 2"/>', move: '<path d="M12 2v20M2 12h20M12 2l-3 3M12 2l3 3M12 22l-3-3M12 22l3-3M2 12l3-3M2 12l3 3M22 12l-3-3M22 12l-3 3"/>', xh1: '<path d="M12 3v18M3 12h18"/>', xh2: '<path d="M12 3v6M12 15v6M3 12h6M15 12h6"/>', xh3: '<circle cx="12" cy="12" r="3" fill="currentColor"/>', xh4: '<circle cx="12" cy="12" r="7"/>', paint: '<path d="M12 3C6 3 3 7 3 11c0 4 3 6 5 6 2 0 1 4 4 4 5 0 9-4 9-9S17 3 12 3z"/><circle cx="8" cy="10" r="1" fill="currentColor"/><circle cx="12" cy="7" r="1" fill="currentColor"/><circle cx="16" cy="10" r="1" fill="currentColor"/>', eye: '<path d="M2 12s4-7 10-7 10 7 10 7-4 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/>', tag: '<path d="M3 12V4h8l10 10-8 8z"/><circle cx="7.500" cy="8.500" r="1.200" fill="currentColor"/>', minus: '<path d="M5 12h14" stroke-width="4"/>' };
 Object.assign(window.SVGP, window.__uiIcons);
 document.querySelectorAll('[data-i]').forEach((el) => { if (!el.firstChild && window.SVGP[el.dataset.i]) el.innerHTML = '<svg class="sv" viewBox="0 0 24 24" width="1em" height="1em" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">' + window.SVGP[el.dataset.i] + '</svg>'; });
 applyLayout(); applyStyle();
