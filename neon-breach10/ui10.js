@@ -71,6 +71,28 @@ function pick(k) { Object.values(els).forEach((e) => e && e.classList.remove('se
 function curL(k) { return U.lay[k] || (U.lay[k] = { x: 0, y: 0, s: 1 }); }
 function enter() { document.body.classList.add('editing'); bar.style.display = 'flex'; Object.entries(els).forEach(([k, e]) => { if (e) e.dataset.edit = k; }); if (typeof window.__editEnter === 'function') window.__editEnter(); pick(null); }
 function leave() { document.body.classList.remove('editing'); bar.style.display = 'none'; Object.values(els).forEach((e) => { if (e) { delete e.dataset.edit; e.classList.remove('sel'); } }); save(); sets.open = true; }
+// keybind remapping
+const KB = window.__binds || (window.__binds = {}); const KB_DEF = window.__defaultBinds || { fwd: 'KeyW', back: 'KeyS', left: 'KeyA', right: 'KeyD', jump: 'Space', sprint: 'ShiftLeft', reload: 'KeyR', ability: 'KeyQ', ping: 'KeyG', revive: 'KeyE' };
+const KB_NAMES = { fwd: 'Move forward', back: 'Move back', left: 'Move left', right: 'Move right', jump: 'Jump', sprint: 'Sprint', reload: 'Reload', ability: 'Class ability', ping: 'Ping', revive: 'Revive' };
+const pretty = (c) => c.replace(/^Key/, '').replace(/^Digit/, '').replace('ShiftLeft', 'L Shift').replace('ShiftRight', 'R Shift').replace('ControlLeft', 'L Ctrl').replace('ControlRight', 'R Ctrl').replace('Space', 'Space').replace('Arrow', '');
+const kbSec = document.createElement('div'); kbSec.innerHTML = '<div class="sec">Controls</div><div id="kbBox"></div><div style="margin-top:6px"><button class="chip" id="kbReset" type="button">Reset controls</button></div>';
+sets.appendChild(kbSec);
+function kbRender() {
+  const b = $('kbBox'); if (!b) return; b.innerHTML = '';
+  Object.keys(KB_NAMES).forEach((a) => {
+    const row = document.createElement('div'); row.style.cssText = 'display:flex;justify-content:space-between;align-items:center;padding:4px 2px;gap:8px';
+    const lb = document.createElement('span'); lb.className = 't'; lb.textContent = KB_NAMES[a];
+    const btn = document.createElement('button'); btn.className = 'chip'; btn.type = 'button'; btn.dataset.act = a; btn.textContent = pretty(KB[a] || '?');
+    btn.addEventListener('click', () => {
+      btn.textContent = 'press a key...';
+      const cap = (ev) => { ev.preventDefault(); ev.stopPropagation(); if (ev.code === 'Escape') { kbRender(); return; } KB[a] = ev.code; try { localStorage.setItem('nb10keys', JSON.stringify(KB)); } catch (e) {} kbRender(); };
+      document.addEventListener('keydown', cap, { capture: true, once: true });
+    });
+    row.appendChild(lb); row.appendChild(btn); b.appendChild(row);
+  });
+}
+kbRender();
+$('kbReset').addEventListener('click', () => { Object.assign(KB, KB_DEF); try { localStorage.removeItem('nb10keys'); } catch (e) {} kbRender(); });
 $('edBtn').addEventListener('click', enter);
 $('custLayout').addEventListener('click', enter);
 $('custSet').addEventListener('click', () => { $('setPanel').open = true; sets.open = true; sets.scrollIntoView({ block: 'center', behavior: 'smooth' }); });

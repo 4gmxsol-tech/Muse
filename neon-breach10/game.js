@@ -1390,12 +1390,17 @@ const _wlTap = (e) => { const sp = e.target.closest && e.target.closest('span[da
 $('wl').addEventListener('touchstart', _wlTap, { passive: false }); $('wl').addEventListener('mousedown', _wlTap);
 // ---------- input (keyboard / mouse) ----------
 const keys = {}; let mouseDown = false, locked = false, mouseLatch = false;
+const DEFAULT_BINDS = { fwd: 'KeyW', back: 'KeyS', left: 'KeyA', right: 'KeyD', jump: 'Space', sprint: 'ShiftLeft', reload: 'KeyR', ability: 'KeyQ', ping: 'KeyG', revive: 'KeyE' };
+const BINDS = window.__binds || {};
+for (const k in DEFAULT_BINDS) if (typeof BINDS[k] !== 'string') BINDS[k] = DEFAULT_BINDS[k];
+try { const b = JSON.parse(localStorage.getItem('nb10keys') || 'null'); if (b) for (const k in DEFAULT_BINDS) if (typeof b[k] === 'string') BINDS[k] = b[k]; } catch (e) {}
+window.__binds = BINDS; window.__defaultBinds = DEFAULT_BINDS;
 addEventListener('keydown', (e) => {
   if (e.code === 'Escape') { pauseGame(); return; }
-  if (e.code === 'KeyG') { doPing(); return; }
+  if (e.code === BINDS.ping) { doPing(); return; }
   keys[e.code] = true; if (!state.alive) return;
-  if (e.code === 'KeyR') reload();
-  if (e.code === 'KeyQ') useAbility();
+  if (e.code === BINDS.reload) reload();
+  if (e.code === BINDS.ability) useAbility();
   const di = 'Digit1 Digit2 Digit3 Digit4 Digit5 Digit6 Digit7 Digit8 Digit9 Digit0 Minus'.split(' ').indexOf(e.code);
   if (di >= 0) switchTo(ORDER[di]);
 });
@@ -1487,14 +1492,14 @@ if (IS_TOUCH) $('ctl').innerHTML = '<b>Left thumb</b> move &nbsp; <b>right thumb
 // ---------- simulation ----------
 const clock = new THREE.Clock(); let t = 0;
 function stepPlayer(dt) {
-  let f = (keys.KeyW ? 1 : 0) - (keys.KeyS ? 1 : 0), s = (keys.KeyD ? 1 : 0) - (keys.KeyA ? 1 : 0);
+  let f = (keys[BINDS.fwd] ? 1 : 0) - (keys[BINDS.back] ? 1 : 0), s = (keys[BINDS.right] ? 1 : 0) - (keys[BINDS.left] ? 1 : 0);
   if (tc.joyId !== null) { f = -tc.mz; s = tc.mx; }
-  const sprint = ((keys.ShiftLeft && f > 0) || Math.hypot(tc.mx, tc.mz) > 0.92) ? 1.55 : 1, sp = 6.2 * (1 + 0.03 * save.meta.perm.spd) * (CLS[state.cls] || CLS.assault).spd * sprint * (state.zoomed ? 0.55 : 1) * (state.hasteT > 0 ? 1.25 : 1);
+  const sprint = ((keys[BINDS.sprint] && f > 0) || Math.hypot(tc.mx, tc.mz) > 0.92) ? 1.55 : 1, sp = 6.2 * (1 + 0.03 * save.meta.perm.spd) * (CLS[state.cls] || CLS.assault).spd * sprint * (state.zoomed ? 0.55 : 1) * (state.hasteT > 0 ? 1.25 : 1);
   player.sprint = sprint > 1 && (f !== 0 || s !== 0);
   const sin = Math.sin(player.yaw), cos = Math.cos(player.yaw);
   const wish = new THREE.Vector3(-sin * f + cos * s, 0, -cos * f - sin * s); if (wish.lengthSq() > 0) wish.normalize().multiplyScalar(sp);
   player.vel.x += (wish.x - player.vel.x) * Math.min(1, dt * 11); player.vel.z += (wish.z - player.vel.z) * Math.min(1, dt * 11);
-  if (keys.Space && player.onGround) { player.vel.y = 6.4; player.onGround = false; }
+  if (keys[BINDS.jump] && player.onGround) { player.vel.y = 6.4; player.onGround = false; }
   player.vel.y -= 18 * dt; player.pos.x += player.vel.x * dt; player.pos.z += player.vel.z * dt; player.pos.y += player.vel.y * dt;
   if (player.pos.y <= 1.7) { player.pos.y = 1.7; player.vel.y = 0; player.onGround = true; }
   collide(player.pos, 0.42, player.pos.y - 1.7);
@@ -1715,7 +1720,7 @@ function classTick(dt) {
   if (state.cls === 'medic' && state.hp > 0 && state.hp < state.maxHp) state.hp = Math.min(state.maxHp, state.hp + dt);
   let tgt = null;
   if (NET.mode !== 'solo' && !state.down) { let bd = 3.4; for (const pl of NET.players.values()) { if (pl.alive || pl.pid === NET.pid) continue; const d = Math.hypot(pl.pos.x - player.pos.x, pl.pos.z - player.pos.z); if (d < bd) { bd = d; tgt = pl; } } }
-  if (tgt && (keys.KeyE || revHold)) { state.revT += dt / (state.cls === 'medic' ? 1.5 : 3); if (state.revT >= 1) { state.revT = 0; tgt.alive = true; ACHX.rev = 1; if (NET.mode === 'client') netSend({ t: 'rev', pid: tgt.pid }); else hostRevive(tgt.pid, 0); } } else state.revT = Math.max(0, state.revT - dt * 2);
+  if (tgt && (keys[BINDS.revive] || revHold)) { state.revT += dt / (state.cls === 'medic' ? 1.5 : 3); if (state.revT >= 1) { state.revT = 0; tgt.alive = true; ACHX.rev = 1; if (NET.mode === 'client') netSend({ t: 'rev', pid: tgt.pid }); else hostRevive(tgt.pid, 0); } } else state.revT = Math.max(0, state.revT - dt * 2);
   const rp = $('revP'); if (rp) { rp.style.display = tgt ? 'block' : 'none'; if (tgt) { rp.firstElementChild.textContent = (IS_TOUCH ? 'Hold REVIVE: ' : 'Hold E to revive ') + tgt.name; rp.lastElementChild.firstElementChild.style.width = Math.round(state.revT * 100) + '%'; } }
   const rb = $('revBtn'); if (rb) rb.style.display = tgt && IS_TOUCH ? 'block' : 'none';
   const ab = $('abBtn'); if (ab) { ab.style.display = state.phase === 'play' ? 'flex' : 'none'; const c = CLS[state.cls] || CLS.assault; $('abName').textContent = c.ab; const t = state.abT > 0 ? Math.ceil(state.abT) + 's' : (state.drT > 0 ? 'ACTIVE' : 'READY'); if ($('abCd').textContent !== t) $('abCd').textContent = t; ab.classList.toggle('rdy', state.abT <= 0); }
