@@ -1,4 +1,8 @@
 import * as THREE from './lib/three.module.js';
+import { EffectComposer } from './lib/postprocessing/EffectComposer.js';
+import { RenderPass } from './lib/postprocessing/RenderPass.js';
+import { UnrealBloomPass } from './lib/postprocessing/UnrealBloomPass.js';
+import { OutputPass } from './lib/postprocessing/OutputPass.js';
 import { GLTFLoader } from './lib/GLTFLoader.js';
 import * as SkeletonUtils from './lib/SkeletonUtils.js';
 import { Mqtt } from './lib/mqttlite.js';
@@ -114,6 +118,15 @@ renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
 renderer.setSize(innerWidth, innerHeight);
 renderer.shadowMap.enabled = true;
 renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+const BLOOM = { on: false, composer: null, pass: null };
+function ensureBloom() {
+  if (BLOOM.composer) return;
+  const c = new EffectComposer(renderer);
+  c.addPass(new RenderPass(scene, camera));
+  BLOOM.pass = new UnrealBloomPass(new THREE.Vector2(innerWidth, innerHeight), 0.55, 0.5, 0.78);
+  c.addPass(BLOOM.pass); c.addPass(new OutputPass());
+  BLOOM.composer = c;
+}
 renderer.toneMapping = THREE.ACESFilmicToneMapping;
 renderer.toneMappingExposure = 1.15;
 document.body.prepend(renderer.domElement);
@@ -124,7 +137,7 @@ const camera = new THREE.PerspectiveCamera(75, innerWidth / innerHeight, 0.05, 2
 camera.rotation.order = 'YXZ';
 scene.add(camera);
 { const mo = new MutationObserver(() => { const o = $('menu').style.display !== 'none' || $('shop').style.display === 'grid'; document.body.classList.toggle('menuopen', o); }); mo.observe($('menu'), { attributes: true, attributeFilter: ['style'] }); mo.observe($('shop'), { attributes: true, attributeFilter: ['style'] }); document.body.classList.add('menuopen'); }
-addEventListener('resize', () => { camera.aspect = innerWidth / innerHeight; camera.updateProjectionMatrix(); renderer.setSize(innerWidth, innerHeight); });
+addEventListener('resize', () => { camera.aspect = innerWidth / innerHeight; camera.updateProjectionMatrix(); renderer.setSize(innerWidth, innerHeight); if (BLOOM.composer) BLOOM.composer.setSize(innerWidth, innerHeight); });
 
 // dusk sky with sun and clouds
 {
@@ -1450,7 +1463,8 @@ document.querySelectorAll('#diffRow .chip').forEach((b) => b.addEventListener('c
 $('sVol').value = Math.round(settings.vol * 100); $('sSens').value = Math.round(settings.sens * 100); $('sMus').checked = settings.music;
 $('sVol').addEventListener('input', () => { settings.vol = $('sVol').value / 100; if (master) master.gain.value = settings.vol; persist(); });
 $('sSens').addEventListener('input', () => { settings.sens = $('sSens').value / 100; persist(); });
-function applyQuality() { const q = settings.quality; const pr = q === 'low' ? 0.7 : q === 'med' ? Math.min(devicePixelRatio, 1.25) : Math.min(devicePixelRatio, 2); renderer.setPixelRatio(pr); renderer.setSize(innerWidth, innerHeight); const sh = q !== 'low'; if (renderer.shadowMap.enabled !== sh) { renderer.shadowMap.enabled = sh; scene.traverse((o) => { if (o.material) { (Array.isArray(o.material) ? o.material : [o.material]).forEach((m) => { m.needsUpdate = true; }); } }); } lights.forEach((l, i) => { l.visible = q !== 'low' || i < 2; }); vmRim.visible = q !== 'low'; const sm = q === 'high' ? (IS_TOUCH ? 1024 : 2048) : 1024; if (sun.shadow.mapSize.x !== sm) { sun.shadow.mapSize.set(sm, sm); if (sun.shadow.map) { sun.shadow.map.dispose(); sun.shadow.map = null; } } dust.visible = q !== 'low'; WX.grp.visible = q !== 'low'; REFL.on = q === 'high'; if (!REFL.on) REFL.u.reflK.value = 0; document.querySelectorAll('#qRow .chip').forEach((b) => b.classList.toggle('on', b.dataset.q === q)); }
+function applyQuality() { const q = settings.quality; const pr = q === 'low' ? 0.7 : q === 'med' ? Math.min(devicePixelRatio, 1.25) : Math.min(devicePixelRatio, 2); renderer.setPixelRatio(pr); renderer.setSize(innerWidth, innerHeight); const sh = q !== 'low'; if (renderer.shadowMap.enabled !== sh) { renderer.shadowMap.enabled = sh; scene.traverse((o) => { if (o.material) { (Array.isArray(o.material) ? o.material : [o.material]).forEach((m) => { m.needsUpdate = true; }); } }); } BLOOM.on = q === 'high' && !IS_TOUCH; if (BLOOM.on) ensureBloom();
+  lights.forEach((l, i) => { l.visible = q !== 'low' || i < 2; }); vmRim.visible = q !== 'low'; const sm = q === 'high' ? (IS_TOUCH ? 1024 : 2048) : 1024; if (sun.shadow.mapSize.x !== sm) { sun.shadow.mapSize.set(sm, sm); if (sun.shadow.map) { sun.shadow.map.dispose(); sun.shadow.map = null; } } dust.visible = q !== 'low'; WX.grp.visible = q !== 'low'; REFL.on = q === 'high'; if (!REFL.on) REFL.u.reflK.value = 0; document.querySelectorAll('#qRow .chip').forEach((b) => b.classList.toggle('on', b.dataset.q === q)); }
 document.querySelectorAll('#qRow .chip').forEach((b) => b.addEventListener('click', () => { settings.quality = b.dataset.q; persist(); applyQuality(); }));
 $('sFov').value = settings.fov; $('sFovV').textContent = settings.fov; $('sFov').addEventListener('input', () => { settings.fov = +$('sFov').value; $('sFovV').textContent = settings.fov; persist(); });
 $('sShake').checked = settings.shake; $('sShake').addEventListener('change', () => { settings.shake = $('sShake').checked; persist(); });
@@ -1639,7 +1653,7 @@ function frame() {
   { const sp = Math.hypot(player.vel.x, player.vel.z); const k = 1 + Math.min(0.6, sp * 0.045) + weaponKick * 0.35; $('cross').style.transform = 'scale(' + k.toFixed(2) + ')'; }
   hudT -= dt; if (hudT <= 0) { updateHud(); hudT = 0.2; }
   if (CORE.grp && CORE.grp.visible) { CORE.inner.rotation.y += dt * 0.8; CORE.flash = Math.max(0, CORE.flash - dt); CORE.mat.emissiveIntensity = 0.8 + Math.sin(t * 3) * 0.25 + CORE.flash * 4; }
-  if (WX.grp.visible) WX.upd(dt); reflRender(); drawRadar(); if (NET.mode !== 'client') updateDeployables(dt); mevTick(dt); renderer.render(scene, camera);
+  if (WX.grp.visible) WX.upd(dt); reflRender(); drawRadar(); if (NET.mode !== 'client') updateDeployables(dt); mevTick(dt); if (BLOOM.on && BLOOM.composer) BLOOM.composer.render(); else renderer.render(scene, camera);
 }
 // =====================================================================
 // CO-OP MULTIPLAYER (WebRTC via PeerJS, host-authoritative)
@@ -1953,14 +1967,25 @@ function goDown() {
   say('YOU ARE DOWN', 4, 'A teammate can revive you, or wait for the wave to end'); updateHud();
 }
 const CORE = { pos: new THREE.Vector3(0, 1.0, 0), grp: null, flash: 0, mat: null, inner: null };
+function coreSpot() {
+  const cand = [[0, 0], [6, 0], [-6, 0], [0, 6], [0, -6], [8, 4], [-8, 4], [4, -8], [-4, -8], [10, -2], [-10, 2], [0, 10], [0, -10], [10, 8], [-10, -8]];
+  let best = cand[0], bd = -1;
+  for (const [x, z] of cand) {
+    let cl = 1e9;
+    for (const c of colliders) { const dx = Math.max(c.minX - x, 0, x - c.maxX), dz = Math.max(c.minZ - z, 0, z - c.maxZ); cl = Math.min(cl, Math.hypot(dx, dz)); }
+    if (cl > bd) { bd = cl; best = [x, z]; }
+  }
+  return best;
+}
 function buildCore() {
-  if (CORE.grp) { CORE.grp.visible = isDefense(); return; }
+  const [cx, cz] = coreSpot(); CORE.pos.set(cx, 1.0, cz);
+  if (CORE.grp) { CORE.grp.visible = isDefense(); CORE.grp.position.set(cx, 0, cz); return; }
   const g = new THREE.Group();
   const base = new THREE.Mesh(new THREE.CylinderGeometry(1.6, 2, 0.5, 8), new THREE.MeshStandardMaterial({ color: 0x2a2438, roughness: 0.6 })); base.position.y = 0.25; g.add(base);
   const m = new THREE.Mesh(new THREE.OctahedronGeometry(0.9), new THREE.MeshStandardMaterial({ color: 0x66e0ff, emissive: 0x2288ff, emissiveIntensity: 0.8, roughness: 0.2, metalness: 0.4 })); m.position.y = 1.7; g.add(m); CORE.mat = m.material; CORE.inner = m;
   const ring = new THREE.Mesh(new THREE.TorusGeometry(2.2, 0.06, 8, 40), new THREE.MeshBasicMaterial({ color: 0x40e0ff, transparent: true, opacity: 0.5 })); ring.rotation.x = Math.PI / 2; ring.position.y = 0.12; g.add(ring);
   const lt = new THREE.PointLight(0x40c8ff, 12, 18); lt.position.y = 2.4; g.add(lt);
-  g.visible = isDefense(); scene.add(g); CORE.grp = g;
+  g.position.set(cx, 0, cz); g.visible = isDefense(); scene.add(g); CORE.grp = g;
 }
 function hurtCore(n, src) {
   if (state.coreHp <= 0 || NET.mode === 'client') return;
