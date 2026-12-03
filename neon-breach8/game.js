@@ -264,6 +264,53 @@ function addBox(x, z, w, d, h, mat) {
 }
 const floor = new THREE.Mesh(new THREE.PlaneGeometry(R * 2, R * 2), new THREE.MeshStandardMaterial({ map: floorTex, bumpMap: floorBump, bumpScale: 0.6, roughness: 0.92, metalness: 0.04 }));
 floor.material.color.setRGB(...TH.floorTint);
+// ---- planar reflections on the floor (High quality only) ----
+const REFLK = { neon: 0.6, glacier: 0.42, foundry: 0.28, depot: 0.12, dunes: 0.06 }[MAP] || 0.1;
+const REFL = { on: false, rt: null, cam: new THREE.PerspectiveCamera(), tm: new THREE.Matrix4(), n: 0, u: { tRefl: { value: null }, reflMat: { value: new THREE.Matrix4() }, reflK: { value: 0 } } };
+floor.material.onBeforeCompile = (sh) => {
+  Object.assign(sh.uniforms, REFL.u);
+  sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nuniform mat4 reflMat;\nvarying vec4 vRefl;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvRefl = reflMat * modelMatrix * vec4(position, 1.0);');
+  sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nuniform sampler2D tRefl;\nuniform float reflK;\nvarying vec4 vRefl;').replace('#include <opaque_fragment>', 'if (reflK > 0.0) { vec2 ruv = vRefl.xy / vRefl.w + normal.xy * 0.02; vec3 rc = texture2D(tRefl, ruv).rgb; float fr = pow(1.0 - clamp(dot(normalize(vViewPosition), normal), 0.0, 1.0), 3.0); outgoingLight = mix(outgoingLight, rc, reflK * (0.3 + 0.7 * fr)); }\n#include <opaque_fragment>');
+};
+function reflRender() {
+  if (!REFL.on) return; if ((REFL.n++ & 1) && REFL.rt) return;
+  const w = Math.max(64, Math.floor(innerWidth * 0.4)), h = Math.max(64, Math.floor(innerHeight * 0.4));
+  if (!REFL.rt || REFL.rt.width !== w || REFL.rt.height !== h) { if (REFL.rt) REFL.rt.dispose(); REFL.rt = new THREE.WebGLRenderTarget(w, h, { type: THREE.HalfFloatType }); REFL.u.tRefl.value = REFL.rt.texture; }
+  const c = camera, v = REFL.cam; camera.updateMatrixWorld();
+  const cp = new THREE.Vector3().setFromMatrixPosition(c.matrixWorld);
+  if (cp.y <= 0.05) return;
+  const rot = new THREE.Matrix4().extractRotation(c.matrixWorld);
+  const look = new THREE.Vector3(0, 0, -1).applyMatrix4(rot).add(cp);
+  v.position.set(cp.x, -cp.y, cp.z); v.up.set(0, 1, 0).applyMatrix4(rot); v.up.y *= -1;
+  v.lookAt(new THREE.Vector3(look.x, -look.y, look.z)); v.fov = c.fov; v.aspect = c.aspect; v.near = c.near; v.far = 140; v.updateProjectionMatrix(); v.updateMatrixWorld();
+  REFL.tm.set(0.5, 0, 0, 0.5, 0, 0.5, 0, 0.5, 0, 0, 0.5, 0.5, 0, 0, 0, 1).multiply(v.projectionMatrix).multiply(v.matrixWorldInverse);
+  REFL.u.reflMat.value.copy(REFL.tm); REFL.u.reflK.value = REFLK;
+  floor.visible = false; const sh = renderer.shadowMap.autoUpdate; renderer.shadowMap.autoUpdate = false;
+  renderer.setRenderTarget(REFL.rt); renderer.clear(); renderer.render(scene, v); renderer.setRenderTarget(null);
+  renderer.shadowMap.autoUpdate = sh; floor.visible = true;
+}
+// ---- weather and fog banks (Med/High) ----
+const WX = (() => {
+  const grp = new THREE.Group(); scene.add(grp); const o = { grp, items: [], upd: null };
+  const cv = document.createElement('canvas'); cv.width = cv.height = 64; const g = cv.getContext('2d'); const gr = g.createRadialGradient(32, 32, 2, 32, 32, 32); gr.addColorStop(0, 'rgba(255,255,255,0.9)'); gr.addColorStop(1, 'rgba(255,255,255,0)'); g.fillStyle = gr; g.fillRect(0, 0, 64, 64);
+  const mt = new THREE.CanvasTexture(cv); const fc = new THREE.Color(TH.fog[0]);
+  const bank = new THREE.Group(); grp.add(bank);
+  const fogA = { depot: 0.16, dunes: 0.12, foundry: 0.2, neon: 0.2, glacier: 0.22 }[MAP] || 0.15;
+  for (let i = 0; i < 26; i++) { const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: mt, color: fc.clone().lerp(new THREE.Color(0xffffff), MAP === 'glacier' ? 0.5 : 0.15), transparent: true, opacity: fogA * (0.6 + Math.random() * 0.6), depthWrite: false })); const sc = 9 + Math.random() * 9; sp.scale.set(sc, sc * 0.45, 1); sp.position.set((Math.random() - 0.5) * 70, 0.9 + Math.random() * 1.2, (Math.random() - 0.5) * 70); sp.userData.v = (Math.random() - 0.5) * 0.5; bank.add(sp); }
+  o.upd = (dt) => { bank.children.forEach((sp) => { sp.position.x += sp.userData.v * dt; if (sp.position.x > 36) sp.position.x = -36; if (sp.position.x < -36) sp.position.x = 36; }); };
+  if (MAP === 'neon') {
+    const n = 450, a = new Float32Array(n * 6); for (let i = 0; i < n; i++) { const x = (Math.random() - 0.5) * 50, y = Math.random() * 18, z = (Math.random() - 0.5) * 50; a.set([x, y, z, x - 0.02, y + 0.7, z], i * 6); }
+    const geo = new THREE.BufferGeometry(); geo.setAttribute('position', new THREE.BufferAttribute(a, 3)); const rain = new THREE.LineSegments(geo, new THREE.LineBasicMaterial({ color: 0x8ae8ff, transparent: true, opacity: 0.35, depthWrite: false })); rain.frustumCulled = false; grp.add(rain);
+    const u0 = o.upd; o.upd = (dt) => { u0(dt); const p = geo.attributes.position.array; for (let i = 0; i < n; i++) { const k = i * 6, d = 22 * dt; p[k + 1] -= d; p[k + 4] -= d; if (p[k + 1] < 0) { p[k + 1] += 18; p[k + 4] += 18; } } geo.attributes.position.needsUpdate = true; rain.position.set(player.pos.x, 0, player.pos.z); };
+  }
+  if (MAP === 'foundry') {
+    const n = 140, a = new Float32Array(n * 3); for (let i = 0; i < n; i++) a.set([(Math.random() - 0.5) * 60, Math.random() * 12, (Math.random() - 0.5) * 60], i * 3);
+    const geo = new THREE.BufferGeometry(); geo.setAttribute('position', new THREE.BufferAttribute(a, 3)); const em = new THREE.Points(geo, new THREE.PointsMaterial({ color: 0xff8a3a, size: 0.12, transparent: true, opacity: 0.85, depthWrite: false, blending: THREE.AdditiveBlending })); em.frustumCulled = false; grp.add(em);
+    const u0 = o.upd; o.upd = (dt) => { u0(dt); const p = geo.attributes.position.array; for (let i = 0; i < n; i++) { const k = i * 3; p[k + 1] += dt * (0.8 + (i % 5) * 0.3); p[k] += Math.sin(i + p[k + 1]) * dt * 0.4; if (p[k + 1] > 12) p[k + 1] = 0; } geo.attributes.position.needsUpdate = true; };
+  }
+  return o;
+})();
+
 floor.rotation.x = -Math.PI / 2; floor.receiveShadow = true; scene.add(floor);
 const wallMat = new THREE.MeshStandardMaterial({ map: wallTex, roughness: 0.85, metalness: 0.05 }); wallMat.color.setRGB(...TH.wallTint);
 const wallH = 8;
@@ -1202,7 +1249,7 @@ document.querySelectorAll('#diffRow .chip').forEach((b) => b.addEventListener('c
 $('sVol').value = Math.round(settings.vol * 100); $('sSens').value = Math.round(settings.sens * 100); $('sMus').checked = settings.music;
 $('sVol').addEventListener('input', () => { settings.vol = $('sVol').value / 100; if (master) master.gain.value = settings.vol; persist(); });
 $('sSens').addEventListener('input', () => { settings.sens = $('sSens').value / 100; persist(); });
-function applyQuality() { const q = settings.quality; const pr = q === 'low' ? 0.7 : q === 'med' ? Math.min(devicePixelRatio, 1.25) : Math.min(devicePixelRatio, 2); renderer.setPixelRatio(pr); renderer.setSize(innerWidth, innerHeight); const sh = q !== 'low'; if (renderer.shadowMap.enabled !== sh) { renderer.shadowMap.enabled = sh; scene.traverse((o) => { if (o.material) { (Array.isArray(o.material) ? o.material : [o.material]).forEach((m) => { m.needsUpdate = true; }); } }); } lights.forEach((l, i) => { l.visible = q !== 'low' || i < 2; }); vmRim.visible = q !== 'low'; const sm = q === 'high' ? (IS_TOUCH ? 1024 : 2048) : 1024; if (sun.shadow.mapSize.x !== sm) { sun.shadow.mapSize.set(sm, sm); if (sun.shadow.map) { sun.shadow.map.dispose(); sun.shadow.map = null; } } dust.visible = q !== 'low'; document.querySelectorAll('#qRow .chip').forEach((b) => b.classList.toggle('on', b.dataset.q === q)); }
+function applyQuality() { const q = settings.quality; const pr = q === 'low' ? 0.7 : q === 'med' ? Math.min(devicePixelRatio, 1.25) : Math.min(devicePixelRatio, 2); renderer.setPixelRatio(pr); renderer.setSize(innerWidth, innerHeight); const sh = q !== 'low'; if (renderer.shadowMap.enabled !== sh) { renderer.shadowMap.enabled = sh; scene.traverse((o) => { if (o.material) { (Array.isArray(o.material) ? o.material : [o.material]).forEach((m) => { m.needsUpdate = true; }); } }); } lights.forEach((l, i) => { l.visible = q !== 'low' || i < 2; }); vmRim.visible = q !== 'low'; const sm = q === 'high' ? (IS_TOUCH ? 1024 : 2048) : 1024; if (sun.shadow.mapSize.x !== sm) { sun.shadow.mapSize.set(sm, sm); if (sun.shadow.map) { sun.shadow.map.dispose(); sun.shadow.map = null; } } dust.visible = q !== 'low'; WX.grp.visible = q !== 'low'; REFL.on = q === 'high'; if (!REFL.on) REFL.u.reflK.value = 0; document.querySelectorAll('#qRow .chip').forEach((b) => b.classList.toggle('on', b.dataset.q === q)); }
 document.querySelectorAll('#qRow .chip').forEach((b) => b.addEventListener('click', () => { settings.quality = b.dataset.q; persist(); applyQuality(); }));
 $('sFov').value = settings.fov; $('sFovV').textContent = settings.fov; $('sFov').addEventListener('input', () => { settings.fov = +$('sFov').value; $('sFovV').textContent = settings.fov; persist(); });
 $('sShake').checked = settings.shake; $('sShake').addEventListener('change', () => { settings.shake = $('sShake').checked; persist(); });
@@ -1383,7 +1430,7 @@ function frame() {
   lavaMat.emissiveIntensity = 1.1 + Math.sin(t * 2.2) * 0.25;
   { const sp = Math.hypot(player.vel.x, player.vel.z); const k = 1 + Math.min(0.6, sp * 0.045) + weaponKick * 0.35; $('cross').style.transform = 'scale(' + k.toFixed(2) + ')'; }
   hudT -= dt; if (hudT <= 0) { updateHud(); hudT = 0.2; }
-  drawRadar(); renderer.render(scene, camera);
+  if (WX.grp.visible) WX.upd(dt); reflRender(); drawRadar(); renderer.render(scene, camera);
 }
 // =====================================================================
 // CO-OP MULTIPLAYER (WebRTC via PeerJS, host-authoritative)
