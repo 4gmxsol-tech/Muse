@@ -536,21 +536,22 @@ const SVGP = { eye: '<path d="M2 12s4-7 10-7 10 7 10 7-4 7-10 7S2 12 2 12z"/><ci
 window.SVGP = SVGP;
 function I(n, c) { return '<svg class="sv' + (c ? ' ' + c : '') + '" viewBox="0 0 24 24" width="1em" height="1em" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">' + (SVGP[n] || '') + '</svg>'; }
 const WEAPONS = {
-  pistol: { name: 'Pistol', mag: 12, rate: 0.24, dmg: 26, pellets: 1, spread: 0.008, recoil: 0.05, reload: 1.1, auto: false, res: 72, zoom: 0 },
-  smg: { name: 'SMG', mag: 36, rate: 0.068, dmg: 14, pellets: 1, spread: 0.02, recoil: 0.026, reload: 1.6, auto: true, res: 180, zoom: 0, cost: 150 },
-  rifle: { name: 'Rifle', mag: 30, rate: 0.095, dmg: 22, pellets: 1, spread: 0.006, recoil: 0.035, reload: 1.5, auto: true, res: 150, zoom: 0 },
-  shotgun: { name: 'Shotgun', mag: 6, rate: 0.85, dmg: 13, pellets: 9, spread: 0.055, recoil: 0.11, reload: 2.1, auto: false, res: 42, zoom: 0, cost: 250 },
-  gl: { name: 'Grenade Launcher', mag: 4, rate: 0.9, dmg: 150, pellets: 1, spread: 0.004, recoil: 0.12, reload: 2.2, auto: false, res: 16, zoom: 0, cost: 450, kind: 'gl' },
-  flame: { name: 'Flamethrower', mag: 100, rate: 0.055, dmg: 7, pellets: 1, spread: 0.0, recoil: 0.006, reload: 2.4, auto: true, res: 200, zoom: 0, cost: 400, kind: 'flame' },
-  bow: { name: 'Energy Bow', mag: 6, rate: 0.7, dmg: 80, pellets: 1, spread: 0.0, recoil: 0.06, reload: 1.6, auto: false, res: 30, zoom: 0, cost: 300, kind: 'bow' },
+  pistol: { name: 'Pistol', mag: 12, rate: 0.24, dmg: 26, pellets: 1, spread: 0.008, recoil: 0.05, reload: 1.1, auto: false, res: 120, zoom: 0 },
+  smg: { name: 'SMG', mag: 36, rate: 0.068, dmg: 14, pellets: 1, spread: 0.02, recoil: 0.026, reload: 1.6, auto: true, res: 300, zoom: 0, cost: 150 },
+  rifle: { name: 'Rifle', mag: 30, rate: 0.095, dmg: 22, pellets: 1, spread: 0.006, recoil: 0.035, reload: 1.5, auto: true, res: 260, zoom: 0 },
+  shotgun: { name: 'Shotgun', mag: 6, rate: 0.85, dmg: 13, pellets: 9, spread: 0.055, recoil: 0.11, reload: 2.1, auto: false, res: 72, zoom: 0, cost: 250 },
+  gl: { name: 'Grenade Launcher', mag: 4, rate: 0.9, dmg: 150, pellets: 1, spread: 0.004, recoil: 0.12, reload: 2.2, auto: false, res: 32, zoom: 0, cost: 450, kind: 'gl' },
+  flame: { name: 'Flamethrower', mag: 100, rate: 0.055, dmg: 7, pellets: 1, spread: 0.0, recoil: 0.006, reload: 2.4, auto: true, res: 320, zoom: 0, cost: 400, kind: 'flame' },
+  bow: { name: 'Energy Bow', mag: 6, rate: 0.7, dmg: 80, pellets: 1, spread: 0.0, recoil: 0.06, reload: 1.6, auto: false, res: 54, zoom: 0, cost: 300, kind: 'bow' },
   blade: { name: 'Plasma Blade', mag: 99, rate: 0.42, dmg: 70, pellets: 1, spread: 0, recoil: 0.04, reload: 0.1, auto: true, res: 0, zoom: 0, cost: 250, kind: 'blade' },
-  turret: { name: 'Auto Turret', mag: 1, rate: 0.8, dmg: 0, pellets: 1, spread: 0, recoil: 0, reload: 1.2, auto: false, res: 3, zoom: 0, cost: 400, kind: 'turret' },
-  mine: { name: 'Proximity Mine', mag: 1, rate: 0.6, dmg: 0, pellets: 1, spread: 0, recoil: 0, reload: 1, auto: false, res: 4, zoom: 0, cost: 300, kind: 'mine' },
-  sniper: { name: 'Sniper', mag: 5, rate: 1.35, dmg: 120, pellets: 1, spread: 0.001, recoil: 0.16, reload: 2.4, auto: false, res: 25, zoom: 3.2, cost: 350 }
+  turret: { name: 'Auto Turret', mag: 1, rate: 0.8, dmg: 0, pellets: 1, spread: 0, recoil: 0, reload: 1.2, auto: false, res: 4, zoom: 0, cost: 400, kind: 'turret' },
+  mine: { name: 'Proximity Mine', mag: 1, rate: 0.6, dmg: 0, pellets: 1, spread: 0, recoil: 0, reload: 1, auto: false, res: 6, zoom: 0, cost: 300, kind: 'mine' },
+  sniper: { name: 'Sniper', mag: 5, rate: 1.35, dmg: 120, pellets: 1, spread: 0.001, recoil: 0.16, reload: 2.4, auto: false, res: 45, zoom: 3.2, cost: 350 }
 };
 const ORDER = ['pistol', 'smg', 'rifle', 'shotgun', 'sniper', 'gl', 'flame', 'bow', 'blade', 'turret', 'mine'];
-const state = { hp: 100, maxHp: 100, armor: 0, coins: 0, score: 0, wave: 0, alive: false, phase: 'menu', cur: 'rifle', ammo: {}, fireT: 0, reloadT: 0, switchT: 0, kills: 0, over: false, betweenT: 0, toSpawn: 0, bossPending: false, waveClear: false, zoomed: false, combo: 0, comboT: 0, bestCombo: 0, dmgLvl: 0, hpLvl: 0, rateLvl: 0, unlocked: { pistol: true, rifle: true, smg: false, shotgun: false, sniper: false, gl: false, flame: false }, time: 0, shots: 0, hits: 0, headshots: 0 };
-function refillAmmo() { ORDER.forEach((k) => { if (state.unlocked[k]) state.ammo[k] = { mag: WEAPONS[k].mag, res: WEAPONS[k].res }; else state.ammo[k] = { mag: WEAPONS[k].mag, res: WEAPONS[k].res }; }); }
+const state = { hp: 100, maxHp: 100, armor: 0, coins: 0, salvage: 0, mods: {}, score: 0, wave: 0, alive: false, phase: 'menu', cur: 'rifle', ammo: {}, fireT: 0, reloadT: 0, switchT: 0, kills: 0, over: false, betweenT: 0, toSpawn: 0, bossPending: false, waveClear: false, zoomed: false, combo: 0, comboT: 0, bestCombo: 0, dmgLvl: 0, hpLvl: 0, rateLvl: 0, unlocked: { pistol: true, rifle: true, smg: false, shotgun: false, sniper: false, gl: false, flame: false }, time: 0, shots: 0, hits: 0, headshots: 0 };
+function effMag(k) { return Math.ceil(WEAPONS[k].mag * (state.mods && state.mods.mag ? 1.5 : 1)); }
+function refillAmmo() { ORDER.forEach((k) => { if (state.unlocked[k]) state.ammo[k] = { mag: effMag(k), res: WEAPONS[k].res }; else state.ammo[k] = { mag: effMag(k), res: WEAPONS[k].res }; }); }
 refillAmmo();
 
 const mats = {
@@ -1066,9 +1067,9 @@ function stepPickups(dt) {
     p.inner.rotation[p.coin ? 'z' : 'y'] += dt * 3; const base = p.m.position;
     base.y = 0.8 + Math.sin(p.t * 3) * 0.12;
     const dx = player.pos.x - base.x, dz = player.pos.z - base.z, d = state.down ? 99 : Math.hypot(dx, dz);
-    if (p.coin && d < 6 && NET.mode !== 'client') { base.x += dx / d * 10 * dt; base.z += dz / d * 10 * dt; }
+    if (d < 7 && NET.mode !== 'client') { const msp = p.coin ? 10 : 7; base.x += dx / d * msp * dt; base.z += dz / d * msp * dt; }
     p.m.visible = p.life > 5 || Math.floor(p.t * 8) % 2 === 0;
-    if (d < 1.3) {
+    if (d < 2.2) {
       if (NET.mode === 'client') { if (!p.taking) { p.taking = true; netSend({ t: 'take', id: p.id }); setTimeout(() => { p.taking = false; }, 700); } continue; }
       applyPickup(p.kind, p.val, base);
       scene.remove(p.m); pickups.splice(i, 1); updateHud();
@@ -1078,9 +1079,9 @@ function stepPickups(dt) {
 function dropLoot(e) {
   const T = e.T, pos = e.root.position; let coins = Math.round(T.coin * diff().coin);
   const n = e.type === 'boss' ? 10 : e.type === 'heavy' ? 3 : 2; for (let i = 0; i < n; i++) { const v = Math.max(1, Math.round(coins / (n - i))); coins -= v; dropPickup(pos, 'coin', v); }
-  const drops = e.type === 'boss' ? 3 : (Math.random() < 0.3 ? 1 : 0);
+  const drops = e.type === 'boss' ? 3 : (Math.random() < 0.45 ? 1 : 0);
   if (e.type !== 'boss' && Math.random() < 0.07) dropPickup(pos, Math.random() < 0.5 ? 'rage' : 'haste');
-  for (let i = 0; i < drops; i++) { const r = Math.random(); dropPickup(pos, r < 0.38 ? 'health' : r < 0.62 ? 'armor' : 'ammo'); }
+  for (let i = 0; i < drops; i++) { const r = Math.random(); dropPickup(pos, r < 0.33 ? 'health' : r < 0.55 ? 'armor' : 'ammo'); }
 }
 
 // ---------- HUD ----------
@@ -1089,13 +1090,13 @@ function say(t, sec = 2, sub = '') { const m = $('msg'); m.textContent = t; m.cl
 function comboMult() { return 1 + Math.min(4, Math.floor(state.combo / 3)); }
 const CLSICON = { assault: 'gun', medic: 'plus', sniper: 'target', tank: 'shield', engineer: 'turret', ghost: 'eye', pyro: 'flame' };
 const WICON = { bow: 'bow', blade: 'blade', turret: 'turret', mine: 'mine', pistol: 'gun', smg: 'smg', rifle: 'rifle', shotgun: 'shotgun', sniper: 'sniper', gl: 'bomb', flame: 'flame' };
-const SICON = { 'Medkit': 'medkit', 'Armor plating': 'shield', 'Ammo crate': 'ammo', 'Damage +15%': 'dmg', 'Max health +20': 'heart', 'Fire rate +10%': 'rate' };
+const SICON = { 'Medkit': 'medkit', 'Armor plating': 'shield', 'Ammo crate': 'ammo', 'Damage +15%': 'dmg', 'Max health +20': 'heart', 'Fire rate +10%': 'rate', 'Extended mags': 'ammo', 'Match barrel': 'dmg', 'Stabilizer': 'target' };
 const SHORT = { bow: 'Bow', blade: 'Blade', turret: 'Turret', mine: 'Mine', pistol: 'Pistol', smg: 'SMG', rifle: 'Rifle', shotgun: 'Shotgun', sniper: 'Sniper', gl: 'Grenade', flame: 'Flame' };
 function updateHud() {
   $('hp').textContent = Math.max(0, Math.ceil(state.hp)); const bar = $('hpbar').firstElementChild; bar.style.width = Math.max(0, state.hp / state.maxHp * 100) + '%';
   bar.style.background = state.hp < state.maxHp * 0.35 ? 'linear-gradient(90deg,#ff5757,#ff9a5a)' : 'linear-gradient(90deg,#22d3a6,#7be0a4)';
   $('arbar').firstElementChild.style.width = state.armor + '%';
-  $('score').textContent = state.score; $('wave').textContent = Math.max(1, state.wave); $('waveMax').textContent = isEndless() ? '/ ∞' : '/ ' + maxWave(); $('coins').innerHTML = I('coin') + ' ' + state.coins;
+  $('score').textContent = state.score; $('wave').textContent = Math.max(1, state.wave); $('waveMax').textContent = isEndless() ? '/ ∞' : '/ ' + maxWave(); $('coins').innerHTML = I('coin') + ' ' + state.coins + ' &middot; ' + I('bolt') + ' ' + state.salvage;
   const living = enemies.filter((e) => !e.dead).length; $('left').innerHTML = state.wave ? I('enemy') + ' ' + (living + state.toSpawn + (state.bossPending ? 1 : 0)) : '';
   const m = comboMult(); $('combo').innerHTML = state.combo >= 2 ? I('flame') + ' x' + m + ' (' + state.combo + ')' : ''; $('combobar').firstElementChild.style.width = state.combo >= 2 ? (state.comboT / 4 * 100) + '%' : '0';
   const a = state.ammo[state.cur]; $('pw').innerHTML = (state.rageT > 0 ? '<b class="r">' + I('rage') + ' ' + Math.ceil(state.rageT) + '</b>' : '') + (state.hasteT > 0 ? '<b class="h">' + I('bolt') + ' ' + Math.ceil(state.hasteT) + '</b>' : ''); $('ammo').textContent = a.mag; $('res').textContent = a.res; $('wname').innerHTML = I(WICON[state.cur] || 'gun') + '<span class="t">' + (SHORT[state.cur] || '') + '</span>' + (state.reloadT > 0 ? ' ' + I('reload') : '');
@@ -1143,7 +1144,7 @@ function drawRadar() {
   rg.strokeStyle = 'rgba(255,138,61,.55)'; rg.lineWidth = 2; rg.beginPath();
   [[-R, -R], [R, -R], [R, R], [-R, R]].forEach(([x, z], i) => { const [a, b] = tr(x, z); i ? rg.lineTo(a, b) : rg.moveTo(a, b); }); rg.closePath(); rg.stroke();
   rg.fillStyle = 'rgba(190,190,210,.38)'; COVERS.forEach((cv) => { const [a, b] = tr((cv.minX + cv.maxX) / 2, (cv.minZ + cv.maxZ) / 2); rg.fillRect(a - 2.5, b - 2.5, 5, 5); });
-  pickups.forEach((p) => { const [a, b] = tr(p.m.position.x, p.m.position.z); rg.fillStyle = '#' + PK[p.kind].col.toString(16).padStart(6, '0'); rg.fillRect(a - 1.5, b - 1.5, 3, 3); });
+  pickups.forEach((p) => { const [a, b] = tr(p.m.position.x, p.m.position.z); rg.fillStyle = '#' + PK[p.kind].col.toString(16).padStart(6, '0'); const _ps = p.kind === 'ammo' ? 2.5 + Math.sin(p.t * 6) : 1.5; rg.fillRect(a - _ps, b - _ps, _ps * 2, _ps * 2); });
   enemies.forEach((e) => {
     if (e.dead) return; let [a, b] = tr(e.root.position.x, e.root.position.z); const d = Math.hypot(a - c, b - c), lim = c - 7; if (d > lim) { a = c + (a - c) / d * lim; b = c + (b - c) / d * lim; }
     rg.fillStyle = e.type === 'boss' ? '#ff4fd8' : e.type === 'heavy' ? '#ff3d3d' : e.type === 'scout' ? '#7cff6b' : e.type === 'drone' ? '#b69cff' : '#ff9a4a'; rg.beginPath(); rg.arc(a, b, e.type === 'boss' ? 5 : 3.2, 0, 7); rg.fill();
@@ -1160,18 +1161,21 @@ function drawRadar() {
 const SHOP = [
   { name: 'Medkit', desc: () => 'Restore full health', cost: () => 40, can: () => state.hp < state.maxHp, buy: () => { state.hp = state.maxHp; } },
   { name: 'Armor plating', desc: () => '+50 armor, absorbs 60% of damage', cost: () => 50, can: () => state.armor < 100, buy: () => { state.armor = Math.min(100, state.armor + 50); } },
-  { name: 'Ammo crate', desc: () => 'Refill every weapon', cost: () => 40, can: () => true, buy: () => { ORDER.forEach((k) => { if (state.unlocked[k]) state.ammo[k] = { mag: WEAPONS[k].mag, res: WEAPONS[k].res }; }); } },
+  { name: 'Ammo crate', desc: () => 'Refill every weapon', cost: () => 25, can: () => true, buy: () => { ORDER.forEach((k) => { if (state.unlocked[k]) state.ammo[k] = { mag: effMag(k), res: WEAPONS[k].res }; }); } },
   { name: 'Damage +15%', desc: () => 'Level ' + state.dmgLvl + ' of 5', cost: () => 100 + state.dmgLvl * 70, can: () => state.dmgLvl < 5, buy: () => { state.dmgLvl++; }, max: () => state.dmgLvl >= 5 },
   { name: 'Max health +20', desc: () => 'Level ' + state.hpLvl + ' of 5', cost: () => 90 + state.hpLvl * 60, can: () => state.hpLvl < 5, buy: () => { state.hpLvl++; state.maxHp += 20; state.hp += 20; }, max: () => state.hpLvl >= 5 },
-  { name: 'Fire rate +10%', desc: () => 'Level ' + state.rateLvl + ' of 3', cost: () => 120 + state.rateLvl * 90, can: () => state.rateLvl < 3, buy: () => { state.rateLvl++; }, max: () => state.rateLvl >= 3 }
-].concat(['smg', 'shotgun', 'sniper', 'gl', 'flame', 'bow', 'blade', 'turret', 'mine'].map((k) => ({ name: 'Unlock ' + WEAPONS[k].name, desc: () => ({ smg: 'Fast automatic fire', shotgun: '9 pellets, brutal up close', sniper: 'One-shot power, scope zoom', gl: 'Bouncing grenades, big blast. Careful up close', flame: 'Short range stream, sets enemies on fire', bow: 'Energy arrow pierces up to 3 enemies', blade: 'Melee sweep, never runs out', turret: 'Deploy a turret for 24s (host/solo)', mine: 'Deploy a mine that blasts on contact (host/solo)' })[k], cost: () => WEAPONS[k].cost, can: () => !state.unlocked[k], buy: () => { state.unlocked[k] = true; state.ammo[k] = { mag: WEAPONS[k].mag, res: WEAPONS[k].res }; }, max: () => state.unlocked[k], owned: () => state.unlocked[k] })));
+  { name: 'Fire rate +10%', desc: () => 'Level ' + state.rateLvl + ' of 3', cost: () => 120 + state.rateLvl * 90, can: () => state.rateLvl < 3, buy: () => { state.rateLvl++; }, max: () => state.rateLvl >= 3 },
+  { name: 'Extended mags', sal: 1, desc: () => 'Craft: +50% magazine size, all weapons', cost: () => 8, can: () => !state.mods.mag, buy: () => { state.mods.mag = 1; refillAmmo(); }, max: () => state.mods.mag, owned: () => state.mods.mag },
+  { name: 'Match barrel', sal: 1, desc: () => 'Craft: +15% damage', cost: () => 10, can: () => !state.mods.barrel, buy: () => { state.mods.barrel = 1; }, max: () => state.mods.barrel, owned: () => state.mods.barrel },
+  { name: 'Stabilizer', sal: 1, desc: () => 'Craft: -40% weapon spread', cost: () => 6, can: () => !state.mods.stab, buy: () => { state.mods.stab = 1; }, max: () => state.mods.stab, owned: () => state.mods.stab }
+].concat(['smg', 'shotgun', 'sniper', 'gl', 'flame', 'bow', 'blade', 'turret', 'mine'].map((k) => ({ name: 'Unlock ' + WEAPONS[k].name, desc: () => ({ smg: 'Fast automatic fire', shotgun: '9 pellets, brutal up close', sniper: 'One-shot power, scope zoom', gl: 'Bouncing grenades, big blast. Careful up close', flame: 'Short range stream, sets enemies on fire', bow: 'Energy arrow pierces up to 3 enemies', blade: 'Melee sweep, never runs out', turret: 'Deploy a turret for 24s (host/solo)', mine: 'Deploy a mine that blasts on contact (host/solo)' })[k], cost: () => WEAPONS[k].cost, can: () => !state.unlocked[k], buy: () => { state.unlocked[k] = true; state.ammo[k] = { mag: effMag(k), res: WEAPONS[k].res }; }, max: () => state.unlocked[k], owned: () => state.unlocked[k] })));
 function renderShop() {
-  $('shopCoins').innerHTML = I('coin') + ' ' + state.coins; const g = $('shopGrid'); g.innerHTML = '';
+  $('shopCoins').innerHTML = I('coin') + ' ' + state.coins + ' &nbsp;&middot;&nbsp; ' + I('bolt') + ' ' + state.salvage + ' salvage'; const g = $('shopGrid'); g.innerHTML = '';
   SHOP.forEach((it) => {
-    const owned = it.max && it.max(); const cost = it.cost(); const ok = it.can() && state.coins >= cost;
+    const owned = it.max && it.max(); const cost = it.cost(); const ok = it.can() && (it.sal ? state.salvage : state.coins) >= cost;
     const b = document.createElement('button'); b.className = 'item' + (owned ? ' max' : ok ? '' : ' no');
-    const ic = SICON[it.name] || (WICON[it.name.replace('Unlock ', '').toLowerCase()] || WICON[Object.keys(WEAPONS).find((k) => 'Unlock ' + WEAPONS[k].name === it.name)] || 'star'); b.title = it.name + ': ' + it.desc(); b.innerHTML = `<span class="ii" style="display:block;font-size:34px;color:#fff">${I(ic)}</span><b>${it.name}</b>` + (owned ? '<em>' + I('check') + '</em>' : `<em>${I('coin')} ${cost}</em>`); b.dataset.name = it.name;
-    b.addEventListener('click', () => { if (owned || !it.can() || state.coins < cost) { sfx('deny', 0.6); return; } state.coins -= cost; it.buy(); sfx('buy'); updateHud(); renderShop(); });
+    const ic = SICON[it.name] || (WICON[it.name.replace('Unlock ', '').toLowerCase()] || WICON[Object.keys(WEAPONS).find((k) => 'Unlock ' + WEAPONS[k].name === it.name)] || 'star'); b.title = it.name + ': ' + it.desc(); b.innerHTML = `<span class="ii" style="display:block;font-size:34px;color:#fff">${I(ic)}</span><b>${it.name}</b>` + (owned ? '<em>' + I('check') + '</em>' : `<em>${I(it.sal ? 'bolt' : 'coin')} ${cost}</em>`); b.dataset.name = it.name;
+    b.addEventListener('click', () => { if (owned || !it.can() || (it.sal ? state.salvage : state.coins) < cost) { sfx('deny', 0.6); return; } if (it.sal) state.salvage -= cost; else state.coins -= cost; it.buy(); sfx('buy'); updateHud(); renderShop(); });
     g.appendChild(b);
   });
 }
@@ -1185,7 +1189,7 @@ function coreShopTxt() { const el = $('coreShop'); if (el) el.textContent = isDe
 $('nextWave').addEventListener('click', () => { audioInit(); if (AC && AC.state === 'suspended') AC.resume(); $('shop').style.display = 'none'; state.alive = !state.down; state.phase = 'play'; if (!IS_TOUCH && renderer.domElement.requestPointerLock) renderer.domElement.requestPointerLock(); if (NET.mode === 'solo') startWave(); else if (NET.mode === 'client') netSend({ t: 'ready' }); else NET.hostReady = true; });
 
 // ---------- shooting ----------
-function dmgMul() { return (1 + 0.15 * state.dmgLvl) * (state.rageT > 0 ? 2 : 1) * (1 + 0.04 * save.meta.perm.dmg) * (CLS[state.cls] || CLS.assault).dmg; }
+function dmgMul() { return (state.mods && state.mods.barrel ? 1.15 : 1) * (1 + 0.15 * state.dmgLvl) * (state.rageT > 0 ? 2 : 1) * (1 + 0.04 * save.meta.perm.dmg) * (CLS[state.cls] || CLS.assault).dmg; }
 const ray = new THREE.Raycaster();
 let pendingWeapon = null, weaponKick = 0, flashT = 0;
 function fire() {
@@ -1220,7 +1224,7 @@ function fire() {
   if (W.kind === 'flame') { flameTick(origin, muzzle, W); updateHud(); if (a.mag === 0 && a.res > 0) setTimeout(() => { if (!state.over && state.alive) reload(); }, 250); return; }
   let hitAny = false;
   for (let i = 0; i < W.pellets; i++) {
-    const dir = new THREE.Vector3(0, 0, -1).applyQuaternion(camera.quaternion); dir.x += (Math.random() - 0.5) * W.spread * 2; dir.y += (Math.random() - 0.5) * W.spread * 2; dir.z += (Math.random() - 0.5) * W.spread * 2; dir.normalize();
+    const dir = new THREE.Vector3(0, 0, -1).applyQuaternion(camera.quaternion); const _sp = W.spread * (state.mods && state.mods.stab ? 0.6 : 1); dir.x += (Math.random() - 0.5) * _sp * 2; dir.y += (Math.random() - 0.5) * _sp * 2; dir.z += (Math.random() - 0.5) * _sp * 2; dir.normalize();
     ray.set(origin, dir); ray.far = 160;
     const hitsE = ray.intersectObjects(enemyMeshes, false).filter((h) => !h.object.userData.enemy.dead);
     const hitsS = ray.intersectObjects(solids, false); const hitsF = ray.intersectObject(floor, false);
@@ -1336,8 +1340,8 @@ function damageEnemy(e, dmg, head, point, quiet) {
     if (NET.mode === 'host') stat(CURSRC).k++; onKill(e, head); updateHud();
   }
 }
-function reload() { const a = state.ammo[state.cur], W = WEAPONS[state.cur]; if (state.reloadT > 0 || a.mag === W.mag || a.res <= 0) return; state.reloadT = W.reload; sfx('reload'); updateHud(); }
-function finishReload() { const a = state.ammo[state.cur], W = WEAPONS[state.cur]; const take = Math.min(W.mag - a.mag, a.res); a.mag += take; a.res -= take; updateHud(); }
+function reload() { const a = state.ammo[state.cur], W = WEAPONS[state.cur]; if (state.reloadT > 0 || a.mag >= effMag(state.cur) || a.res <= 0) return; state.reloadT = W.reload; sfx('reload'); updateHud(); }
+function finishReload() { const a = state.ammo[state.cur], W = WEAPONS[state.cur]; const take = Math.min(effMag(state.cur) - a.mag, a.res); a.mag += take; a.res -= take; updateHud(); }
 function switchTo(k) { if (k === state.cur || state.switchT > 0) return; if (!state.unlocked[k]) { say(WEAPONS[k].name + ' is locked', 1.2, 'Buy it in the shop (' + WEAPONS[k].cost + ' coins)'); sfx('deny', 0.5); return; } state.reloadT = 0; setZoom(false); pendingWeapon = k; state.switchT = 0.35; }
 function cycleWeapon() { let n = ORDER.indexOf(state.cur); for (let k = 0; k < ORDER.length; k++) { n = (n + 1) % ORDER.length; if (state.unlocked[ORDER[n]]) { switchTo(ORDER[n]); return; } } }
 function setZoom(on) {
@@ -1371,6 +1375,7 @@ function onKill(e, head) {
   if (e.type === 'boss') ACHX.boss = 1;
   state.kills++; state.combo++; state.comboT = 4; state.bestCombo = Math.max(state.bestCombo, state.combo); if (head) state.headshots++;
   if (!isPvp() && !isTeams()) { state.hp = Math.min(state.maxHp, state.hp + state.maxHp * 0.02); const _a = state.ammo[state.cur]; if (_a) _a.res += 4; }
+  if (e.type === 'boss') { state.salvage += 5; floatText(e.root.position.clone().setY(2.6), '+5 salvage', 'k'); } else if (Math.random() < 0.35) { state.salvage++; floatText(e.root.position.clone().setY(1.8), '+1 salvage', 'k'); }
   const pts = Math.round(e.T.score * (head ? 1.5 : 1) * comboMult()); state.score += pts;
   floatText(e.root.position.clone().setY(2.2 * e.scale), '+' + pts + (comboMult() > 1 ? ' x' + comboMult() : ''), 'k'); if (state.combo > 1 && state.combo % 3 === 0) sfx('combo');
   if (state.combo === 5) { state.hp = Math.min(state.maxHp, state.hp + 25); say('STREAK x5', 1.4, '+25 health'); sfx('powerup', 0.6); }
@@ -1401,7 +1406,7 @@ function resetGame(noWave) {
   enemies.splice(0).forEach((e) => { scene.remove(e.root); if (e.laser) scene.remove(e.laser); }); enemyMeshes.length = 0; bolts.splice(0).forEach((b) => scene.remove(b.m)); pickups.splice(0).forEach((p) => scene.remove(p.m));
   for (const b of barrels) { if (b.dead) { b.dead = false; b.hp = 30; scene.add(b.grp); solids.push(b.mesh); b.mesh.userData.barrel = b; } }
   Object.assign(state, { hp: 100, maxHp: 100, armor: 0, coins: 0, score: 0, wave: 0, cur: 'rifle', kills: 0, over: false, fireT: 0, reloadT: 0, switchT: 0, combo: 0, comboT: 0, bestCombo: 0, dmgLvl: 0, hpLvl: 0, rateLvl: 0, time: 0, shots: 0, hits: 0, headshots: 0, bossPending: false, toSpawn: 0, waveClear: false, betweenT: 0, unlocked: { pistol: true, rifle: true, smg: false, shotgun: false, sniper: false, gl: false, flame: false }, rageT: 0, hasteT: 0 });
-  state.coreMax = 600; state.coreHp = 600; buildCore();
+  state.coreMax = 600; state.coreHp = 600; buildCore(); state.salvage = 0; state.mods = {};
   { const cl = CLS[settings.cls] || CLS.assault, P = save.meta.perm; state.cls = CLS[settings.cls] ? settings.cls : 'assault'; state.maxHp = 100 + 10 * P.hp + cl.hp; state.hp = state.maxHp; state.armor = cl.armor || 0; if (cl.sniper) state.unlocked.sniper = true; (cl.kit || []).forEach((k) => { state.unlocked[k] = true; }); state.cloakT = 0; state.abT = 0; state.drT = 0; state.revT = 0; STATS.clear(); _rs = dailyCfg().seed; }
   state.down = false; state.waveBreak = false; refillAmmo(); player.pos.set(spawnX(), 1.7, spawnZ(NET.pid || 0)); player.yaw = 0; player.pitch = 0; player.vel.set(0, 0, 0); showWeapon(); $('bossbar').style.display = 'none'; updateHud(); if (!noWave) startWave();
 }
