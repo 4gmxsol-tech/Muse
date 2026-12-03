@@ -95,6 +95,12 @@ kbRender();
 $('kbReset').addEventListener('click', () => { Object.assign(KB, KB_DEF); try { localStorage.removeItem('nb10keys'); } catch (e) {} kbRender(); });
 $('edBtn').addEventListener('click', enter);
 $('custLayout').addEventListener('click', enter);
+{ const PKEY='nb10panels';
+  document.querySelectorAll('details.panel').forEach((d) => {
+    const id = d.id; if (!id) return;
+    try { const sv = JSON.parse(localStorage.getItem(PKEY) || '{}'); if (sv[id] && sv[id].w) { d.style.width = sv[id].w; d.style.height = sv[id].h; } } catch (e) {}
+    new ResizeObserver(() => { if (!d.open || !d.style.width) return; try { const sv = JSON.parse(localStorage.getItem(PKEY) || '{}'); sv[id] = { w: d.style.width, h: d.style.height }; localStorage.setItem(PKEY, JSON.stringify(sv)); } catch (e) {} }).observe(d);
+  }); }
 $('custSet').addEventListener('click', () => { $('setPanel').open = true; sets.open = true; sets.scrollIntoView({ block: 'center', behavior: 'smooth' }); });
 $('hudGear').addEventListener('click', () => { const G = window.__game; if (G && G.net.mode === 'solo' && G.state.phase === 'play') G.pauseGame(); enter(); }); $('hudSet').addEventListener('click', () => { const G = window.__game; if (G && G.net.mode === 'solo' && G.state.phase === 'play') G.pauseGame(); $('setPanel').open = true; sets.open = true; sets.scrollIntoView({ block: 'center' }); }); $('edDone').addEventListener('click', leave);
 $('edReset').addEventListener('click', () => { if (sel) delete U.lay[sel]; else U.lay = {}; applyLayout(); save(); });
