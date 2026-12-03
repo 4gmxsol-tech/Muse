@@ -340,8 +340,8 @@ function refillAmmo() { ORDER.forEach((k) => { if (state.unlocked[k]) state.ammo
 refillAmmo();
 
 const mats = {
-  dark: new THREE.MeshStandardMaterial({ color: 0x23262e, roughness: 0.45, metalness: 0.75, flatShading: true }),
-  gun: new THREE.MeshStandardMaterial({ color: 0x3f4654, roughness: 0.38, metalness: 0.85, flatShading: true }),
+  dark: new THREE.MeshStandardMaterial({ color: 0x4a5060, roughness: 0.45, metalness: 0.75, flatShading: true }),
+  gun: new THREE.MeshStandardMaterial({ color: 0x7d879b, roughness: 0.38, metalness: 0.85, flatShading: true }),
   accent: new THREE.MeshBasicMaterial({ color: 0xff8a3d }),
   sleeve: new THREE.MeshStandardMaterial({ color: 0x4a4436, roughness: 0.9, flatShading: true }),
   glove: new THREE.MeshStandardMaterial({ color: 0x2c2620, roughness: 0.9, flatShading: true }),
@@ -440,6 +440,8 @@ function buildSniper() {
 }
 const weapons = { pistol: buildPistol(), smg: buildSmg(), rifle: buildRifle(), shotgun: buildShotgun(), sniper: buildSniper() };
 const weaponRoot = new THREE.Group(); camera.add(weaponRoot);
+const vmKey = new THREE.PointLight(0xfff0dc, 5, 3, 1.6); vmKey.position.set(0.1, 0.25, 0.2); camera.add(vmKey);
+const vmRim = new THREE.PointLight(0xff8a3d, 2.5, 3, 1.6); vmRim.position.set(-0.4, -0.1, -0.3); camera.add(vmRim);
 const BASE = new THREE.Vector3(0.21, -0.21, -0.45);
 weaponRoot.position.copy(BASE);
 Object.values(weapons).forEach((w) => { w.visible = false; weaponRoot.add(w); });
@@ -836,6 +838,7 @@ function fire() {
   if (state.cur !== 'shotgun') ejectCasing();
   camera.updateMatrixWorld(true); const origin = new THREE.Vector3(); camera.getWorldPosition(origin);
   const muzzle = wp.localToWorld(wp.userData.muzzle.clone());
+  playSheet(puffSheet, muzzle.clone().add(new THREE.Vector3(0, 0.03, 0).applyQuaternion(camera.quaternion)), state.cur === 'shotgun' ? 0.5 : 0.28, 9, THREE.NormalBlending);
   let hitAny = false;
   for (let i = 0; i < W.pellets; i++) {
     const dir = new THREE.Vector3(0, 0, -1).applyQuaternion(camera.quaternion); dir.x += (Math.random() - 0.5) * W.spread * 2; dir.y += (Math.random() - 0.5) * W.spread * 2; dir.z += (Math.random() - 0.5) * W.spread * 2; dir.normalize();
