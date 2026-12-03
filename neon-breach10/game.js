@@ -509,6 +509,7 @@ function sfx(kind, vol = 1) {
   else if (kind === 'flame') { noise(0.3, 1600, 500, 0.55); tone(70, 55, 0.3, 0.3, 'sawtooth'); }
   else if (kind === 'snipeshot') { tone(2200, 300, 0.3, 0.5, 'sawtooth'); noise(0.3, 4000, 300, 0.7); tone(120, 40, 0.3, 0.7); }
   else if (kind === 'bow') { tone(1400, 300, 0.18, 0.5, 'sawtooth'); tone(300, 120, 0.2, 0.5, 'sine'); noise(0.15, 5000, 1200, 0.3); }
+  else if (kind === 'arc') { tone(1800, 200, 0.12, 0.5, 'sawtooth'); crack(0.8, 0.05, 4200); noise(0.12, 8000, 900, 0.4); tone(90, 45, 0.18, 0.4, 'square'); }
   else if (kind === 'blade') { noise(0.22, 7000, 900, 0.55); tone(500, 1400, 0.1, 0.25, 'sawtooth'); tone(180, 90, 0.12, 0.3, 'square', 0.02); }
   else if (kind === 'turret' || kind === 'mine') { click(0, 1500, 0.6, 0.03); tone(300, 200, 0.12, 0.3, 'square'); }
   else if (kind === 'lock') { tone(900, 1500, 0.5, 0.18, 'sine'); tone(1500, 1500, 0.04, 0.2, 'square', 0.45); }
@@ -591,9 +592,10 @@ const WEAPONS = {
   blade: { name: 'Plasma Blade', mag: 99, rate: 0.42, dmg: 70, pellets: 1, spread: 0, recoil: 0.04, reload: 0.1, auto: true, res: 0, zoom: 0, cost: 250, kind: 'blade' },
   turret: { name: 'Auto Turret', mag: 1, rate: 0.8, dmg: 0, pellets: 1, spread: 0, recoil: 0, reload: 1.2, auto: false, res: 4, zoom: 0, cost: 400, kind: 'turret' },
   mine: { name: 'Proximity Mine', mag: 1, rate: 0.6, dmg: 0, pellets: 1, spread: 0, recoil: 0, reload: 1, auto: false, res: 6, zoom: 0, cost: 300, kind: 'mine' },
+  arc: { name: 'Arc Caster', mag: 18, rate: 0.5, dmg: 30, pellets: 1, spread: 0, recoil: 0.05, reload: 1.9, auto: false, res: 90, zoom: 0, cost: 500, kind: 'arc' },
   sniper: { name: 'Sniper', mag: 5, rate: 1.35, dmg: 120, pellets: 1, spread: 0.001, recoil: 0.16, reload: 2.4, auto: false, res: 45, zoom: 3.2, cost: 350 }
 };
-const ORDER = ['pistol', 'smg', 'rifle', 'shotgun', 'sniper', 'gl', 'flame', 'bow', 'blade', 'turret', 'mine'];
+const ORDER = ['pistol', 'smg', 'rifle', 'shotgun', 'sniper', 'gl', 'flame', 'bow', 'arc', 'blade', 'turret', 'mine'];
 const state = { hp: 100, maxHp: 100, armor: 0, coins: 0, salvage: 0, mods: {}, score: 0, wave: 0, alive: false, phase: 'menu', cur: 'rifle', ammo: {}, fireT: 0, reloadT: 0, switchT: 0, kills: 0, over: false, betweenT: 0, toSpawn: 0, bossPending: false, waveClear: false, zoomed: false, combo: 0, comboT: 0, bestCombo: 0, dmgLvl: 0, hpLvl: 0, rateLvl: 0, unlocked: { pistol: true, rifle: true, smg: false, shotgun: false, sniper: false, gl: false, flame: false }, time: 0, shots: 0, hits: 0, headshots: 0 };
 function effMag(k) { return Math.ceil(WEAPONS[k].mag * (state.mods && state.mods.mag ? 1.5 : 1)); }
 function refillAmmo() { ORDER.forEach((k) => { if (state.unlocked[k]) state.ammo[k] = { mag: effMag(k), res: WEAPONS[k].res }; else state.ammo[k] = { mag: effMag(k), res: WEAPONS[k].res }; }); }
@@ -640,6 +642,23 @@ function buildPistol() {
   hands(g, 0, 0.1, 0, 0.06);
   addFlash(g, 0.7, 0, 0.01, -0.27);
   g.userData.muzzle = new THREE.Vector3(0, 0.01, -0.27);
+  return g;
+}
+function buildArc() {
+  const g = new THREE.Group();
+  const vm = new THREE.MeshStandardMaterial({ color: 0xb05aff, roughness: 0.35, metalness: 0.5, emissive: 0x5a2adf, emissiveIntensity: 0.7, flatShading: true });
+  box(0.07, 0.1, 0.42, mats.gun, 0, 0, 0, g);
+  cyl(0.03, 0.26, mats.dark, 0, 0.01, -0.32, g);
+  box(0.014, 0.05, 0.16, vm, 0.032, 0.025, -0.5, g); box(0.014, 0.05, 0.16, vm, -0.032, 0.025, -0.5, g);
+  box(0.05, 0.05, 0.1, mats.dark, 0, 0.01, -0.42, g);
+  const mag = box(0.045, 0.18, 0.07, vm, 0, -0.14, -0.02, g); mag.rotation.x = 0.12; g.userData.mag = mag;
+  box(0.06, 0.06, 0.16, mats.dark, 0, -0.02, 0.26, g);
+  box(0.05, 0.12, 0.07, mats.dark, 0, -0.1, 0.14, g).rotation.x = 0.2;
+  box(0.014, 0.02, 0.2, vm, 0, 0.06, -0.1, g);
+  const ch = box(0.025, 0.025, 0.06, mats.brass, 0.045, 0.045, 0.02, g); g.userData.ch = ch;
+  hands(g, -0.02, -0.22, 0, 0.14);
+  addFlash(g, 0.8, 0, 0.01, -0.58);
+  g.userData.muzzle = new THREE.Vector3(0, 0.01, -0.58);
   return g;
 }
 function buildSmg() {
@@ -754,7 +773,7 @@ function buildMineKit() {
   const g = new THREE.Group(); cyl(0.11, 0.05, mats.dark, 0, -0.02, -0.18, g, 14).rotation.x = 0; box(0.03, 0.03, 0.03, new THREE.MeshBasicMaterial({ color: 0xff3a3a }), 0, 0.02, -0.18, g);
   hands(g, 0, -0.1, 0.02, 0.2); addFlash(g, 0.4, 0, 0, -0.3); g.userData.muzzle = new THREE.Vector3(0, 0, -0.3); return g;
 }
-const weapons = { bow: buildBow(), blade: buildBlade(), turret: buildTurretKit(), mine: buildMineKit(), pistol: buildPistol(), smg: buildSmg(), rifle: buildRifle(), shotgun: buildShotgun(), sniper: buildSniper(), gl: buildGL(), flame: buildFlame() };
+const weapons = { bow: buildBow(), blade: buildBlade(), turret: buildTurretKit(), mine: buildMineKit(), pistol: buildPistol(), smg: buildSmg(), rifle: buildRifle(), shotgun: buildShotgun(), sniper: buildSniper(), gl: buildGL(), flame: buildFlame(), arc: buildArc() };
 const weaponRoot = new THREE.Group(); camera.add(weaponRoot);
 const vmKey = new THREE.PointLight(0xfff0dc, 5, 3, 1.6); vmKey.position.set(0.1, 0.25, 0.2); camera.add(vmKey);
 const vmRim = new THREE.PointLight(0xff8a3d, 2.5, 3, 1.6); vmRim.position.set(-0.4, -0.1, -0.3); camera.add(vmRim);
@@ -1187,9 +1206,9 @@ let msgT = 0, hitT = 0, vigT = 0, dirT = 0;
 function say(t, sec = 2, sub = '') { const m = $('msg'); m.textContent = t; m.classList.remove('pop'); void m.offsetWidth; m.classList.add('pop'); m.style.opacity = 1; const s = $('sub'); s.textContent = sub; s.style.opacity = sub ? 1 : 0; msgT = sec; }
 function comboMult() { return 1 + Math.min(4, Math.floor(state.combo / 3)); }
 const CLSICON = { assault: 'gun', medic: 'plus', sniper: 'target', tank: 'shield', engineer: 'turret', ghost: 'eye', pyro: 'flame' };
-const WICON = { bow: 'bow', blade: 'blade', turret: 'turret', mine: 'mine', pistol: 'gun', smg: 'smg', rifle: 'rifle', shotgun: 'shotgun', sniper: 'sniper', gl: 'bomb', flame: 'flame' };
+const WICON = { bow: 'bow', blade: 'blade', turret: 'turret', mine: 'mine', pistol: 'gun', smg: 'smg', rifle: 'rifle', shotgun: 'shotgun', sniper: 'sniper', gl: 'bomb', flame: 'flame', arc: 'bow' };
 const SICON = { 'Medkit': 'medkit', 'Armor plating': 'shield', 'Ammo crate': 'ammo', 'Damage +15%': 'dmg', 'Max health +20': 'heart', 'Fire rate +10%': 'rate', 'Extended mags': 'ammo', 'Match barrel': 'dmg', 'Stabilizer': 'target', 'Combat bot': 'turret' };
-const SHORT = { bow: 'Bow', blade: 'Blade', turret: 'Turret', mine: 'Mine', pistol: 'Pistol', smg: 'SMG', rifle: 'Rifle', shotgun: 'Shotgun', sniper: 'Sniper', gl: 'Grenade', flame: 'Flame' };
+const SHORT = { bow: 'Bow', blade: 'Blade', turret: 'Turret', mine: 'Mine', pistol: 'Pistol', smg: 'SMG', rifle: 'Rifle', shotgun: 'Shotgun', sniper: 'Sniper', gl: 'Grenade', flame: 'Flame', arc: 'Arc' };
 function updateHud() {
   $('hp').textContent = Math.max(0, Math.ceil(state.hp)); const bar = $('hpbar').firstElementChild; bar.style.width = Math.max(0, state.hp / state.maxHp * 100) + '%';
   bar.style.background = state.hp < state.maxHp * 0.35 ? 'linear-gradient(90deg,#ff5757,#ff9a5a)' : 'linear-gradient(90deg,#22d3a6,#7be0a4)';
@@ -1267,7 +1286,7 @@ const SHOP = [
   { name: 'Match barrel', sal: 1, desc: () => 'Craft: +15% damage', cost: () => 10, can: () => !state.mods.barrel, buy: () => { state.mods.barrel = 1; }, max: () => state.mods.barrel, owned: () => state.mods.barrel },
   { name: 'Stabilizer', sal: 1, desc: () => 'Craft: -40% weapon spread', cost: () => 6, can: () => !state.mods.stab, buy: () => { state.mods.stab = 1; }, max: () => state.mods.stab, owned: () => state.mods.stab },
   { name: 'Combat bot', sal: 1, desc: () => 'Craft: a ground bot that follows you and shoots enemies. ' + BOTS.length + '/2 built', cost: () => 15, can: () => BOTS.length < 2, buy: () => { spawnBot(); } }
-].concat(['smg', 'shotgun', 'sniper', 'gl', 'flame', 'bow', 'blade', 'turret', 'mine'].map((k) => ({ name: 'Unlock ' + WEAPONS[k].name, desc: () => ({ smg: 'Fast automatic fire', shotgun: '9 pellets, brutal up close', sniper: 'One-shot power, scope zoom', gl: 'Bouncing grenades, big blast. Careful up close', flame: 'Short range stream, sets enemies on fire', bow: 'Energy arrow pierces up to 3 enemies', blade: 'Melee sweep, never runs out', turret: 'Deploy a turret for 24s', mine: 'Deploy a mine that blasts on contact' })[k], cost: () => WEAPONS[k].cost, can: () => !state.unlocked[k], buy: () => { state.unlocked[k] = true; state.ammo[k] = { mag: effMag(k), res: WEAPONS[k].res }; }, max: () => state.unlocked[k], owned: () => state.unlocked[k] })));
+].concat(['smg', 'shotgun', 'sniper', 'gl', 'flame', 'bow', 'arc', 'blade', 'turret', 'mine'].map((k) => ({ name: 'Unlock ' + WEAPONS[k].name, desc: () => ({ smg: 'Fast automatic fire', shotgun: '9 pellets, brutal up close', sniper: 'One-shot power, scope zoom', gl: 'Bouncing grenades, big blast. Careful up close', flame: 'Short range stream, sets enemies on fire', bow: 'Energy arrow pierces up to 3 enemies', arc: 'Lightning chains to up to 3 nearby enemies', blade: 'Melee sweep, never runs out', turret: 'Deploy a turret for 24s', mine: 'Deploy a mine that blasts on contact' })[k], cost: () => WEAPONS[k].cost, can: () => !state.unlocked[k], buy: () => { state.unlocked[k] = true; state.ammo[k] = { mag: effMag(k), res: WEAPONS[k].res }; }, max: () => state.unlocked[k], owned: () => state.unlocked[k] })));
 function renderShop() {
   $('shopCoins').innerHTML = I('coin') + ' ' + state.coins + ' &nbsp;&middot;&nbsp; ' + I('bolt') + ' ' + state.salvage + ' salvage'; const g = $('shopGrid'); g.innerHTML = '';
   SHOP.forEach((it) => {
@@ -1319,6 +1338,21 @@ function fire() { recEv('s', 0, 0);
     const hitsS = ray.intersectObjects(solids, false); const hitsF = ray.intersectObject(floor, false); const dS = Math.min(hitsS.length ? hitsS[0].distance : 140, hitsF.length ? hitsF[0].distance : 140);
     const seen = new Set(); let n = 0; for (const h of ray.intersectObjects(enemyMeshes, false)) { const e = h.object.userData.enemy; if (e.dead || seen.has(e) || h.distance > dS || n >= 3) continue; seen.add(e); n++; const head = !!h.object.userData.head; damageEnemy(e, W.dmg * dmgMul() * (head ? 2 : 1) * (n === 1 ? 1 : 0.7), head, h.point); }
     { const pvB = pvpShot(origin, dir, dS); if (pvB) { pvpDamage(pvB, W.dmg * dmgMul() * (pvB.head ? 2 : 1)); n++; } } tracer(muzzle, origin.clone().addScaledVector(dir, dS), 0x40e8ff); spark(origin.clone().addScaledVector(dir, dS), 0x40e8ff, 5, 3); if (n) state.hits++; updateHud(); if (a.mag === 0 && a.res > 0) setTimeout(() => { if (!state.over && state.alive) reload(); }, 250); return;
+  }
+  if (W.kind === 'arc') {
+    const dirA = new THREE.Vector3(0, 0, -1).applyQuaternion(camera.quaternion); ray.set(origin, dirA); ray.far = 120;
+    const hS = ray.intersectObjects(solids, false), hF = ray.intersectObject(floor, false); const dS = Math.min(hS.length ? hS[0].distance : 120, hF.length ? hF[0].distance : 120);
+    const hE = ray.intersectObjects(enemyMeshes, false).filter((h) => !h.object.userData.enemy.dead);
+    let end = origin.clone().addScaledVector(dirA, dS); const chained = [];
+    const pvA = pvpShot(origin, dirA, Math.min(dS, 120));
+    if (hE.length && hE[0].distance < dS && (!pvA || hE[0].distance < pvA.t)) {
+      const h = hE[0], e0 = h.object.userData.enemy, head = !!h.object.userData.head;
+      damageEnemy(e0, W.dmg * dmgMul() * (head ? 2 : 1), head, h.point); end = h.point.clone(); chained.push(e0); state.hits++;
+      let from = e0;
+      for (let k = 0; k < 3; k++) { let best = null, bd = 13; for (const o of enemies) { if (o.dead || chained.indexOf(o) >= 0) continue; const d = Math.hypot(o.root.position.x - from.root.position.x, o.root.position.z - from.root.position.z); if (d < bd) { bd = d; best = o; } } if (!best) break; tracer(from.root.position.clone().setY(1.2 * from.scale), best.root.position.clone().setY(1.2 * best.scale), 0xb05aff); damageEnemy(best, W.dmg * dmgMul() * 0.6, false, best.root.position.clone().setY(1.2 * best.scale)); spark(best.root.position.clone().setY(1.2 * best.scale), 0xb05aff, 8, 4); chained.push(best); from = best; }
+    } else if (pvA) { pvpDamage(pvA, W.dmg * dmgMul() * (pvA.head ? 2 : 1)); end = pvA.point.clone(); state.hits++; }
+    tracer(muzzle, end, 0xb05aff); spark(end, 0xb05aff, 6, 3);
+    updateHud(); if (a.mag === 0 && a.res > 0) setTimeout(() => { if (!state.over && state.alive) reload(); }, 250); return;
   }
   if (W.kind === 'gl') { const d = new THREE.Vector3(0, 0, -1).applyQuaternion(camera.quaternion); launchGrenade(muzzle.clone(), d); updateHud(); return; }
   if (W.kind === 'flame') { flameTick(origin, muzzle, W); updateHud(); if (a.mag === 0 && a.res > 0) setTimeout(() => { if (!state.over && state.alive) reload(); }, 250); return; }
@@ -1579,7 +1613,7 @@ addEventListener('keydown', (e) => {
   keys[e.code] = true; if (!state.alive) return;
   if (e.code === BINDS.reload) reload();
   if (e.code === BINDS.ability) useAbility();
-  const di = 'Digit1 Digit2 Digit3 Digit4 Digit5 Digit6 Digit7 Digit8 Digit9 Digit0 Minus'.split(' ').indexOf(e.code);
+  const di = 'Digit1 Digit2 Digit3 Digit4 Digit5 Digit6 Digit7 Digit8 Digit9 Digit0 Minus Equal'.split(' ').indexOf(e.code);
   if (di >= 0) switchTo(ORDER[di]);
 });
 addEventListener('keyup', (e) => { keys[e.code] = false; });
