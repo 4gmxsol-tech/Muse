@@ -1195,7 +1195,7 @@ async function relayHostStart(code) {
     rc.emit('data', d.m);
   });
   RELAY.host = { live, conns: new Map(), code };
-  RELAY.host.iv = setInterval(() => { for (const [cid, rc] of RELAY.host.conns) if (performance.now() - rc.last > 12000) { rc.open = false; rc.emit('close'); RELAY.host.conns.delete(cid); } }, 1500);
+  RELAY.host.iv = setInterval(() => { for (const [cid, rc] of RELAY.host.conns) if (performance.now() - rc.last > 45000) { rc.open = false; rc.emit('close'); RELAY.host.conns.delete(cid); } }, 1500);
   RELAY.relayOk = live.length > 0; return live.length;
 }
 let relayUi = { direct: '...', relay: '...' };
@@ -1287,7 +1287,7 @@ function joinRoom(code) {
     mq = live[0]; for (const o of live.slice(1)) o.close();
     const c = new RConn((m) => mq.publish('nb5/' + code + '/h', JSON.stringify({ c: cid, m }))); c.open = true; c.on('close', onClose);
     c.send({ t: 'hi', name: NET.name }); const hi = setInterval(() => { if (!got) c.send({ t: 'hi', name: NET.name }); }, 1500);
-    const pg = setInterval(() => { c.send({ t: 'ping' }); if (got && performance.now() - last > 12000 && c.open) { c.open = false; clearInterval(pg); onClose(); } }, 2000);
+    const pg = setInterval(() => { c.send({ t: 'ping' }); if (got && performance.now() - last > 45000 && c.open) { c.open = false; clearInterval(pg); onClose(); } }, 2000);
     setTimeout(() => { if (!got) { clearInterval(hi); clearInterval(pg); c.open = false; try { mq.close(); } catch (e) {} NET.hostConn = null; NET.joining = false; NET.mode = 'solo'; mpStatus('Room ' + code + ' not found or the host is offline. Check the code and press Join to retry.'); } }, 9000);
     finishOk(c, 'relay'); mpStatus('Relay connected. Contacting host...');
   };
@@ -1375,8 +1375,11 @@ function clientStep(dt) {
 function ensureAvatar(pl) {
   if (pl.av) return pl.av; const av = {}; const root = new THREE.Group();
   if (ROBOT) { buildRobot(av, 'p' + (pl.pid % 4), {}, 1); root.add(av.model); } else { const b = new THREE.Mesh(new THREE.BoxGeometry(0.7, 1.9, 0.5), new THREE.MeshStandardMaterial({ color: 0x66aaff })); b.position.y = 0.95; root.add(b); }
-  const cv = document.createElement('canvas'); cv.width = 256; cv.height = 64; const g = cv.getContext('2d'); g.font = 'bold 34px system-ui,Arial'; g.textAlign = 'center'; g.lineWidth = 6; g.strokeStyle = '#000'; g.fillStyle = '#fff'; g.strokeText(pl.name, 128, 44); g.fillText(pl.name, 128, 44);
-  const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: new THREE.CanvasTexture(cv), transparent: true, depthTest: false })); sp.scale.set(1.8, 0.45, 1); sp.position.y = 2.55; sp.renderOrder = 997; root.add(sp);
+  const cv = document.createElement('canvas'); cv.width = 320; cv.height = 80; av.cv = cv; av.tex = new THREE.CanvasTexture(cv); av.tagKey = '';
+  const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: av.tex, transparent: true, depthTest: false })); sp.scale.set(2.8, 0.7, 1); sp.position.y = 2.7; sp.renderOrder = 997; root.add(sp);
+  const col = [0x4fd1ff, 0xffd23f, 0x7cff6b, 0xff7ad9][pl.pid % 4];
+  const beam = new THREE.Mesh(new THREE.CylinderGeometry(0.07, 0.07, 14, 8, 1, true), new THREE.MeshBasicMaterial({ color: col, transparent: true, opacity: 0.4, blending: THREE.AdditiveBlending, depthWrite: false, fog: false })); beam.position.y = 9; root.add(beam);
+  const ring = new THREE.Mesh(new THREE.RingGeometry(0.7, 0.9, 24), new THREE.MeshBasicMaterial({ color: col, transparent: true, opacity: 0.7, side: THREE.DoubleSide, blending: THREE.AdditiveBlending, depthWrite: false })); ring.rotation.x = -Math.PI / 2; ring.position.y = 0.05; root.add(ring);
   root.position.set(pl.pos.x, pl.pos.y - 1.7, pl.pos.z); scene.add(root); av.root = root; pl.av = av; return av;
 }
 function avatarFire(pl, cur) {
@@ -1389,6 +1392,7 @@ function stepAvatars(dt) {
   const k = Math.min(1, dt * 12);
   for (const pl of NET.players.values()) {
     if (pl.pid === NET.pid) continue; const av = ensureAvatar(pl), r = av.root;
+    { const d = Math.round(Math.hypot(pl.pos.x - player.pos.x, pl.pos.z - player.pos.z)); const key = pl.name + '|' + d; if (key !== av.tagKey) { av.tagKey = key; const g = av.cv.getContext('2d'); g.clearRect(0, 0, 320, 80); g.font = 'bold 38px system-ui,Arial'; g.textAlign = 'center'; g.lineWidth = 7; g.strokeStyle = '#000'; g.fillStyle = '#fff'; g.strokeText(pl.name, 160, 40); g.fillText(pl.name, 160, 40); g.font = 'bold 26px system-ui,Arial'; g.fillStyle = '#9fe8ff'; g.strokeText(d + ' m', 160, 72); g.fillText(d + ' m', 160, 72); av.tex.needsUpdate = true; } }
     r.position.x += (pl.pos.x - r.position.x) * k; r.position.z += (pl.pos.z - r.position.z) * k; r.position.y = Math.max(0, pl.pos.y - 1.7);
     let da = pl.yaw + Math.PI - r.rotation.y; da = Math.atan2(Math.sin(da), Math.cos(da)); r.rotation.y += da * k;
     if (av.anim) {
