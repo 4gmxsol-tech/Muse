@@ -1,6 +1,7 @@
 import * as THREE from './lib/three.module.js';
 import { GLTFLoader } from './lib/GLTFLoader.js';
 import * as SkeletonUtils from './lib/SkeletonUtils.js';
+import { Mqtt } from './lib/mqttlite.js';
 
 const $ = (id) => document.getElementById(id);
 const DEMO = false;
@@ -12,6 +13,7 @@ function persist() { try { localStorage.setItem(SKEY, JSON.stringify(save)); } c
 const DIFF = { easy: { dmg: 0.6, hp: 0.8, coin: 1.3 }, normal: { dmg: 1, hp: 1, coin: 1 }, hard: { dmg: 1.5, hp: 1.35, coin: 0.8 } };
 const diff = () => DIFF[settings.diff] || DIFF.normal;
 const MAX_WAVE = 10;
+const ICE = { iceServers: [{ urls: 'stun:stun.l.google.com:19302' }, { urls: 'stun:stun1.l.google.com:19302' }, { urls: 'stun:global.stun.twilio.com:3478' }] };
 const NET = { mode: 'solo', peer: null, conns: new Map(), hostConn: null, pid: 0, name: '', room: '', players: new Map(), emap: new Map(), bmap: new Map(), nextId: 1, started: false, hostReady: false, ready: new Set(), breakT: 0, snapT: 0, posT: 0, count() { return this.mode === 'host' ? 1 + this.conns.size : this.mode === 'client' ? 1 + this.players.size : 1; } };
 const CUR = { t: null };
 const IS_TOUCH = ('ontouchstart' in window) || navigator.maxTouchPoints > 0;
@@ -365,8 +367,8 @@ function addFlash(g, s, x, y, z) {
   grp.position.set(x, y, z); grp.visible = false; g.add(grp); g.userData.flash = grp;
 }
 function hands(g, fx, fz, rx, rz) {
-  const lh = new THREE.Group(); box(0.09, 0.09, 0.22, mats.sleeve, 0, -0.05, 0.12, lh); box(0.08, 0.07, 0.12, mats.glove, 0, 0, 0, lh); lh.position.set(fx, -0.06, fz); g.add(lh);
-  const rh = new THREE.Group(); box(0.09, 0.1, 0.3, mats.sleeve, 0.01, -0.06, 0.14, rh); box(0.08, 0.09, 0.1, mats.glove, 0, 0, 0, rh); rh.position.set(rx, -0.13, rz); g.add(rh);
+  const lh = new THREE.Group(); box(0.09, 0.09, 0.22, mats.sleeve, 0, -0.05, 0.12, lh); box(0.08, 0.07, 0.12, mats.glove, 0, 0, 0, lh); lh.position.set(fx, -0.06, fz); g.add(lh); g.userData.lh = lh; g.userData.lh0 = lh.position.clone();
+  const rh = new THREE.Group(); box(0.09, 0.1, 0.3, mats.sleeve, 0.01, -0.06, 0.14, rh); box(0.08, 0.09, 0.1, mats.glove, 0, 0, 0, rh); rh.position.set(rx, -0.13, rz); g.add(rh); g.userData.rh = rh; g.userData.rh0 = rh.position.clone();
 }
 function buildPistol() {
   const g = new THREE.Group();
@@ -376,6 +378,7 @@ function buildPistol() {
   box(0.05, 0.14, 0.07, mats.dark, 0, -0.1, 0.08, g).rotation.x = 0.18;
   box(0.012, 0.012, 0.03, mats.accent, 0, 0.085, -0.1, g);
   const mag = box(0.04, 0.1, 0.05, mats.gun, 0, -0.15, 0.09, g); g.userData.mag = mag;
+  box(0.012, 0.02, 0.012, mats.accent, 0, 0.09, 0.1, g); box(0.012, 0.02, 0.012, mats.accent, 0, 0.09, -0.12, g); box(0.07, 0.012, 0.1, mats.dark, 0, 0.0, -0.1, g); const hammer = box(0.02, 0.04, 0.02, mats.dark, 0, 0.07, 0.15, g); hammer.rotation.x = -0.5; g.userData.hammer = hammer;
   hands(g, 0, 0.1, 0, 0.06);
   addFlash(g, 0.7, 0, 0.01, -0.27);
   g.userData.muzzle = new THREE.Vector3(0, 0.01, -0.27);
@@ -390,6 +393,7 @@ function buildSmg() {
   box(0.06, 0.06, 0.16, mats.dark, 0, -0.02, 0.26, g); // stock
   box(0.05, 0.12, 0.07, mats.dark, 0, -0.1, 0.14, g).rotation.x = 0.2;
   box(0.014, 0.02, 0.2, mats.accent, 0, 0.06, -0.1, g);
+  box(0.05, 0.012, 0.36, mats.dark, 0, 0.065, -0.14, g); box(0.012, 0.03, 0.012, mats.accent, 0, 0.09, -0.3, g); box(0.012, 0.03, 0.012, mats.accent, 0, 0.09, 0.06, g); box(0.02, 0.05, 0.12, mats.dark, 0.045, 0.02, -0.12, g); const ch = box(0.025, 0.025, 0.06, mats.brass, 0.045, 0.045, 0.02, g); g.userData.ch = ch; box(0.05, 0.05, 0.04, mats.dark, 0, -0.02, 0.36, g);
   hands(g, -0.02, -0.22, 0, 0.14);
   addFlash(g, 0.8, 0, 0.01, -0.58);
   g.userData.muzzle = new THREE.Vector3(0, 0.01, -0.58);
@@ -406,6 +410,7 @@ function buildRifle() {
   box(0.04, 0.05, 0.12, mats.dark, 0, 0.09, -0.05, g);
   box(0.012, 0.012, 0.1, mats.accent, 0, 0.12, -0.05, g);
   box(0.09, 0.09, 0.28, mats.dark, 0, -0.01, -0.3, g);
+  box(0.05, 0.015, 0.3, mats.dark, 0, 0.075, -0.1, g); box(0.014, 0.05, 0.014, mats.accent, 0, 0.1, -0.52, g); box(0.014, 0.04, 0.014, mats.accent, 0, 0.1, 0.12, g); box(0.025, 0.025, 0.07, mats.brass, 0.045, 0.03, 0.05, g); box(0.07, 0.03, 0.22, mats.dark, 0, -0.04, -0.52, g); const ch = box(0.02, 0.025, 0.05, mats.dark, 0.048, 0.045, 0.08, g); g.userData.ch = ch;
   hands(g, -0.03, -0.3, 0.02, 0.2);
   addFlash(g, 1, 0, 0.02, -0.86);
   g.userData.muzzle = new THREE.Vector3(0, 0.02, -0.86);
@@ -418,6 +423,7 @@ function buildShotgun() {
   const pump = box(0.1, 0.08, 0.22, mats.wood, 0, -0.09, -0.35, g); g.userData.pump = pump;
   box(0.08, 0.13, 0.3, mats.wood, 0, -0.04, 0.42, g);
   box(0.02, 0.025, 0.04, mats.accent, 0, 0.08, -0.82, g);
+  box(0.02, 0.02, 0.5, mats.dark, 0, -0.07, -0.4, g); box(0.09, 0.012, 0.35, mats.dark, 0, 0.065, -0.2, g); for (let i = 0; i < 3; i++) box(0.03, 0.03, 0.05, mats.brass, -0.05, -0.02, 0.2 + i * 0.05, g);
   hands(g, 0, -0.35, 0.02, 0.2);
   addFlash(g, 1.6, 0, 0, -0.9);
   g.userData.muzzle = new THREE.Vector3(0, 0, -0.9);
@@ -436,6 +442,7 @@ function buildSniper() {
   box(0.05, 0.16, 0.08, mats.dark, 0, -0.14, 0.16, g).rotation.x = 0.25;
   const mag = box(0.05, 0.12, 0.09, mats.dark, 0, -0.12, -0.05, g); g.userData.mag = mag;
   const bolt = box(0.1, 0.025, 0.025, mats.brass, 0.06, 0.03, 0.1, g); g.userData.bolt = bolt;
+  box(0.01, 0.2, 0.01, mats.dark, 0.05, -0.12, -0.6, g).rotation.z = 0.5; box(0.01, 0.2, 0.01, mats.dark, -0.05, -0.12, -0.6, g).rotation.z = -0.5; box(0.1, 0.03, 0.1, mats.dark, 0, 0.05, 0.3, g);
   hands(g, -0.02, -0.42, 0.02, 0.18);
   addFlash(g, 1.8, 0, 0.02, -1.12);
   g.userData.muzzle = new THREE.Vector3(0, 0.02, -1.12);
@@ -705,12 +712,12 @@ function stepEnemies(dt) {
       if (rushing) animPlay(e, 'Punch', 0.1, 1.6); else if (moving) animPlay(e, fast ? 'Running' : 'Walking', 0.2, Math.max(0.7, e.speed / (fast ? 4.4 : 2.6))); else animPlay(e, 'Idle', 0.25, 1);
       if (A.flashT > 0) { A.flashT -= dt; A.flash.intensity = A.flashT > 0 ? 6 : 0; A.glow.scale.setScalar(A.flashT > 0 ? 2.2 : 1); }
       A.mixer.update(dt);
-      if (e.flinch > 0) e.model.rotation.x = Math.sin(e.flinch * 30) * 0.12; else e.model.rotation.x = 0;
+      if (e.hitK > 0.01) { e.hitK *= Math.pow(0.015, dt); e.model.rotation.x = -e.hitK * 0.55 * (e.type === 'boss' ? 0.4 : 1); e.model.rotation.z = (e.hitSide || 1) * e.hitK * 0.3; e.model.position.z = -e.hitK * 0.18; if (e.type !== 'boss' && e.hitDir) { e.root.position.x += e.hitDir.x * e.hitK * dt * 4; e.root.position.z += e.hitDir.z * e.hitK * dt * 4; e.root.position.x = Math.max(-R + 1, Math.min(R - 1, e.root.position.x)); e.root.position.z = Math.max(-R + 1, Math.min(R - 1, e.root.position.z)); } } else { e.hitK = 0; e.model.rotation.x = 0; e.model.rotation.z = 0; e.model.position.z = 0; }
     }
     const sw = moving ? Math.sin(e.t * Math.max(2, e.speed) * 2.3) * 0.7 : 0; e.legL.rotation.x = sw; e.legR.rotation.x = -sw; e.armL.rotation.x = -sw * 0.6;
     if (e.type === 'scout' && e.sub === 'rush') e.armR.rotation.x += (-1.0 - e.armR.rotation.x) * Math.min(1, dt * 10); else e.armR.rotation.x = -1.35 + Math.sin(e.t * 3) * 0.04;
     if (e.flinch > 0) { e.flinch -= dt; e.root.position.y = e.anim ? 0 : Math.sin(e.flinch * 40) * 0.03; } else e.root.position.y = 0;
-    if (e.flash > 0) { e.flash -= dt; e.mat.emissive.setHex(0xffffff); e.mat.emissiveIntensity = 0.8; } else if (!e.charging) e.mat.emissive.setHex(0x000000);
+    if (e.flash > 0) { e.flash -= dt; e.mat.emissive.setHex(e.flashHead ? 0xffffff : 0xff2a14); e.mat.emissiveIntensity = e.flashHead ? 0.9 : 0.75; } else if (!e.charging) e.mat.emissive.setHex(0x000000);
     // health bar faces the camera
     if (e.hp < e.maxHp && e.type !== 'boss') { e.bar.visible = true; e.bar.quaternion.copy(e.root.quaternion).invert().multiply(camera.quaternion); const f = Math.max(0.001, e.hp / e.maxHp); e.barFg.scale.x = f; e.barFg.position.x = -(1 - f) * e.barW / 2; }
     player.pos.copy(__sv); CUR.t = null;
@@ -874,7 +881,7 @@ function fire() {
 function damageEnemy(e, dmg, head, point, quiet) {
   if (e.dead) return;
   if (NET.mode === 'client') { e.flash = 0.12; spark(point, 0xff7a3d, head ? 9 : 5, 4); hitMarker(head); sfx(head ? 'headshot' : 'hit', 0.6); if (dmg < 9000) floatText(point, Math.round(dmg) + (head ? '!' : ''), head ? 'h' : ''); netSend({ t: 'hit', id: e.id, d: Math.round(dmg), h: head ? 1 : 0 }); return; }
-  e.hp -= dmg; e.flash = 0.12; e.flinch = e.type === 'boss' ? 0.04 : 0.18; spark(point, 0xff7a3d, head ? 9 : 5, 4); if (!quiet) { hitMarker(head); sfx(head ? 'headshot' : 'hit', 0.6); }
+  e.hp -= dmg; e.flash = 0.12; e.flashHead = !!head; e.hitK = Math.min(1, (e.hitK || 0) + Math.min(0.9, dmg / (e.type === 'boss' ? 160 : 45))); e.hitSide = Math.random() < 0.5 ? 1 : -1; { const dx = e.root.position.x - player.pos.x, dz = e.root.position.z - player.pos.z, dl = Math.hypot(dx, dz) || 1; e.hitDir = { x: dx / dl, z: dz / dl }; } if (e.anim && dmg < 9000) { e.anim.hurtSpark = 0.12; } e.flinch = e.type === 'boss' ? 0.04 : 0.18; spark(point, 0xff7a3d, head ? 9 : 5, 4); if (!quiet) { hitMarker(head); sfx(head ? 'headshot' : 'hit', 0.6); }
   if (dmg < 9000 && !quiet) floatText(point, Math.round(dmg) + (head ? '!' : ''), head ? 'h' : '');
   if (e.hp <= 0) {
     e.dead = true; e.deadT = 0; if (e.anim) { animPlay(e, 'Death', 0.08, 1.2); playSheet(boomSheet, e.root.position.clone().setY(1.1 * e.scale), 2.6 * e.scale, 22, THREE.AdditiveBlending); } sfx('die', 0.8); spark(e.root.position.clone().setY(1.2), 0xffa14a, e.type === 'boss' ? 50 : 18, 6); e.bar.visible = false;
@@ -1083,7 +1090,7 @@ function stepWeapon(dt) {
   const W = WEAPONS[state.cur]; const spd = Math.hypot(player.vel.x, player.vel.z);
   const bobX = Math.sin(player.bob) * 0.022 * Math.min(1, spd / 4), bobY = Math.abs(Math.cos(player.bob)) * 0.02 * Math.min(1, spd / 4);
   let rx = 0, ry = 0, rz = 0;
-  if (state.reloadT > 0) { const k = 1 - state.reloadT / W.reload, e = Math.sin(k * Math.PI); ry -= 0.26 * e; rx = -0.95 * e + Math.sin(k * Math.PI * 4) * 0.04; rz = 0.5 * e; weaponRoot.rotation.z += (0.55 * e - weaponRoot.rotation.z) * Math.min(1, dt * 14); }
+  if (state.reloadT > 0) { const k = 1 - state.reloadT / W.reload, e = Math.sin(k * Math.PI); const RK = { pistol: 0.45, smg: 0.8, rifle: 1, shotgun: 0.4, sniper: 0.7 }[state.cur] || 1; ry -= 0.26 * e * RK; rx = -0.95 * e * RK + Math.sin(k * Math.PI * 4) * 0.04; rz = 0.5 * e * RK; weaponRoot.rotation.z += (0.55 * e - weaponRoot.rotation.z) * Math.min(1, dt * 14); }
   if (state.switchT > 0) { const k = 1 - state.switchT / 0.35, e = Math.sin(k * Math.PI); ry -= 0.45 * e; rx = -0.8 * e; }
   // sway from look movement
   player.lookDX *= Math.pow(0.001, dt); player.lookDY *= Math.pow(0.001, dt);
@@ -1102,6 +1109,21 @@ function stepWeapon(dt) {
   if (wp.userData.bolt) { const since = W.rate - state.fireT; wp.userData.bolt.position.z = 0.1 + (state.fireT > 0 && since > 0.3 && since < 0.9 ? Math.sin((since - 0.3) / 0.6 * Math.PI) * 0.09 : 0); }
   if (wp.userData.mag && state.reloadT > 0) { const k = 1 - state.reloadT / W.reload; wp.userData.mag.position.y = (wp.userData.mag.userData.y0 ?? (wp.userData.mag.userData.y0 = wp.userData.mag.position.y)) - Math.sin(Math.min(1, k * 1.6) * Math.PI) * 0.16; }
   else if (wp.userData.mag && wp.userData.mag.userData.y0 !== undefined) wp.userData.mag.position.y = wp.userData.mag.userData.y0;
+  // per-weapon hand animation
+  { const u = wp.userData, lh = u.lh, rh = u.rh; if (lh) {
+    const k = state.reloadT > 0 ? 1 - state.reloadT / W.reload : 0, sw = state.switchT > 0 ? 0 : 1; let tx = 0, ty = 0, tz = 0, rr = 0, rrx = 0;
+    if (state.reloadT > 0) {
+      const bell = Math.sin(Math.min(1, k * 1.25) * Math.PI);
+      if (state.cur === 'shotgun') { const cyc = Math.sin(((k * 5) % 1) * Math.PI); tx = 0.04 * cyc; ty = -0.1 * cyc; tz = 0.3 + 0.12 * cyc; rr = 0.5 * cyc; }
+      else if (state.cur === 'sniper') { const bk = k > 0.35 && k < 0.7 ? Math.sin((k - 0.35) / 0.35 * Math.PI) : 0; tx = -0.04 * bell; ty = -0.17 * Math.sin(Math.min(1, k * 1.4) * Math.PI) * (k < 0.3 ? 1 : 0.4); tz = 0.2 * bell; if (rh) { rh.position.x = u.rh0.x + 0.05 * bk; rh.position.z = u.rh0.z + 0.07 * bk; } }
+      else { ty = -0.2 * bell; tz = (state.cur === 'pistol' ? 0.0 : 0.22) * bell; tx = -0.03 * bell; rrx = -0.4 * bell; }
+    }
+    lh.position.x += (u.lh0.x + tx - lh.position.x) * Math.min(1, dt * 18); lh.position.y += (u.lh0.y + ty - lh.position.y) * Math.min(1, dt * 18); lh.position.z += (u.lh0.z + tz - lh.position.z) * Math.min(1, dt * 18); lh.rotation.z = rr; lh.rotation.x = rrx;
+    if (rh && state.cur !== 'sniper') { rh.position.x = u.rh0.x; rh.position.z = u.rh0.z; }
+    if (rh) { const f = weaponKick > 0.3 ? 0.02 : 0; rh.position.y = u.rh0.y + f; }
+    if (u.hammer) u.hammer.rotation.x = -0.5 - (weaponKick > 0.3 ? 0.9 : 0);
+    if (u.ch) { const since = W.rate - state.fireT; u.ch.position.z = (u.ch.userData.z0 ?? (u.ch.userData.z0 = u.ch.position.z)) + (state.fireT > 0 && since < 0.07 ? 0.05 : 0); }
+  } }
   // zoom fov
   const targetFov = state.zoomed ? 75 / W.zoom : 75;
   if (Math.abs(camera.fov - targetFov) > 0.2) { camera.fov += (targetFov - camera.fov) * Math.min(1, dt * 10); camera.updateProjectionMatrix(); }
@@ -1154,16 +1176,44 @@ function refreshLobby() {
 }
 function lobbyShow() { $('lobby').style.display = 'block'; $('roomCode').textContent = NET.room; const link = location.origin + location.pathname + '?room=' + NET.room; $('roomLink').value = link; $('mpBtns').style.display = 'none'; $('diffRow').style.display = NET.mode === 'host' ? 'block' : 'none'; refreshLobby(); }
 // ---------- host ----------
+// ---------- relay fallback (public MQTT brokers over WSS) ----------
+const BROKERS = ['wss://broker.emqx.io:8084/mqtt', 'wss://test.mosquitto.org:8081/', 'wss://broker.hivemq.com:8884/mqtt'];
+class RConn { constructor(send) { this.open = true; this.h = {}; this._send = send; this.relay = true; } on(e, f) { this.h[e] = f; } emit(e, a) { if (this.h[e]) this.h[e](a); } send(m) { this._send(m); } close() { this.open = false; try { this._send({ t: 'bye' }); } catch (x) {} } }
+const RELAY = { host: null, relayOk: false };
+async function relayConnectAll(code, cid, subTopic, onmsg) {
+  const live = []; await Promise.all(BROKERS.map(async (u) => { try { const m = new Mqtt(u, cid + Math.random().toString(36).slice(2, 6)); await m.connect(7000); m.subscribe(subTopic); m.onmsg = (t, p) => onmsg(m, t, p); live.push(m); } catch (e) {} }));
+  return live;
+}
+async function relayHostStart(code) {
+  const live = await relayConnectAll(code, 'nbh', 'nb5/' + code + '/h', (m, t, p) => {
+    let d; try { d = JSON.parse(p); } catch (e) { return; } if (!d || !d.c || !d.m || typeof d.m !== 'object') return;
+    const cid = String(d.c).slice(0, 12); let rc = RELAY.host.conns.get(cid);
+    if (d.m.t === 'ping') { if (rc) { rc.last = performance.now(); rc.broker = m; } m.publish('nb5/' + code + '/c/' + cid, JSON.stringify({ t: 'pong' })); if (!rc) return; return; }
+    if (!rc) { if (d.m.t !== 'hi') return; rc = new RConn((msg) => rc.broker.publish('nb5/' + code + '/c/' + cid, JSON.stringify(msg))); rc.broker = m; rc.cid = cid; RELAY.host.conns.set(cid, rc); hostAccept(rc); }
+    rc.last = performance.now(); rc.broker = m;
+    if (d.m.t === 'bye') { rc.emit('close'); RELAY.host.conns.delete(cid); return; }
+    rc.emit('data', d.m);
+  });
+  RELAY.host = { live, conns: new Map(), code };
+  RELAY.host.iv = setInterval(() => { for (const [cid, rc] of RELAY.host.conns) if (performance.now() - rc.last > 12000) { rc.open = false; rc.emit('close'); RELAY.host.conns.delete(cid); } }, 1500);
+  RELAY.relayOk = live.length > 0; return live.length;
+}
+let relayUi = { direct: '...', relay: '...' };
+function relayUiShow() { const el = $('mpStatus'); if (NET.mode === 'host' && $('lobby').style.display !== 'none') { el.textContent = 'Room ready. Share the link, then press START. Direct connection: ' + relayUi.direct + ' | Relay fallback: ' + relayUi.relay + '. Friends can also join later.'; } }
 function hostCreate() {
   audioInit(); NET.name = myName(); mpStatus('Creating room...');
-  const tryId = () => {
-    const code = genCode(); const peer = new Peer('nbr5-' + code);
-    peer.on('open', () => { NET.peer = peer; NET.mode = 'host'; NET.room = code; NET.pid = 0; mpStatus('Room ready. Share the link, then press START. Friends can also join later.'); lobbyShow(); });
+  const code = genCode(); let opened = false;
+  const openLobby = () => { if (opened) return; opened = true; NET.mode = 'host'; NET.room = code; NET.pid = 0; lobbyShow(); relayUiShow(); };
+  const tryPeer = (n) => {
+    const peer = new Peer('nbr5-' + code, { config: ICE }); NET.peer = peer;
+    peer.on('open', () => { relayUi.direct = 'ok'; if (!opened) openLobby(); relayUiShow(); });
     peer.on('connection', hostAccept);
-    peer.on('error', (err) => { if (err.type === 'unavailable-id') tryId(); else mpStatus('Network error: ' + err.type + ' (public signaling server may be unreachable)'); });
+    peer.on('error', (err) => { if (err.type === 'unavailable-id' && n < 3) { try { peer.destroy(); } catch (e) {} tryPeer(n + 1); } else { relayUi.direct = 'unavailable (' + err.type + ')'; relayUiShow(); } });
     peer.on('disconnected', () => { try { peer.reconnect(); } catch (e) {} });
   };
-  tryId();
+  try { tryPeer(0); } catch (e) { relayUi.direct = 'unavailable'; }
+  relayHostStart(code).then((n) => { relayUi.relay = n ? 'ok (' + n + ' server' + (n > 1 ? 's' : '') + ')' : 'unavailable'; if (n) openLobby(); relayUiShow(); });
+  setTimeout(() => { if (!opened) mpStatus('Could not reach any connection server. Check your internet and press Create room again.'); }, 12000);
 }
 function hostAccept(c) {
   let pid = 0;
@@ -1227,22 +1277,37 @@ function hostTick(dt) {
 // ---------- client ----------
 function joinRoom(code) {
   audioInit(); NET.name = myName(); code = (code || '').trim().toUpperCase(); if (code.length < 4) { mpStatus('Enter the room code'); return; }
-  mpStatus('Connecting to room ' + code + '...'); const peer = new Peer(); NET.peer = peer; NET.room = code;
-  let done = false; const fail = (t) => { if (done) return; done = true; mpStatus(t); try { peer.destroy(); } catch (e) {} NET.peer = null; NET.mode = 'solo'; };
-  peer.on('error', (err) => fail(err.type === 'peer-unavailable' ? 'Room not found. Check the code (the host must have the room open).' : 'Network error: ' + err.type));
+  if (NET.joining) return; NET.joining = true; NET.room = code;
+  const finishOk = (c, how) => { NET.mode = 'client'; NET.hostConn = c; NET.joining = false; NET.via = how; mpStatus('Connected (' + how + '). Waiting for the host to start...'); };
+  const onClose = () => { if (NET.mode === 'client' && !state.over) { state.over = true; state.alive = false; state.phase = 'over'; if (document.exitPointerLock) document.exitPointerLock(); showMenu('DISCONNECTED', 'The host left or the connection dropped.', 'BACK TO LOBBY', true); } };
+  const relay = async (why) => {
+    mpStatus((why ? why + ' ' : '') + 'Trying relay connection...'); const cid = 'c' + Math.random().toString(36).slice(2, 9); let got = false, last = performance.now(); let mq = null;
+    const live = await relayConnectAll(code, 'nbc', 'nb5/' + code + '/c/' + cid, (m, t, p) => { let d; try { d = JSON.parse(p); } catch (e) { return; } last = performance.now(); if (d.t === 'pong') return; if (c.open) { if (d.t === 'wel') got = true; clientMsg(d); } });
+    if (!live.length) { NET.joining = false; mpStatus('Could not reach any relay server. Check your internet connection, then press Join again.'); return; }
+    mq = live[0]; for (const o of live.slice(1)) o.close();
+    const c = new RConn((m) => mq.publish('nb5/' + code + '/h', JSON.stringify({ c: cid, m }))); c.open = true; c.on('close', onClose);
+    c.send({ t: 'hi', name: NET.name }); const hi = setInterval(() => { if (!got) c.send({ t: 'hi', name: NET.name }); }, 1500);
+    const pg = setInterval(() => { c.send({ t: 'ping' }); if (got && performance.now() - last > 12000 && c.open) { c.open = false; clearInterval(pg); onClose(); } }, 2000);
+    setTimeout(() => { if (!got) { clearInterval(hi); clearInterval(pg); c.open = false; try { mq.close(); } catch (e) {} NET.hostConn = null; NET.joining = false; NET.mode = 'solo'; mpStatus('Room ' + code + ' not found or the host is offline. Check the code and press Join to retry.'); } }, 9000);
+    finishOk(c, 'relay'); mpStatus('Relay connected. Contacting host...');
+  };
+  mpStatus('Connecting to room ' + code + ' directly...');
+  let settled = false, peer; const fallback = (why) => { if (settled) return; settled = true; try { peer && peer.destroy(); } catch (e) {} NET.peer = null; relay(why); };
+  try { peer = new Peer({ config: ICE }); } catch (e) { fallback('Direct connection unavailable.'); return; }
+  NET.peer = peer;
+  peer.on('error', (err) => fallback(err.type === 'peer-unavailable' ? 'Not found on direct network.' : 'Direct connection failed (' + err.type + ').'));
+  const gto = setTimeout(() => fallback('Direct connection is slow or blocked.'), 9000);
   peer.on('open', () => {
-    const c = peer.connect('nbr5-' + code, { reliable: true, serialization: 'json' }); NET.hostConn = c;
-    const to = setTimeout(() => fail('Could not connect (timeout). A strict NAT/firewall may block peer-to-peer.'), 15000);
-    c.on('open', () => { clearTimeout(to); if (done) return; done = true; NET.mode = 'client'; c.send({ t: 'hi', name: NET.name }); mpStatus('Connected. Waiting for the host to start...'); });
-    c.on('data', clientMsg);
-    c.on('close', () => { if (NET.mode === 'client' && !state.over) { state.over = true; state.alive = false; state.phase = 'over'; if (document.exitPointerLock) document.exitPointerLock(); showMenu('DISCONNECTED', 'The host left or the connection dropped.', 'BACK TO LOBBY', true); } });
+    const c = peer.connect('nbr5-' + code, { reliable: true, serialization: 'json' });
+    c.on('open', () => { if (settled) return; settled = true; clearTimeout(gto); finishOk(c, 'direct'); c.send({ t: 'hi', name: NET.name }); });
+    c.on('data', clientMsg); c.on('close', onClose);
   });
 }
 function mkPlayer(pid, name) { let p = NET.players.get(pid); if (!p) { p = { pid, name: name || 'Player', pos: new THREE.Vector3(0, 1.7, 22), yaw: 0, pitch: 0, hp: 100, alive: true, mv: 0, cur: 'rifle', av: null }; NET.players.set(pid, p); } if (name) p.name = name; return p; }
 function clientMsg(m) {
   if (!m || typeof m !== 'object') return;
   switch (m.t) {
-    case 'wel': NET.pid = m.pid; NET.players.clear(); mkPlayer(0, m.host); for (const p of m.players) if (p.pid !== NET.pid) mkPlayer(p.pid, p.name); lobbyShow(); $('play').style.display = 'none'; $('diffRow').style.display = 'none'; break;
+    case 'wel': mpStatus('Connected' + (NET.via ? ' (' + NET.via + ')' : '') + '. Waiting for the host to start...'); NET.pid = m.pid; NET.players.clear(); mkPlayer(0, m.host); for (const p of m.players) if (p.pid !== NET.pid) mkPlayer(p.pid, p.name); lobbyShow(); $('play').style.display = 'none'; $('diffRow').style.display = 'none'; break;
     case 'full': mpStatus('Room is full (4 players max).'); break;
     case 'join': if (m.pid !== NET.pid) mkPlayer(m.pid, m.name); refreshLobby(); if (NET.started) say(m.name + ' joined', 2); break;
     case 'leave': { const p = NET.players.get(m.pid); if (p && p.av) scene.remove(p.av.root); NET.players.delete(m.pid); refreshLobby(); if (NET.started) say((m.name || 'A player') + ' left', 2); break; }
