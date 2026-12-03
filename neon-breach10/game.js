@@ -866,6 +866,30 @@ function animPlay(e, name, fade = 0.2, ts = 1) {
   if (a.cur !== name) { const old = a.act[a.cur]; n.reset(); n.enabled = true; n.setEffectiveWeight(1); if (old) n.crossFadeFrom(old, fade, false); n.play(); a.cur = name; }
   n.setEffectiveTimeScale(ts);
 }
+// ---------- class preview ----------
+let PV = null;
+function classPreview() {
+  const cv = $('clsPv'); if (!cv) return;
+  if (!ROBOT) { cv.style.display = 'none'; return; }
+  cv.style.display = 'block';
+  if (!PV) {
+    const rn = new THREE.WebGLRenderer({ canvas: cv, alpha: true, antialias: true });
+    rn.setSize(190, 190, false); rn.setPixelRatio(Math.min(2, window.devicePixelRatio || 1));
+    const sc = new THREE.Scene();
+    sc.add(new THREE.HemisphereLight(0xbfd4ff, 0x3a2c22, 1.5));
+    const dl = new THREE.DirectionalLight(0xffffff, 1.8); dl.position.set(2, 4, 3); sc.add(dl);
+    const cam = new THREE.PerspectiveCamera(32, 1, 0.1, 50); cam.position.set(0, 1.45, 5.1); cam.lookAt(0, 1.0, 0);
+    PV = { rn, sc, cam, grp: null, anim: null };
+    const loop = () => { requestAnimationFrame(loop); if (!PV) return; if (PV.grp) PV.grp.rotation.y += 0.014; if (PV.anim) PV.anim.mixer.update(0.016); if (cv.offsetParent) PV.rn.render(sc, cam); };
+    loop();
+  }
+  if (PV.grp) PV.sc.remove(PV.grp);
+  const av = {}; const root = new THREE.Group();
+  buildRobot(av, 'p0', {}, 0.85); root.add(av.model); av.root = root; addClassGear(av, settings.cls || 'assault'); if (av.gear) av.gear.scale.setScalar(0.85);
+  if (av.anim) { animPlay(av, 'Idle', 0); PV.anim = av.anim; } else PV.anim = null;
+  PV.grp = root; PV.sc.add(root);
+}
+
 function makeEnemy(type, x, z, wave) {
   const T = TYPES[type], s = T.s;
   const root = new THREE.Group(); root.position.set(x, 0, z);
@@ -1950,6 +1974,7 @@ function renderMeta() {
   document.querySelectorAll('#clsRow .chip').forEach((b) => b.classList.toggle('on', b.dataset.c === settings.cls));
   { const dc = dailyCh(), ch = (save.meta.ch && save.meta.ch.day === dayKey()) ? save.meta.ch : { prog: {}, done: {} }; q('chBox').innerHTML = dc.map((c) => { const dn = ch.done[c.id], p = Math.min(c.t, ch.prog[c.id] || 0); return '<div class="chal' + (dn ? ' chdone' : '') + '"><b>' + (dn ? '\u2713 ' : '') + c.n + '</b><small>' + (dn ? 'done' : p + '/' + c.t) + ' · +' + c.rw + ' cores</small></div>'; }).join(''); }
   q('clsDesc').textContent = (CLS[settings.cls] || CLS.assault).d;
+  classPreview();
   document.querySelectorAll('#modeRow .chip').forEach((b) => b.classList.toggle('on', b.dataset.mo === settings.mode));
   q('boardBox').innerHTML = save.meta.board.length ? '<table class="sb"><tr><th>#</th><th>Score</th><th>Wave</th><th>Mode</th><th>Class</th><th>Arena</th><th>Diff</th><th>Team</th></tr>' + save.meta.board.map((r, i) => '<tr><td>' + (i + 1) + '</td><td>' + r.s + '</td><td>' + r.w + '</td><td>' + (MODE_N[r.m] || 'Campaign') + '</td><td>' + ((CLS[r.c] || CLS.assault).n) + '</td><td>' + ((MAPS[r.map] || {}).name || r.map) + '</td><td>' + r.d + '</td><td>' + r.n + '</td></tr>').join('') + '</table>' : 'No runs yet. Finish a run to enter the table (kept on this device).';
 }
