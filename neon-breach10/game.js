@@ -773,6 +773,27 @@ function buildMineKit() {
   const g = new THREE.Group(); cyl(0.11, 0.05, mats.dark, 0, -0.02, -0.18, g, 14).rotation.x = 0; box(0.03, 0.03, 0.03, new THREE.MeshBasicMaterial({ color: 0xff3a3a }), 0, 0.02, -0.18, g);
   hands(g, 0, -0.1, 0.02, 0.2); addFlash(g, 0.4, 0, 0, -0.3); g.userData.muzzle = new THREE.Vector3(0, 0, -0.3); return g;
 }
+
+// ---------- 12aa: laser gate hazard (waves 3+, not PvP; each client hurts its own player, host/solo hurt enemies) ----------
+const LG = { len: 20, ph: 0, cyc: 0, tickP: 0, tickE: 0, mode: 'off' };
+LG.grp = new THREE.Group(); LG.grp.visible = false; scene.add(LG.grp);
+{ const pil = new THREE.Mesh(new THREE.CylinderGeometry(0.5, 0.6, 1.6, 10), new THREE.MeshStandardMaterial({ color: 0x20242e, emissive: 0xff2a2a, emissiveIntensity: 0.4 })); pil.position.y = 0.8; LG.grp.add(pil);
+  LG.mat = new THREE.MeshBasicMaterial({ color: 0xff2a2a, transparent: true, opacity: 0.3, depthWrite: false, blending: THREE.AdditiveBlending });
+  LG.beam = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.16, LG.len), LG.mat); LG.beam.position.set(0, 0.55, -LG.len / 2); LG.arm = new THREE.Group(); LG.arm.add(LG.beam); LG.arm.position.y = 0; LG.grp.add(LG.arm); LG.arm2 = LG.arm.clone(); LG.arm2.rotation.y = Math.PI; }
+LG.grp.add(LG.arm2);
+function laserTick(dt, t) {
+  const live = !isPvp() && state.phase === 'play' && !state.over && (state.wave || 1) >= 3 && !state.waveBreak;
+  LG.grp.visible = live; if (!live) return;
+  LG.cyc = (LG.cyc + dt) % 13; const c = LG.cyc; const mode = c < 6 ? 'off' : c < 8 ? 'warn' : 'on'; LG.mode = mode;
+  const spd = mode === 'on' ? 0.9 : 0.25; LG.ph += dt * spd; LG.arm.rotation.y = LG.ph; LG.arm2.rotation.y = LG.ph + Math.PI;
+  LG.beam.visible = LG.arm2.children[0].visible = mode !== 'off';
+  LG.mat.opacity = mode === 'warn' ? 0.12 + 0.1 * Math.abs(Math.sin(t * 14)) : 0.85; LG.beam.scale.x = LG.arm2.children[0].scale.x = mode === 'on' ? 1 : 0.4;
+  if (mode !== 'on') return;
+  LG.tickP -= dt; LG.tickE -= dt;
+  const hitD = (px, pz) => { for (const A of [LG.ph, LG.ph + Math.PI]) { const dx = -Math.sin(A), dz = -Math.cos(A); const rx = px, rz = pz; const along = rx * dx + rz * dz; if (along < 0 || along > LG.len) continue; const perp = Math.abs(rx * dz - rz * dx); if (perp < 0.6) return true; } return false; };
+  if (LG.tickP <= 0 && state.alive && !state.down && player.pos.y < 1.7 + 0.9 && hitD(player.pos.x, player.pos.z)) { LG.tickP = 0.45; hurt(14, 'laser'); player.shake = Math.max(player.shake, 0.2); toast('LASER GATE - jump it'); }
+  if (LG.tickE <= 0 && NET.mode !== 'client') { LG.tickE = 0.4; for (const e of enemies) { if (e.dead) continue; if (hitD(e.root.position.x, e.root.position.z)) damageEnemy(e, 18, false, e.root.position.clone().setY(1), true); } }
+}
 const weapons = { bow: buildBow(), blade: buildBlade(), turret: buildTurretKit(), mine: buildMineKit(), pistol: buildPistol(), smg: buildSmg(), rifle: buildRifle(), shotgun: buildShotgun(), sniper: buildSniper(), gl: buildGL(), flame: buildFlame(), arc: buildArc() };
 const weaponRoot = new THREE.Group(); camera.add(weaponRoot);
 const vmKey = new THREE.PointLight(0xfff0dc, 5, 3, 1.6); vmKey.position.set(0.1, 0.25, 0.2); camera.add(vmKey);
@@ -1833,6 +1854,7 @@ function frame() {
   { const sp = Math.hypot(player.vel.x, player.vel.z); const k = 1 + Math.min(0.6, sp * 0.045) + weaponKick * 0.35; $('cross').style.transform = 'scale(' + k.toFixed(2) + ')'; }
   hudT -= dt; if (hudT <= 0) { updateHud(); hudT = 0.2; }
   if (CORE.grp && CORE.grp.visible) { CORE.inner.rotation.y += dt * 0.8; CORE.flash = Math.max(0, CORE.flash - dt); CORE.mat.emissiveIntensity = 0.8 + Math.sin(t * 3) * 0.25 + CORE.flash * 4; }
+  laserTick(dt, t);
   if (WX.grp.visible) WX.upd(dt); reflRender(); drawRadar(); if (NET.mode !== 'client') { updateDeployables(dt); stepBots(dt); } mevTick(dt); if (BLOOM.on && BLOOM.composer) BLOOM.composer.render(); else renderer.render(scene, camera);
 }
 // =====================================================================
@@ -2496,7 +2518,7 @@ $('shareBtn').addEventListener('click', () => {
   if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(t).then(done, () => { window.prompt('Copy your result:', t); });
   else window.prompt('Copy your result:', t);
 });
-window.__game = { spawnEnemy, MEV, mevStart, deployables, bots: BOTS, spawnBot, deploy, damageEnemy, pauseGame, hurt, shareText, pvpScore, pvpDamage, pvpShot, pvpDown, pvpEnd, isPvp, hostBreak, healPulse, useAbility, CLS, STATS, weapons, camera, net: NET, state, enemies, player, fire, barrels, switchTo, setZoom, keys, startWave, openShop, pickups, save, settings, endGame, pauseGame, spawnEnemy,
+window.__game = { LG, spawnEnemy, MEV, mevStart, deployables, bots: BOTS, spawnBot, deploy, damageEnemy, pauseGame, hurt, shareText, pvpScore, pvpDamage, pvpShot, pvpDown, pvpEnd, isPvp, hostBreak, healPulse, useAbility, CLS, STATS, weapons, camera, net: NET, state, enemies, player, fire, barrels, switchTo, setZoom, keys, startWave, openShop, pickups, save, settings, endGame, pauseGame, spawnEnemy,
   hurt, skipToWave(n) { enemies.splice(0).forEach((e) => { scene.remove(e.root); if (e.laser) scene.remove(e.laser); }); enemyMeshes.length = 0; state.wave = n - 1; state.toSpawn = 0; state.bossPending = false; state.waveClear = false; startWave(); },
   killAll() { enemies.filter((e) => !e.dead).forEach((e) => damageEnemy(e, 99999, false, e.root.position.clone().setY(1.2))); }, ghost: () => GHOST };
 
