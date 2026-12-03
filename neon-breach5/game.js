@@ -8,7 +8,7 @@ const DEMO = false;
 const SKEY = 'neonbreach5';
 let save = {}; try { save = JSON.parse(localStorage.getItem(SKEY) || '{}') || {}; } catch (e) { save = {}; }
 save = Object.assign({ hi: 0, kills: 0, bestWave: 0, games: 0, wins: 0, bestCombo: 0, settings: {} }, save);
-const settings = Object.assign({ vol: 0.6, sens: 1, music: true, diff: 'normal' }, save.settings); save.settings = settings;
+const settings = Object.assign({ vol: 0.6, sens: 1, music: true, diff: 'normal', quality: 'high', fov: 75, shake: true, fps: false, sfx: 1 }, save.settings); save.settings = settings;
 function persist() { try { localStorage.setItem(SKEY, JSON.stringify(save)); } catch (e) {} }
 const DIFF = { easy: { dmg: 0.6, hp: 0.8, coin: 1.3 }, normal: { dmg: 1, hp: 1, coin: 1 }, hard: { dmg: 1.5, hp: 1.35, coin: 0.8 } };
 const diff = () => DIFF[settings.diff] || DIFF.normal;
@@ -986,6 +986,13 @@ document.querySelectorAll('#diffRow .chip').forEach((b) => b.addEventListener('c
 $('sVol').value = Math.round(settings.vol * 100); $('sSens').value = Math.round(settings.sens * 100); $('sMus').checked = settings.music;
 $('sVol').addEventListener('input', () => { settings.vol = $('sVol').value / 100; if (master) master.gain.value = settings.vol; persist(); });
 $('sSens').addEventListener('input', () => { settings.sens = $('sSens').value / 100; persist(); });
+function applyQuality() { const q = settings.quality; const pr = q === 'low' ? 0.7 : q === 'med' ? Math.min(devicePixelRatio, 1.25) : Math.min(devicePixelRatio, 2); renderer.setPixelRatio(pr); renderer.setSize(innerWidth, innerHeight); const sh = q !== 'low'; if (renderer.shadowMap.enabled !== sh) { renderer.shadowMap.enabled = sh; scene.traverse((o) => { if (o.material) { (Array.isArray(o.material) ? o.material : [o.material]).forEach((m) => { m.needsUpdate = true; }); } }); } document.querySelectorAll('#qRow .chip').forEach((b) => b.classList.toggle('on', b.dataset.q === q)); }
+document.querySelectorAll('#qRow .chip').forEach((b) => b.addEventListener('click', () => { settings.quality = b.dataset.q; persist(); applyQuality(); }));
+$('sFov').value = settings.fov; $('sFovV').textContent = settings.fov; $('sFov').addEventListener('input', () => { settings.fov = +$('sFov').value; $('sFovV').textContent = settings.fov; persist(); });
+$('sShake').checked = settings.shake; $('sShake').addEventListener('change', () => { settings.shake = $('sShake').checked; persist(); });
+$('sFps').checked = settings.fps; $('sFps').addEventListener('change', () => { settings.fps = $('sFps').checked; $('fpsBox').style.display = settings.fps ? 'block' : 'none'; persist(); }); $('fpsBox').style.display = settings.fps ? 'block' : 'none';
+let fpsN = 0, fpsT = performance.now(); setInterval(() => { const n = performance.now(); if (settings.fps) $('fpsBox').textContent = Math.round(fpsN * 1000 / (n - fpsT)) + ' FPS'; fpsN = 0; fpsT = n; }, 1000);
+applyQuality();
 $('sMus').addEventListener('change', () => { settings.music = $('sMus').checked; if (musicGain) musicGain.gain.value = settings.music ? 0.45 : 0; persist(); });
 showMenu('NEON BREACH 3', $('mText').innerHTML, 'TAP TO PLAY', true);
 // ---------- touch controls ----------
@@ -1125,12 +1132,13 @@ function stepWeapon(dt) {
     if (u.ch) { const since = W.rate - state.fireT; u.ch.position.z = (u.ch.userData.z0 ?? (u.ch.userData.z0 = u.ch.position.z)) + (state.fireT > 0 && since < 0.07 ? 0.05 : 0); }
   } }
   // zoom fov
-  const targetFov = state.zoomed ? 75 / W.zoom : 75;
+  const targetFov = state.zoomed ? settings.fov / W.zoom : settings.fov;
   if (Math.abs(camera.fov - targetFov) > 0.2) { camera.fov += (targetFov - camera.fov) * Math.min(1, dt * 10); camera.updateProjectionMatrix(); }
 }
 
 let hudT = 0;
 function frame() {
+  fpsN++;
   requestAnimationFrame(frame); const dt = Math.min(0.05, clock.getDelta()); t += dt;
   if (state.alive) {
     state.time += dt; stepPlayer(dt);
@@ -1151,7 +1159,7 @@ function frame() {
   if (msgT > 0) { msgT -= dt; if (msgT <= 0) { $('msg').style.opacity = 0; $('sub').style.opacity = 0; } }
   player.shake = Math.max(0, player.shake - dt);
   camera.position.set(player.pos.x, player.pos.y + Math.abs(Math.cos(player.bob)) * 0.035 + (Math.random() - 0.5) * player.shake * 0.12, player.pos.z);
-  camera.rotation.set(player.pitch + player.kick, player.yaw + (Math.random() - 0.5) * player.shake * 0.03, Math.sin(player.bob) * 0.004);
+  camera.rotation.set(player.pitch + player.kick, player.yaw + (Math.random() - 0.5) * player.shake * 0.03 * (settings.shake ? 1 : 0), Math.sin(player.bob) * 0.004);
   lights.forEach((l, i) => { l.intensity = 28 + Math.sin(t * 1.5 + i) * 4; });
   hudT -= dt; if (hudT <= 0) { updateHud(); hudT = 0.2; }
   drawRadar(); renderer.render(scene, camera);
