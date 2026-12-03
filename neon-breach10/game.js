@@ -16,6 +16,8 @@ const DIFF = { easy: { dmg: 0.6, hp: 0.8, coin: 1.3 }, normal: { dmg: 1, hp: 1, 
 const diff = () => (gameMode() === 'daily' ? DIFF.hard : DIFF[settings.diff] || DIFF.normal);
 const MAX_WAVE = 15, MAXP = 16, VOICE_MAX = 8;
 const gameMode = () => (NET.mode === 'client' ? NET.gm || (NET.endless ? 'endless' : 'campaign') : settings.mode || 'campaign');
+const isPvp = () => gameMode() === 'pvp' && NET.mode !== 'solo';
+function pvpName(pid) { const p = NET.players.get(pid); if (p) return p.name + (pid === 0 ? ' (host)' : ''); return pid === 0 ? (NET.name || 'Host') + ' (host)' : '?'; }
 const isEndless = () => gameMode() === 'endless', isRush = () => gameMode() === 'rush', isDaily = () => gameMode() === 'daily';
 const MODE_N = { C: 'Campaign', E: 'Endless', R: 'Boss rush', D: 'Daily' };
 const dayKey = () => new Date().toISOString().slice(0, 10);
@@ -1092,7 +1094,7 @@ function hurt(n, src) {
   if (state.drT > 0) n *= 0.3;
   if (state.armor > 0) { const ab = Math.min(state.armor, n * 0.6); state.armor -= ab; n -= ab; }
   state.hp -= n; vigT = 0.5; $('vig').style.opacity = 1; player.shake = Math.max(player.shake, 0.25); sfx('hurt'); showDir(src);
-  if (state.hp <= 0) { if (NET.mode === 'solo') endGame(false); else goDown(); } updateHud();
+  if (state.hp <= 0) { if (isPvp()) pvpDown(); else if (NET.mode === 'solo') endGame(false); else goDown(); } updateHud();
 }
 // radar
 const rc = $('radar'), rg = rc.getContext('2d');
@@ -1121,7 +1123,7 @@ function drawRadar() {
     if (e.dead) return; let [a, b] = tr(e.root.position.x, e.root.position.z); const d = Math.hypot(a - c, b - c), lim = c - 7; if (d > lim) { a = c + (a - c) / d * lim; b = c + (b - c) / d * lim; }
     rg.fillStyle = e.type === 'boss' ? '#ff4fd8' : e.type === 'heavy' ? '#ff3d3d' : e.type === 'scout' ? '#7cff6b' : e.type === 'drone' ? '#b69cff' : '#ff9a4a'; rg.beginPath(); rg.arc(a, b, e.type === 'boss' ? 5 : 3.2, 0, 7); rg.fill();
   });
-  if (NET.mode !== 'solo') for (const pl of NET.players.values()) { if (pl.pid === NET.pid) continue; let [a, b] = tr(pl.pos.x, pl.pos.z); const d = Math.hypot(a - c, b - c), lim = c - 7; if (d > lim) { a = c + (a - c) / d * lim; b = c + (b - c) / d * lim; } rg.fillStyle = '#4fd1ff'; rg.strokeStyle = '#fff'; rg.lineWidth = 1.5; rg.beginPath(); rg.rect(a - 3.5, b - 3.5, 7, 7); rg.fill(); rg.stroke(); }
+  if (NET.mode !== 'solo') for (const pl of NET.players.values()) { if (pl.pid === NET.pid) continue; let [a, b] = tr(pl.pos.x, pl.pos.z); const d = Math.hypot(a - c, b - c), lim = c - 7; if (d > lim) { a = c + (a - c) / d * lim; b = c + (b - c) / d * lim; } rg.fillStyle = isPvp() ? '#ff5e62' : '#4fd1ff'; rg.strokeStyle = '#fff'; rg.lineWidth = 1.5; rg.beginPath(); rg.rect(a - 3.5, b - 3.5, 7, 7); rg.fill(); rg.stroke(); }
   { const now = performance.now(); for (let i = pings.length - 1; i >= 0; i--) { const pg = pings[i], age = (now - pg.t) / 1000; if (age > 7) { scene.remove(pg.m); pings.splice(i, 1); continue; } pg.m.children[0].material.opacity = 0.9 * Math.min(1, (7 - age) / 1.5); pg.m.scale.setScalar(1 + 0.15 * Math.sin(age * 6));
       let [a, b] = tr(pg.x, pg.z); const d = Math.hypot(a - c, b - c), lim = c - 8; if (d > lim) { a = c + (a - c) / d * lim; b = c + (b - c) / d * lim; }
       rg.strokeStyle = pg.col; rg.lineWidth = 2.5; rg.beginPath(); rg.arc(a, b, 5 + (age * 9) % 9, 0, 7); rg.stroke(); rg.fillStyle = pg.col; rg.beginPath(); rg.arc(a, b, 3, 0, 7); rg.fill(); } }
@@ -1173,6 +1175,7 @@ function fire() {
   playSheet(puffSheet, muzzle.clone().add(new THREE.Vector3(0, 0.03, 0).applyQuaternion(camera.quaternion)), state.cur === 'shotgun' ? 0.5 : 0.28, 9, THREE.NormalBlending);
   if (W.kind === 'blade') {
     camera.getWorldDirection(_fw); let hit = 0; for (const e of enemies) { if (e.dead) continue; const ex = e.root.position.x - origin.x, ez = e.root.position.z - origin.z, ed = Math.hypot(ex, ez); if (ed < 3.6 + e.scale * 0.5 && (ex * _fw.x + ez * _fw.z) / (ed || 1) > 0.35) { damageEnemy(e, W.dmg * dmgMul(), false, e.root.position.clone().setY(1.3 * e.scale)); hit++; } }
+    if (isPvp()) for (const pl of NET.players.values()) { if (pl.pid === NET.pid || !pl.alive) continue; const ex = pl.pos.x - origin.x, ez = pl.pos.z - origin.z, ed = Math.hypot(ex, ez); if (ed < 4 && (ex * _fw.x + ez * _fw.z) / (ed || 1) > 0.35) { pvpDamage({ pl, head: false, point: pl.pos.clone().setY(pl.pos.y - 0.75) }, W.dmg * dmgMul()); hit++; } }
     if (hit) { state.hits++; player.shake = Math.max(player.shake, 0.12); } weaponRoot.rotation.z = 0.5; updateHud(); return;
   }
   if (W.kind === 'turret' || W.kind === 'mine') {
@@ -1184,7 +1187,7 @@ function fire() {
     const dir = new THREE.Vector3(0, 0, -1).applyQuaternion(camera.quaternion); ray.set(origin, dir); ray.far = 140;
     const hitsS = ray.intersectObjects(solids, false); const hitsF = ray.intersectObject(floor, false); const dS = Math.min(hitsS.length ? hitsS[0].distance : 140, hitsF.length ? hitsF[0].distance : 140);
     const seen = new Set(); let n = 0; for (const h of ray.intersectObjects(enemyMeshes, false)) { const e = h.object.userData.enemy; if (e.dead || seen.has(e) || h.distance > dS || n >= 3) continue; seen.add(e); n++; const head = !!h.object.userData.head; damageEnemy(e, W.dmg * dmgMul() * (head ? 2 : 1) * (n === 1 ? 1 : 0.7), head, h.point); }
-    tracer(muzzle, origin.clone().addScaledVector(dir, dS), 0x40e8ff); spark(origin.clone().addScaledVector(dir, dS), 0x40e8ff, 5, 3); if (n) state.hits++; updateHud(); if (a.mag === 0 && a.res > 0) setTimeout(() => { if (!state.over && state.alive) reload(); }, 250); return;
+    { const pvB = pvpShot(origin, dir, dS); if (pvB) { pvpDamage(pvB, W.dmg * dmgMul() * (pvB.head ? 2 : 1)); n++; } } tracer(muzzle, origin.clone().addScaledVector(dir, dS), 0x40e8ff); spark(origin.clone().addScaledVector(dir, dS), 0x40e8ff, 5, 3); if (n) state.hits++; updateHud(); if (a.mag === 0 && a.res > 0) setTimeout(() => { if (!state.over && state.alive) reload(); }, 250); return;
   }
   if (W.kind === 'gl') { const d = new THREE.Vector3(0, 0, -1).applyQuaternion(camera.quaternion); launchGrenade(muzzle.clone(), d); updateHud(); return; }
   if (W.kind === 'flame') { flameTick(origin, muzzle, W); updateHud(); if (a.mag === 0 && a.res > 0) setTimeout(() => { if (!state.over && state.alive) reload(); }, 250); return; }
@@ -1195,6 +1198,7 @@ function fire() {
     const hitsE = ray.intersectObjects(enemyMeshes, false).filter((h) => !h.object.userData.enemy.dead);
     const hitsS = ray.intersectObjects(solids, false); const hitsF = ray.intersectObject(floor, false);
     const dS = Math.min(hitsS.length ? hitsS[0].distance : 1e9, hitsF.length ? hitsF[0].distance : 1e9);
+    const pv = pvpShot(origin, dir, Math.min(dS, 160)); if (pv && (!hitsE.length || pv.t < hitsE[0].distance)) { pvpDamage(pv, W.dmg * dmgMul() * (pv.head ? 2 : 1) * (W.pellets > 1 ? Math.max(0.35, 1 - pv.t / 28) : 1)); tracer(muzzle, pv.point); hitAny = true; continue; }
     if (hitsE.length && hitsE[0].distance < dS) {
       const h = hitsE[0], e = h.object.userData.enemy, head = !!h.object.userData.head; const dmg = W.dmg * dmgMul() * (head ? 2 : 1) * (W.pellets > 1 ? Math.max(0.35, 1 - h.distance / 28) : 1);
       damageEnemy(e, dmg, head, h.point); tracer(muzzle, h.point); hitAny = true;
@@ -1319,6 +1323,7 @@ let spawnT = 0;
 const isBossWave = (w) => w > 0 && (isRush() || w % 5 === 0);
 const waveTotal = (w) => { if (isRush()) return 2 + Math.min(w, 8); const c = Math.min(w, 24); return isBossWave(w) ? 4 + c : 5 + c * 2; };
 function startWave() {
+  if (isPvp()) { state.wave = 1; state.toSpawn = 0; state.bossPending = false; updateHud(); return; }
   state.wave++; const w = state.wave; const ev = evFor(w) || {}; WEV.cnt = ev.cnt || 1; WEV.hp = ev.hp || 1; WEV.spd = ev.spd || 1; WEV.name = ev.n || ''; if (isDaily()) { const mu = dailyCfg().mut; WEV.cnt *= mu.cnt || 1; WEV.hp *= mu.hp || 1; WEV.spd *= mu.spd || 1; } state.toSpawn = Math.round(waveTotal(w) * (diff().cnt || 1) * WEV.cnt * (1 + 0.6 * (Math.min(NET.count(), 8) - 1))); state.bossPending = isBossWave(w); state.betweenT = 0; state.waveClear = false;
   say(isBossWave(w) ? 'BOSS WAVE ' + w : 'WAVE ' + w + (ev.n ? ': ' + ev.n : ''), 2.4, isBossWave(w) ? bossSub(w) : (ev.sub || 'Eliminate all drones')); sfx('wave'); updateHud(); spawnT = 0.6; netBroadcast({ t: 'wv', w, boss: isBossWave(w), ev: ev.n || '', evs: ev.sub || '' });
 }
@@ -1365,6 +1370,7 @@ function resetGame(noWave) {
   state.down = false; state.waveBreak = false; refillAmmo(); player.pos.set(spawnX(), 1.7, spawnZ(NET.pid || 0)); player.yaw = 0; player.pitch = 0; player.vel.set(0, 0, 0); showWeapon(); $('bossbar').style.display = 'none'; updateHud(); if (!noWave) startWave();
 }
 function waveLogic(dt) {
+  if (isPvp()) return;
   const living = enemies.filter((e) => !e.dead).length; const cap = Math.min(5 + state.wave, 11) + 4 * (Math.min(NET.count(), 8) - 1);
   if (state.toSpawn > 0 || state.bossPending) {
     spawnT -= dt;
@@ -1407,7 +1413,7 @@ $('play').addEventListener('click', () => {
   if (NET.mode !== 'solo' && state.over) { location.href = location.pathname; return; }
   if (NET.mode === 'client') return;
   const resume = state.phase === 'paused'; $('menu').style.display = 'none';
-  if (!resume) { if (NET.mode === 'host') { NET.started = true; netBroadcast({ t: 'start', e: isEndless() ? 1 : 0, gm: gameMode() }); } resetGame(); }
+  if (!resume) { if (NET.mode === 'host') { NET.started = true; if (isPvp()) { NET.pvp = { end: performance.now() + 300000, target: 10, sc: {} }; NET.pvpEnd = NET.pvp.end; } else { NET.pvp = null; NET.pvpEnd = 0; } netBroadcast({ t: 'start', e: isEndless() ? 1 : 0, gm: gameMode(), pt: isPvp() ? 300 : 0 }); } resetGame(); }
   state.alive = true; state.phase = 'play'; setMusic(true); if (!IS_TOUCH && renderer.domElement.requestPointerLock) renderer.domElement.requestPointerLock();
 });
 $('mapDesc').textContent = TH.desc;
@@ -1584,6 +1590,8 @@ function frame() {
   if (NET.mode === 'solo') { if (state.alive) { stepEnemies(dt); stepBolts(dt); stepPickups(dt); waveLogic(dt); } }
   else if (NET.mode === 'host') { if (NET.started && !state.over) { stepEnemies(dt); stepBolts(dt); stepPickups(dt); waveLogic(dt); hostTick(dt); } }
   else if (NET.started) { clientStep(dt); stepPickups(dt); }
+  if (state.respawnT > 0) { state.respawnT -= dt; if (state.respawnT <= 0) { state.respawnT = 0; pvpRespawn(); } }
+  if (isPvp()) { const el = $('left'); const end = NET.mode === 'host' ? (NET.pvp ? NET.pvp.end : 0) : NET.pvpEnd; if (el && end) { const sc = Math.max(0, Math.round((end - performance.now()) / 1000)); el.innerHTML = I('gun') + ' ' + (state.pk || 0) + ' K · ' + Math.floor(sc / 60) + ':' + String(sc % 60).padStart(2, '0'); } }
   if (NET.mode !== 'solo') stepAvatars(dt);
   stepWeapon(dt); stepFx(dt); stepSheets(dt);
   { const a = dust.geometry.attributes.position.array; for (let i = 0; i < a.length; i += 3) { a[i] += Math.sin(t * 0.3 + i) * dt * 0.15; a[i + 1] += dt * 0.12; if (a[i + 1] > 9) a[i + 1] = 0; } dust.geometry.attributes.position.needsUpdate = true; }
@@ -1707,6 +1715,63 @@ function classTick(dt) {
   const rb = $('revBtn'); if (rb) rb.style.display = tgt && IS_TOUCH ? 'block' : 'none';
   const ab = $('abBtn'); if (ab) { ab.style.display = state.phase === 'play' ? 'flex' : 'none'; const c = CLS[state.cls] || CLS.assault; $('abName').textContent = c.ab; const t = state.abT > 0 ? Math.ceil(state.abT) + 's' : (state.drT > 0 ? 'ACTIVE' : 'READY'); if ($('abCd').textContent !== t) $('abCd').textContent = t; ab.classList.toggle('rdy', state.abT <= 0); }
 }
+function pvpShot(origin, dir, maxD) {
+  if (!isPvp()) return null; let best = null;
+  for (const pl of NET.players.values()) {
+    if (pl.pid === NET.pid || !pl.alive) continue;
+    const cx = pl.pos.x - origin.x, cy = (pl.pos.y - 0.75) - origin.y, cz = pl.pos.z - origin.z;
+    const t = cx * dir.x + cy * dir.y + cz * dir.z; if (t < 0.5 || t > maxD) continue;
+    const px = origin.x + dir.x * t, py = origin.y + dir.y * t, pz = origin.z + dir.z * t;
+    const d = Math.hypot(pl.pos.x - px, (pl.pos.y - 0.75) - py, pl.pos.z - pz); if (d > 0.85) continue;
+    if (!best || t < best.t) best = { pl, t, head: py > pl.pos.y - 0.35, point: new THREE.Vector3(px, py, pz) };
+  }
+  return best;
+}
+function pvpDamage(pv, dmg) {
+  hitMarker(pv.head); sfx(pv.head ? 'headshot' : 'hit', 0.6); spark(pv.point, 0xff7a3d, pv.head ? 9 : 5, 4); floatText(pv.point, Math.round(dmg) + (pv.head ? '!' : ''), pv.head ? 'h' : '');
+  const d = Math.round(dmg);
+  if (NET.mode === 'host') netTo(pv.pl.pid, { t: 'hurt', n: d, x: player.pos.x, z: player.pos.z, by: 0 });
+  else netSend({ t: 'phit', pid: pv.pl.pid, d, h: pv.head ? 1 : 0 });
+}
+function pvpDown() {
+  state.down = true; state.hp = 0; state.alive = false; setZoom(false); tc.fire = false; mouseDown = false; sfx('lose', 0.5);
+  const by = state.lastBy != null ? state.lastBy : null; state.lastBy = null;
+  say('ELIMINATED', 3, (by != null ? 'by ' + pvpName(by) + ' - ' : '') + 'Respawning...'); updateHud();
+  if (NET.mode === 'client') netSend({ t: 'pdead', by }); else pvpScore(by, 0);
+  state.respawnT = 3.5;
+}
+function pvpRespawn() {
+  if (state.over) return;
+  state.down = false; state.hp = state.maxHp; state.armor = 0; refillAmmo(); state.alive = state.phase === 'play';
+  player.pos.set(spawnX() + (Math.random() - 0.5) * 10, 1.7, spawnZ(NET.pid || 0) + (Math.random() - 0.5) * 10); player.vel.set(0, 0, 0);
+  say('BACK IN THE FIGHT', 1.6); sfx('powerup'); updateHud();
+}
+function pvpRows() {
+  const S = NET.pvp ? NET.pvp.sc : {}; const g = (p) => (S[p] || { k: 0, d: 0 });
+  const rows = [[0, NET.name || 'Host', settings.cls, g(0).k, g(0).d]];
+  for (const p of NET.players.values()) rows.push([p.pid, p.name, p.cls || 'assault', g(p.pid).k, g(p.pid).d]);
+  return rows;
+}
+function pvpTable(rows) {
+  if (!rows || !rows.length) return ''; const best = Math.max(...rows.map((r) => r[3]));
+  return '<table class="sb"><tr><th>Player</th><th>Class</th><th>Kills</th><th>Deaths</th></tr>' + rows.slice().sort((a, b) => b[3] - a[3]).map((r) => '<tr' + (r[3] === best && best > 0 ? ' class="mvp"' : '') + '><td>' + String(r[1]).replace(/[<>&]/g, '') + '</td><td>' + ((CLS[r[2]] || CLS.assault).n) + '</td><td>' + r[3] + '</td><td>' + r[4] + '</td></tr>').join('') + '</table>';
+}
+function pvpScore(k, v) {
+  if (!NET.pvp) NET.pvp = { end: performance.now() + 300000, target: 10, sc: {} };
+  const S = NET.pvp.sc; const g = (p) => (S[p] = S[p] || { k: 0, d: 0 });
+  g(v).d++; const ok = k != null && k !== v && (k === 0 || NET.players.has(k)); if (ok) g(k).k++;
+  const feed = ok ? pvpName(k) + ' eliminated ' + pvpName(v) : pvpName(v) + ' fell';
+  netBroadcast({ t: 'pscore', rows: pvpRows(), feed });
+  say(feed, 1.8); state.pk = g(0).k; updateHud();
+  if (ok && g(k).k >= NET.pvp.target) pvpEnd(k);
+}
+function pvpLeader() { let w = 0, bk = -1; for (const r of pvpRows()) if (r[3] > bk) { bk = r[3]; w = r[0]; } return w; }
+function pvpEnd(winnerPid) {
+  if (state.over) return; const rows = pvpRows(); const wname = pvpName(winnerPid).toUpperCase() + ' WINS';
+  netBroadcast({ t: 'over', pvp: 1, rows, wname, target: NET.pvp ? NET.pvp.target : 10 });
+  state.over = true; state.alive = false; state.phase = 'over'; state.respawnT = 0; setZoom(false); if (document.exitPointerLock) document.exitPointerLock(); tc.fire = false; mouseDown = false; setMusic(false); sfx('win');
+  showMenu(wname, 'PvP arena - first to ' + (NET.pvp ? NET.pvp.target : 10) + ' kills.<br>' + pvpTable(rows), 'BACK TO LOBBY', true);
+}
 function sbRows() { const rows = [[NET.name || 'Host', settings.cls, stat(0).k, stat(0).d, stat(0).r]]; for (const p of NET.players.values()) { const x = stat(p.pid); rows.push([p.name, p.cls || 'assault', x.k, x.d, x.r]); } return rows; }
 function sbTable(rows) {
   if (!rows || !rows.length) return ''; const best = Math.max(...rows.map((r) => r[3]));
@@ -1824,6 +1889,8 @@ function hostAccept(c) {
     else if (m.t === 'take') { const k = pickups.findIndex((p) => p.id === m.id); const pl = NET.players.get(pid); if (k >= 0 && pl && pl.pos.distanceTo(pickups[k].m.position) < 4.5) { const p = pickups[k]; netTo(pid, { t: 'give', k: p.kind, v: p.val }); scene.remove(p.m); pickups.splice(k, 1); } }
     else if (m.t === 'emo') { const pl = NET.players.get(pid); showEmo(pl ? pl.name : '', String(m.e).slice(0, 4)); netBroadcastExcept(pid, { t: 'emo', pid, e: String(m.e).slice(0, 4) }); }
     else if (m.t === 'ping') { const pl = NET.players.get(pid); const px = +m.x || 0, pz = +m.z || 0; showPing(px, pz, pl ? pl.name : '', pid); netBroadcastExcept(pid, { t: 'ping', pid, x: px, z: pz }); }
+    else if (m.t === 'phit') { const t2 = +m.pid; const sp = NET.players.get(pid); if ((t2 === 0 || NET.players.has(t2)) && isFinite(m.d)) { const dd = Math.min(Math.max(m.d, 0), 400), sx = sp ? sp.pos.x : 0, sz = sp ? sp.pos.z : 0; if (t2 === 0) { state.lastBy = pid; hurt(dd, new THREE.Vector3(sx, 0, sz)); } else netTo(t2, { t: 'hurt', n: dd, x: sx, z: sz, by: pid }); } }
+    else if (m.t === 'pdead') { pvpScore((m.by === undefined ? null : m.by), pid); }
     else if (m.t === 'ready') NET.ready.add(pid);
     else if (m.t === 'rev') { const t = +m.pid; if (t === 0 ? state.down : (NET.players.get(t) && !NET.players.get(t).alive)) hostRevive(t, pid); }
     else if (m.t === 'pulse') { healPulse(+m.x || 0, +m.z || 0, 40); netBroadcastExcept(pid, { t: 'pulse', x: m.x, z: m.z }); }
@@ -1862,13 +1929,14 @@ function hostSnapshot() {
   return { t: 's', w: state.wave, sc: state.score, ts: state.toSpawn + (state.bossPending ? 1 : 0), brk: state.waveBreak ? 1 : 0, en, bo, pk, pl };
 }
 function hostTick(dt) {
+  if (NET.pvp && NET.started && !state.over && performance.now() > NET.pvp.end) pvpEnd(pvpLeader());
   NET.snapT -= dt; if (NET.snapT <= 0 && NET.conns.size) { NET.snapT = 1 / (NET.conns.size > 8 ? 7 : NET.conns.size > 4 ? 10 : 15); netBroadcast(hostSnapshot()); }
   if (state.waveBreak) {
     NET.breakT -= dt; const all = NET.hostReady && [...NET.players.keys()].every((k) => NET.ready.has(k));
     if (NET.breakT <= 0 || all) { state.waveBreak = false; $('shop').style.display = 'none'; if (!state.down) { state.alive = true; state.phase = 'play'; if (!IS_TOUCH && renderer.domElement.requestPointerLock) renderer.domElement.requestPointerLock(); } startWave(); }
   }
-  if (NET.started && !state.over && state.down && NET.players.size && [...NET.players.values()].every((p) => !p.alive)) endGame(false);
-  else if (NET.started && !state.over && state.down && !NET.players.size) endGame(false);
+  if (!NET.pvp && NET.started && !state.over && state.down && NET.players.size && [...NET.players.values()].every((p) => !p.alive)) endGame(false);
+  else if (!NET.pvp && NET.started && !state.over && state.down && !NET.players.size) endGame(false);
 }
 // ---------- client ----------
 function joinRoom(code) {
@@ -1909,6 +1977,7 @@ function clientMsg(m) {
     case 'vl': (m.list || []).forEach((p) => voicePeer(p, 1)); break;
     case 'vfull': voiceFail('Voice is full (8 talkers max)'); break;
     case 'sig': voiceSig(m.from, m.d); break;
+    case 'pscore': { if (m.feed) say(m.feed, 1.8); const r = (m.rows || []).find((x) => x[0] === NET.pid); if (r) { state.pk = r[3]; updateHud(); } break; }
     case 'ping': { const p = NET.players.get(m.pid); showPing(+m.x || 0, +m.z || 0, m.pid === 0 ? 'Host' : (p ? p.name : ''), m.pid); break; }
     case 'mev': mevStart(m.k, m.pts); break;
     case 'emo': { const p = NET.players.get(m.pid); showEmo(m.pid === 0 ? 'Host' : (p ? p.name : ''), String(m.e).slice(0, 4)); break; }
@@ -1917,15 +1986,15 @@ function clientMsg(m) {
     case 'col': { const p = mkPlayer(m.pid); p.col = +m.col || 0; if (p.av) { scene.remove(p.av.root); p.av = null; } break; }
     case 'join': if (m.pid !== NET.pid) mkPlayer(m.pid, m.name); refreshLobby(); if (NET.started) say(m.name + ' joined', 2); break;
     case 'leave': { const p = NET.players.get(m.pid); if (p && p.av) scene.remove(p.av.root); NET.players.delete(m.pid); refreshLobby(); if (NET.started) say((m.name || 'A player') + ' left', 2); break; }
-    case 'start': if (NET.started) break; NET.started = true; NET.endless = !!m.e; NET.gm = m.gm || (m.e ? 'endless' : 'campaign'); $('menu').style.display = 'none'; resetGame(true); state.alive = true; state.phase = 'play'; setMusic(true); if (!IS_TOUCH && renderer.domElement.requestPointerLock) renderer.domElement.requestPointerLock(); say('CO-OP', 2, 'Click the screen if the mouse is not captured'); break;
+    case 'start': if (NET.started) break; NET.started = true; NET.endless = !!m.e; NET.gm = m.gm || (m.e ? 'endless' : 'campaign'); NET.pvpEnd = m.pt ? performance.now() + m.pt * 1000 : 0; state.pk = 0; state.lastBy = null; $('menu').style.display = 'none'; resetGame(true); state.alive = true; state.phase = 'play'; setMusic(true); if (!IS_TOUCH && renderer.domElement.requestPointerLock) renderer.domElement.requestPointerLock(); say('CO-OP', 2, 'Click the screen if the mouse is not captured'); break;
     case 'wv': { $('shop').style.display = 'none'; if (!state.down) { state.alive = true; state.phase = 'play'; } say(m.boss ? 'BOSS WAVE ' + m.w : 'WAVE ' + m.w + (m.ev ? ': ' + m.ev : ''), 2.4, m.boss ? bossSub(m.w) : (m.evs || 'Eliminate all drones')); sfx('wave'); break; }
     case 'bonus': state.coins += m.b; say('WAVE CLEARED', 2, '+' + m.b + ' coins'); sfx('wave', 0.6); updateHud(); break;
     case 'brk': revive(); openShop(); renderSb(m.rows); $('nextWave').textContent = 'READY'; break;
-    case 'hurt': if (state.alive || state.phase === 'play') hurt(m.n, new THREE.Vector3(m.x, 0, m.z)); break;
+    case 'hurt': state.lastBy = (m.by === undefined ? null : m.by); if (state.alive || state.phase === 'play') hurt(m.n, new THREE.Vector3(m.x, 0, m.z)); break;
     case 'give': applyPickup(m.k, m.v, player.pos.clone().setY(1)); updateHud(); break;
     case 'boom': { const b = barrels[m.i]; if (b) explode(b); break; }
     case 'fire': { const p = NET.players.get(m.pid); if (p) avatarFire(p, m.cur); break; }
-    case 'over': if (state.over) break; state.over = true; state.alive = false; state.phase = 'over'; setZoom(false); if (document.exitPointerLock) document.exitPointerLock(); setMusic(false); sfx(m.win ? 'win' : 'lose'); showMenu(m.win ? 'VICTORY' : 'YOU FELL', (m.win ? 'The team cleared all ' + maxWave() + ' waves.<br>' : 'The team fell on wave <b>' + m.w + '</b>.<br>') + 'Team score <b>' + m.sc + '</b><br><b>+' + awardCores(m.win, m.w, m.sc) + ' cores</b>' + sbTable(m.rows), 'BACK TO LOBBY', true); break;
+    case 'over': if (state.over) break; if (m.pvp) { state.over = true; state.alive = false; state.phase = 'over'; state.respawnT = 0; setZoom(false); if (document.exitPointerLock) document.exitPointerLock(); tc.fire = false; mouseDown = false; setMusic(false); sfx('win'); showMenu(m.wname || 'MATCH OVER', 'PvP arena - first to ' + (m.target || 10) + ' kills.<br>' + pvpTable(m.rows), 'BACK TO LOBBY', true); break; } state.over = true; state.alive = false; state.phase = 'over'; setZoom(false); if (document.exitPointerLock) document.exitPointerLock(); setMusic(false); sfx(m.win ? 'win' : 'lose'); showMenu(m.win ? 'VICTORY' : 'YOU FELL', (m.win ? 'The team cleared all ' + maxWave() + ' waves.<br>' : 'The team fell on wave <b>' + m.w + '</b>.<br>') + 'Team score <b>' + m.sc + '</b><br><b>+' + awardCores(m.win, m.w, m.sc) + ' cores</b>' + sbTable(m.rows), 'BACK TO LOBBY', true); break;
     case 's': applySnap(m); break;
   }
 }
@@ -2026,7 +2095,7 @@ $('copyLink').addEventListener('click', () => { const l = $('roomLink'); l.selec
 renderer.domElement.addEventListener('click', () => { if (NET.mode !== 'solo' && NET.started && state.phase === 'play' && state.alive && !IS_TOUCH && !locked && renderer.domElement.requestPointerLock) renderer.domElement.requestPointerLock(); });
 
 updateHud(); frame();
-window.__game = { spawnEnemy, MEV, mevStart, deployables, pauseGame, hurt, hostBreak, healPulse, useAbility, CLS, STATS, weapons, camera, net: NET, state, enemies, player, fire, barrels, switchTo, setZoom, keys, startWave, openShop, pickups, save, settings, endGame, pauseGame, spawnEnemy,
+window.__game = { spawnEnemy, MEV, mevStart, deployables, pauseGame, hurt, pvpScore, pvpDamage, pvpShot, pvpDown, pvpEnd, isPvp, hostBreak, healPulse, useAbility, CLS, STATS, weapons, camera, net: NET, state, enemies, player, fire, barrels, switchTo, setZoom, keys, startWave, openShop, pickups, save, settings, endGame, pauseGame, spawnEnemy,
   hurt, skipToWave(n) { enemies.splice(0).forEach((e) => { scene.remove(e.root); if (e.laser) scene.remove(e.laser); }); enemyMeshes.length = 0; state.wave = n - 1; state.toSpawn = 0; state.bossPending = false; state.waveClear = false; startWave(); },
   killAll() { enemies.filter((e) => !e.dead).forEach((e) => damageEnemy(e, 99999, false, e.root.position.clone().setY(1.2))); } };
 
