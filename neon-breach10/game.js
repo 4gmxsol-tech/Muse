@@ -20,7 +20,7 @@ const isPvp = () => (gameMode() === 'pvp' || gameMode() === 'teams') && NET.mode
 const isTeams = () => gameMode() === 'teams' && NET.mode !== 'solo';
 const pvpTeam = (pid) => (+pid) % 2;
 function pvpName(pid) { const p = NET.players.get(pid); if (p) return p.name + (pid === 0 ? ' (host)' : ''); return pid === 0 ? (NET.name || 'Host') + ' (host)' : '?'; }
-const isEndless = () => gameMode() === 'endless', isRush = () => gameMode() === 'rush', isDaily = () => gameMode() === 'daily';
+const isEndless = () => gameMode() === 'endless', isRush = () => gameMode() === 'rush', isDaily = () => gameMode() === 'daily', isStory = () => gameMode() === 'story';
 const MODE_N = { C: 'Campaign', E: 'Endless', R: 'Boss rush', D: 'Daily' };
 const dayKey = () => new Date().toISOString().slice(0, 10);
 function hashStr(t) { let h = 2166136261; for (let i = 0; i < t.length; i++) { h ^= t.charCodeAt(i); h = Math.imul(h, 16777619); } return h >>> 0; }
@@ -67,8 +67,16 @@ let CURSRC = 0; const STATS = new Map();
 const stat = (pid) => { let x = STATS.get(pid); if (!x) { x = { k: 0, d: 0, r: 0 }; STATS.set(pid, x); } return x; };
 const WEV = { cnt: 1, hp: 1, spd: 1, name: '' };
 const WAVE_EVENTS = { 3: { n: 'SWARM', sub: 'Extra drones incoming', cnt: 1.4 }, 6: { n: 'ARMORED', sub: 'Enemies take more punishment', hp: 1.4 }, 8: { n: 'BLITZ', sub: 'Enemies move faster', spd: 1.25 }, 11: { n: 'SWARM', sub: 'A huge group is coming', cnt: 1.5 }, 12: { n: 'ARMORED BLITZ', sub: 'Tough and fast', hp: 1.3, spd: 1.2 }, 13: { n: 'HORDE', sub: 'Survive the flood', cnt: 1.6 }, 14: { n: 'ELITE', sub: 'The last push', hp: 1.5, spd: 1.1 } };
-const bossTitle = (w) => (w >= 15 ? 'TITAN' : w >= 10 ? 'OVERLORD' : 'WARLORD');
-const bossSub = (w) => (w >= 15 ? 'The Titan has awakened' : w >= 10 ? 'The Overlord has arrived' : 'The Warlord is coming');
+const STAGES = [
+  { n: 'STAGE 1: THE BREACH', story: 'Drones pour through the rift. Hold the line.', boss: 'GATEKEEPER', bsub: 'The Gatekeeper guards the rift' },
+  { n: 'STAGE 2: NEON DISTRICT', story: 'The city fell in one night. Take it back block by block.', boss: 'WARDEN', bsub: 'The Warden patrols the ruins' },
+  { n: 'STAGE 3: THE FOUNDRY', story: 'They are built here. End the assembly line.', boss: 'OVERLORD', bsub: 'The Overlord has arrived' },
+  { n: 'STAGE 4: STORM GRID', story: 'The grid feeds the rift. Cut the power.', boss: 'TEMPEST', bsub: 'The Tempest rides the storm' },
+  { n: 'STAGE 5: CORE CHAMBER', story: 'The heart of the breach. Close it, whatever it takes.', boss: 'TITAN', bsub: 'The Titan has awakened' }
+];
+const stageOf = (w) => Math.max(0, Math.min(4, Math.ceil(w / 3) - 1));
+const bossTitle = (w) => (isStory() ? STAGES[stageOf(w)].boss : w >= 15 ? 'TITAN' : w >= 10 ? 'OVERLORD' : 'WARLORD');
+const bossSub = (w) => (isStory() ? STAGES[stageOf(w)].bsub : w >= 15 ? 'The Titan has awakened' : w >= 10 ? 'The Overlord has arrived' : 'The Warlord is coming');
 const ICE = { iceServers: [{ urls: 'stun:stun.l.google.com:19302' }, { urls: 'stun:stun1.l.google.com:19302' }, { urls: 'stun:global.stun.twilio.com:3478' }] };
 const NET = { voice: new Set(), mode: 'solo', peer: null, conns: new Map(), hostConn: null, pid: 0, name: '', room: '', players: new Map(), emap: new Map(), bmap: new Map(), nextId: 1, started: false, hostReady: false, ready: new Set(), breakT: 0, snapT: 0, posT: 0, count() { return this.mode === 'host' ? 1 + this.conns.size : this.mode === 'client' ? 1 + this.players.size : 1; } };
 const CUR = { t: null };
@@ -1322,12 +1330,14 @@ function setZoom(on) {
 
 // ---------- waves ----------
 let spawnT = 0;
-const isBossWave = (w) => w > 0 && (isRush() || w % 5 === 0);
+const isBossWave = (w) => w > 0 && (isRush() || (isStory() ? w % 3 === 0 : w % 5 === 0));
 const waveTotal = (w) => { if (isRush()) return 2 + Math.min(w, 8); const c = Math.min(w, 24); return isBossWave(w) ? 4 + c : 5 + c * 2; };
 function startWave() {
   if (isPvp()) { state.wave = 1; state.toSpawn = 0; state.bossPending = false; updateHud(); return; }
   state.wave++; const w = state.wave; const ev = evFor(w) || {}; WEV.cnt = ev.cnt || 1; WEV.hp = ev.hp || 1; WEV.spd = ev.spd || 1; WEV.name = ev.n || ''; if (isDaily()) { const mu = dailyCfg().mut; WEV.cnt *= mu.cnt || 1; WEV.hp *= mu.hp || 1; WEV.spd *= mu.spd || 1; } state.toSpawn = Math.round(waveTotal(w) * (diff().cnt || 1) * WEV.cnt * (1 + 0.6 * (Math.min(NET.count(), 8) - 1))); state.bossPending = isBossWave(w); state.betweenT = 0; state.waveClear = false;
-  say(isBossWave(w) ? 'BOSS WAVE ' + w : 'WAVE ' + w + (ev.n ? ': ' + ev.n : ''), 2.4, isBossWave(w) ? bossSub(w) : (ev.sub || 'Eliminate all drones')); sfx('wave'); updateHud(); spawnT = 0.6; netBroadcast({ t: 'wv', w, boss: isBossWave(w), ev: ev.n || '', evs: ev.sub || '' });
+  const stg = isStory() ? STAGES[stageOf(w)] : null; const stageStart = isStory() && w % 3 === 1;
+  if (stageStart) say(stg.n, 4, stg.story); else say(isBossWave(w) ? 'BOSS WAVE ' + w : 'WAVE ' + w + (ev.n ? ': ' + ev.n : ''), 2.4, isBossWave(w) ? bossSub(w) : (ev.sub || 'Eliminate all drones'));
+  sfx('wave'); updateHud(); spawnT = 0.6; netBroadcast({ t: 'wv', w, boss: isBossWave(w), ev: ev.n || '', evs: ev.sub || '', st: stageStart ? stg.n : '', ss: stageStart ? stg.story : '' });
 }
 function pickType(w) {
   if (NET.mode === 'solo' && w >= 3 && rnd() < 0.12) return 'drone';
@@ -1365,7 +1375,7 @@ function endGame(win) {
   if (state.over) return; if (NET.mode === 'host') netBroadcast({ t: 'over', win, w: state.wave, sc: state.score, rows: sbRows() }); state.over = true; state.alive = false; state.phase = 'over'; setZoom(false); if (document.exitPointerLock) document.exitPointerLock(); tc.fire = false; mouseDown = false; setMusic(false); sfx(win ? 'win' : 'lose');
   const newHi = state.score > save.hi; save.hi = Math.max(save.hi, state.score); save.bestWave = Math.max(save.bestWave, win ? MAX_WAVE : state.wave); save.kills += state.kills; save.games++; if (win) save.wins++; save.bestCombo = Math.max(save.bestCombo, state.bestCombo); if (win) { ACHX.win = 1; if (settings.diff === 'nightmare') ACHX.nm = 1; if (isDaily()) ACHX.daily = 1; if (isRush()) ACHX.rush = 1; } checkAch(); const _cores = awardCores(win, state.wave, state.score);
   const acc = state.shots ? Math.round(state.hits / state.shots * 100) : 0, mins = Math.floor(state.time / 60), secs = Math.floor(state.time % 60);
-  showMenu(win ? 'VICTORY' : 'YOU FELL', (win ? 'All ' + maxWave() + ' waves cleared.<br>' : 'Reached wave <b>' + state.wave + '</b>.<br>') + 'Score <b>' + state.score + '</b>' + (newHi ? ' (new high score!)' : '') + ' &middot; Kills <b>' + state.kills + '</b> &middot; Headshots <b>' + state.headshots + '</b><br>Accuracy <b>' + acc + '%</b> &middot; Best combo <b>' + state.bestCombo + '</b> &middot; Time <b>' + mins + ':' + String(secs).padStart(2, '0') + '</b> &middot; ' + settings.diff.toUpperCase() + (isEndless() ? ' &middot; ENDLESS' : '') + '<br><b>+' + _cores + ' cores</b>' + (NET.mode === 'host' ? sbTable(sbRows()) : ''), 'PLAY AGAIN', true);
+  showMenu(win ? (isStory() ? 'CAMPAIGN COMPLETE' : 'VICTORY') : 'YOU FELL', (win ? (isStory() ? 'The breach is closed. All five stages cleared.<br>' : 'All ' + maxWave() + ' waves cleared.<br>') : 'Reached wave <b>' + state.wave + '</b>.<br>') + 'Score <b>' + state.score + '</b>' + (newHi ? ' (new high score!)' : '') + ' &middot; Kills <b>' + state.kills + '</b> &middot; Headshots <b>' + state.headshots + '</b><br>Accuracy <b>' + acc + '%</b> &middot; Best combo <b>' + state.bestCombo + '</b> &middot; Time <b>' + mins + ':' + String(secs).padStart(2, '0') + '</b> &middot; ' + settings.diff.toUpperCase() + (isEndless() ? ' &middot; ENDLESS' : '') + '<br><b>+' + _cores + ' cores</b>' + (NET.mode === 'host' ? sbTable(sbRows()) : ''), 'PLAY AGAIN', true);
 }
 function pauseGame() { if (NET.mode !== 'solo') return; if (state.phase !== 'play' || !state.alive) return; state.alive = false; state.phase = 'paused'; setZoom(false); tc.fire = false; mouseDown = false; if (document.exitPointerLock) document.exitPointerLock(); showMenu('PAUSED', 'Settings apply right away. Difficulty applies to the next run.', 'RESUME', false); }
 function resetGame(noWave) {
@@ -2010,14 +2020,14 @@ function clientMsg(m) {
     case 'join': if (m.pid !== NET.pid) mkPlayer(m.pid, m.name); refreshLobby(); if (NET.started) say(m.name + ' joined', 2); break;
     case 'leave': { const p = NET.players.get(m.pid); if (p && p.av) scene.remove(p.av.root); NET.players.delete(m.pid); refreshLobby(); if (NET.started) say((m.name || 'A player') + ' left', 2); break; }
     case 'start': if (NET.started) break; NET.started = true; NET.endless = !!m.e; NET.gm = m.gm || (m.e ? 'endless' : 'campaign'); NET.pvpEnd = m.pt ? performance.now() + m.pt * 1000 : 0; state.pk = 0; state.lastBy = null; $('menu').style.display = 'none'; resetGame(true); state.alive = true; state.phase = 'play'; setMusic(true); if (!IS_TOUCH && renderer.domElement.requestPointerLock) renderer.domElement.requestPointerLock(); say('CO-OP', 2, 'Click the screen if the mouse is not captured'); break;
-    case 'wv': { $('shop').style.display = 'none'; if (!state.down) { state.alive = true; state.phase = 'play'; } say(m.boss ? 'BOSS WAVE ' + m.w : 'WAVE ' + m.w + (m.ev ? ': ' + m.ev : ''), 2.4, m.boss ? bossSub(m.w) : (m.evs || 'Eliminate all drones')); sfx('wave'); break; }
+    case 'wv': { $('shop').style.display = 'none'; if (!state.down) { state.alive = true; state.phase = 'play'; } if (m.st) say(m.st, 4, m.ss || ''); else say(m.boss ? 'BOSS WAVE ' + m.w : 'WAVE ' + m.w + (m.ev ? ': ' + m.ev : ''), 2.4, m.boss ? bossSub(m.w) : (m.evs || 'Eliminate all drones')); sfx('wave'); break; }
     case 'bonus': state.coins += m.b; say('WAVE CLEARED', 2, '+' + m.b + ' coins'); sfx('wave', 0.6); updateHud(); break;
     case 'brk': revive(); openShop(); renderSb(m.rows); $('nextWave').textContent = 'READY'; break;
     case 'hurt': state.lastBy = (m.by === undefined ? null : m.by); if (state.alive || state.phase === 'play') hurt(m.n, new THREE.Vector3(m.x, 0, m.z)); break;
     case 'give': applyPickup(m.k, m.v, player.pos.clone().setY(1)); updateHud(); break;
     case 'boom': { const b = barrels[m.i]; if (b) explode(b); break; }
     case 'fire': { const p = NET.players.get(m.pid); if (p) avatarFire(p, m.cur); break; }
-    case 'over': if (state.over) break; if (m.pvp) { state.over = true; state.alive = false; state.phase = 'over'; state.respawnT = 0; setZoom(false); if (document.exitPointerLock) document.exitPointerLock(); tc.fire = false; mouseDown = false; setMusic(false); sfx('win'); showMenu(m.wname || 'MATCH OVER', 'PvP arena - first to ' + (m.target || 10) + ' kills.<br>' + pvpTable(m.rows), 'BACK TO LOBBY', true); break; } state.over = true; state.alive = false; state.phase = 'over'; setZoom(false); if (document.exitPointerLock) document.exitPointerLock(); setMusic(false); sfx(m.win ? 'win' : 'lose'); showMenu(m.win ? 'VICTORY' : 'YOU FELL', (m.win ? 'The team cleared all ' + maxWave() + ' waves.<br>' : 'The team fell on wave <b>' + m.w + '</b>.<br>') + 'Team score <b>' + m.sc + '</b><br><b>+' + awardCores(m.win, m.w, m.sc) + ' cores</b>' + sbTable(m.rows), 'BACK TO LOBBY', true); break;
+    case 'over': if (state.over) break; if (m.pvp) { state.over = true; state.alive = false; state.phase = 'over'; state.respawnT = 0; setZoom(false); if (document.exitPointerLock) document.exitPointerLock(); tc.fire = false; mouseDown = false; setMusic(false); sfx('win'); showMenu(m.wname || 'MATCH OVER', 'PvP arena - first to ' + (m.target || 10) + ' kills.<br>' + pvpTable(m.rows), 'BACK TO LOBBY', true); break; } state.over = true; state.alive = false; state.phase = 'over'; setZoom(false); if (document.exitPointerLock) document.exitPointerLock(); setMusic(false); sfx(m.win ? 'win' : 'lose'); showMenu(m.win ? (isStory() ? 'CAMPAIGN COMPLETE' : 'VICTORY') : 'YOU FELL', (m.win ? (isStory() ? 'The breach is closed. The team cleared all five stages.<br>' : 'The team cleared all ' + maxWave() + ' waves.<br>') : 'The team fell on wave <b>' + m.w + '</b>.<br>') + 'Team score <b>' + m.sc + '</b><br><b>+' + awardCores(m.win, m.w, m.sc) + ' cores</b>' + sbTable(m.rows), 'BACK TO LOBBY', true); break;
     case 's': applySnap(m); break;
   }
 }
