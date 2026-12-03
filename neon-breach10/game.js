@@ -20,7 +20,7 @@ const isPvp = () => (gameMode() === 'pvp' || gameMode() === 'teams') && NET.mode
 const isTeams = () => gameMode() === 'teams' && NET.mode !== 'solo';
 const pvpTeam = (pid) => (+pid) % 2;
 function pvpName(pid) { const p = NET.players.get(pid); if (p) return p.name + (pid === 0 ? ' (host)' : ''); return pid === 0 ? (NET.name || 'Host') + ' (host)' : '?'; }
-const isEndless = () => gameMode() === 'endless', isRush = () => gameMode() === 'rush', isDaily = () => gameMode() === 'daily', isStory = () => gameMode() === 'story';
+const isEndless = () => gameMode() === 'endless', isRush = () => gameMode() === 'rush', isDaily = () => gameMode() === 'daily', isStory = () => gameMode() === 'story', isDefense = () => gameMode() === 'defense';
 const MODE_N = { C: 'Campaign', E: 'Endless', R: 'Boss rush', D: 'Daily' };
 const dayKey = () => new Date().toISOString().slice(0, 10);
 function hashStr(t) { let h = 2166136261; for (let i = 0; i < t.length; i++) { h ^= t.charCodeAt(i); h = Math.imul(h, 16777619); } return h >>> 0; }
@@ -51,7 +51,7 @@ const COLS = [{ id: 'default', n: 'Team color', hex: 0 }, { id: 'crimson', n: 'C
 const SKINS = [{ id: 'stock', n: 'Stock' }, { id: 'tint', n: 'Color tint', ach: 'first_blood' }, { id: 'gold', n: 'Gold plated', ach: 'wave10' }, { id: 'neon', n: 'Neon glow', ach: 'victor' }];
 const hasAch = (a) => !a || !!save.meta.ach[a];
 const colHex = (id) => { const c = COLS.find((x) => x.id === id); return c && c.hex && hasAch(c.ach) ? c.hex : 0; };
-const maxWave = () => (isEndless() ? 1e9 : isRush() ? 8 : isDaily() ? 10 : MAX_WAVE);
+const maxWave = () => (isEndless() ? 1e9 : isRush() ? 8 : isDaily() || isDefense() ? 10 : MAX_WAVE);
 const evFor = (w) => WAVE_EVENTS[w];
 const CLS = {
   assault: { n: 'Assault', d: 'Balanced. Ability FRENZY: 6s of fast fire and movement.', ab: 'FRENZY', hp: 0, dmg: 1, spd: 1 },
@@ -859,6 +859,7 @@ function bombBlast(e) {
   playSheet(boomSheet, pos, 4.2, 22, THREE.NormalBlending); spark(pos, 0xffa14a, 22, 8); sfx('boom', 0.8); boomLight.position.copy(pos); boomT = 0.35; player.shake = Math.max(player.shake, 0.35);
   const dmgAt = (p) => { const d = Math.hypot(p.x - pos.x, p.z - pos.z); return d < 4.5 ? 38 * diff().dmg * (1 - 0.6 * d / 4.5) : 0; };
   if (!state.down) { const n = dmgAt(player.pos); if (n > 0) hurt(n, pos); }
+  if (isDefense() && NET.mode !== 'client') { const n = dmgAt(CORE.pos); if (n > 0) hurtCore(n, pos); }
   if (NET.mode === 'host') for (const pl of NET.players.values()) { if (!pl.alive) continue; const n = dmgAt(pl.pos); if (n > 0) netTo(pl.pid, { t: 'hurt', n, x: pos.x, z: pos.z }); }
 }
 function enemyShoot(e, ang = 0, spd = 17, spread = 0.06, aimAt = null, dmgBase = null) {
@@ -1086,6 +1087,7 @@ function updateHud() {
   const m = comboMult(); $('combo').innerHTML = state.combo >= 2 ? I('flame') + ' x' + m + ' (' + state.combo + ')' : ''; $('combobar').firstElementChild.style.width = state.combo >= 2 ? (state.comboT / 4 * 100) + '%' : '0';
   const a = state.ammo[state.cur]; $('pw').innerHTML = (state.rageT > 0 ? '<b class="r">' + I('rage') + ' ' + Math.ceil(state.rageT) + '</b>' : '') + (state.hasteT > 0 ? '<b class="h">' + I('bolt') + ' ' + Math.ceil(state.hasteT) + '</b>' : ''); $('ammo').textContent = a.mag; $('res').textContent = a.res; $('wname').innerHTML = I(WICON[state.cur] || 'gun') + '<span class="t">' + (SHORT[state.cur] || '') + '</span>' + (state.reloadT > 0 ? ' ' + I('reload') : '');
   $('wl').innerHTML = ORDER.map((k, i) => `<span data-k="${k}" class="${k === state.cur ? 'on' : ''} ${state.unlocked[k] ? '' : 'lock'}"><kbd>${i + 1}</kbd>${I(WICON[k])}<small class="t">${SHORT[k]}</small></span>`).join('');
+  { const cb = $('corebar'); if (cb) { const on = isDefense(); cb.style.display = on ? 'block' : 'none'; if (on) { cb.querySelector('.bar i').style.width = Math.max(0, state.coreHp / state.coreMax * 100) + '%'; cb.querySelector('.sm').textContent = 'CORE ' + Math.max(0, Math.ceil(state.coreHp)) + ' / ' + state.coreMax; } } }
   $('hpbar').classList.toggle('low', state.hp < state.maxHp * 0.35); document.body.classList.toggle('lowhp', state.hp > 0 && state.hp < state.maxHp * 0.3 && state.phase === 'play');
 }
 function hitMarker(head) { const h = $('hit'); h.style.opacity = 1; h.style.borderColor = head ? '#ffd23f' : '#ff4d4d'; hitT = 0.15; }
@@ -1163,8 +1165,10 @@ function renderShop() {
 function openShop() {
   state.phase = 'shop'; state.alive = false; if (NET.mode === 'solo') $('nextWave').textContent = 'START NEXT WAVE'; setZoom(false); if (document.exitPointerLock) document.exitPointerLock(); tc.fire = false; mouseDown = false;
   $('shopTitle').textContent = 'Wave ' + state.wave + ' cleared. Next: wave ' + (state.wave + 1) + (isBossWave(state.wave + 1) ? ' (BOSS)' : '') + (evFor(state.wave + 1) ? ' - ' + evFor(state.wave + 1).n : '') + '.';
-  $('abBtn').style.display = 'none'; if (NET.mode === 'solo') $('sbBox').innerHTML = ''; state.hp = Math.min(state.maxHp, state.hp + 15); updateHud(); renderShop(); $('shop').style.display = 'grid';
+  $('abBtn').style.display = 'none'; if (NET.mode === 'solo') $('sbBox').innerHTML = ''; state.hp = Math.min(state.maxHp, state.hp + 15); $('repairCore').style.display = isDefense() ? '' : 'none'; coreShopTxt(); updateHud(); renderShop(); $('shop').style.display = 'grid';
 }
+$('repairCore').addEventListener('click', () => { if (!isDefense() || state.coreHp >= state.coreMax) return; if (state.coins < 100) { say('Need 100 coins', 1.2); sfx('deny', 0.5); return; } state.coins -= 100; state.coreHp = Math.min(state.coreMax, state.coreHp + 200); sfx('powerup'); updateHud(); coreShopTxt(); renderShop(); });
+function coreShopTxt() { const el = $('coreShop'); if (el) el.textContent = isDefense() ? 'Core integrity: ' + Math.max(0, Math.ceil(state.coreHp)) + ' / ' + state.coreMax : ''; }
 $('nextWave').addEventListener('click', () => { audioInit(); if (AC && AC.state === 'suspended') AC.resume(); $('shop').style.display = 'none'; state.alive = !state.down; state.phase = 'play'; if (!IS_TOUCH && renderer.domElement.requestPointerLock) renderer.domElement.requestPointerLock(); if (NET.mode === 'solo') startWave(); else if (NET.mode === 'client') netSend({ t: 'ready' }); else NET.hostReady = true; });
 
 // ---------- shooting ----------
@@ -1353,6 +1357,7 @@ function spawnEnemy(type) {
 function onKill(e, head) {
   if (e.type === 'boss') ACHX.boss = 1;
   state.kills++; state.combo++; state.comboT = 4; state.bestCombo = Math.max(state.bestCombo, state.combo); if (head) state.headshots++;
+  if (!isPvp() && !isTeams()) { state.hp = Math.min(state.maxHp, state.hp + state.maxHp * 0.02); const _a = state.ammo[state.cur]; if (_a) _a.res += 4; }
   const pts = Math.round(e.T.score * (head ? 1.5 : 1) * comboMult()); state.score += pts;
   floatText(e.root.position.clone().setY(2.2 * e.scale), '+' + pts + (comboMult() > 1 ? ' x' + comboMult() : ''), 'k'); if (state.combo > 1 && state.combo % 3 === 0) sfx('combo');
   if (state.combo === 5) { state.hp = Math.min(state.maxHp, state.hp + 25); say('STREAK x5', 1.4, '+25 health'); sfx('powerup', 0.6); }
@@ -1375,7 +1380,7 @@ function endGame(win) {
   if (state.over) return; if (NET.mode === 'host') netBroadcast({ t: 'over', win, w: state.wave, sc: state.score, rows: sbRows() }); state.over = true; state.alive = false; state.phase = 'over'; setZoom(false); if (document.exitPointerLock) document.exitPointerLock(); tc.fire = false; mouseDown = false; setMusic(false); sfx(win ? 'win' : 'lose');
   const newHi = state.score > save.hi; save.hi = Math.max(save.hi, state.score); save.bestWave = Math.max(save.bestWave, win ? MAX_WAVE : state.wave); save.kills += state.kills; save.games++; if (win) save.wins++; save.bestCombo = Math.max(save.bestCombo, state.bestCombo); if (win) { ACHX.win = 1; if (settings.diff === 'nightmare') ACHX.nm = 1; if (isDaily()) ACHX.daily = 1; if (isRush()) ACHX.rush = 1; } checkAch(); const _cores = awardCores(win, state.wave, state.score);
   const acc = state.shots ? Math.round(state.hits / state.shots * 100) : 0, mins = Math.floor(state.time / 60), secs = Math.floor(state.time % 60);
-  showMenu(win ? (isStory() ? 'CAMPAIGN COMPLETE' : 'VICTORY') : 'YOU FELL', (win ? (isStory() ? 'The breach is closed. All five stages cleared.<br>' : 'All ' + maxWave() + ' waves cleared.<br>') : 'Reached wave <b>' + state.wave + '</b>.<br>') + 'Score <b>' + state.score + '</b>' + (newHi ? ' (new high score!)' : '') + ' &middot; Kills <b>' + state.kills + '</b> &middot; Headshots <b>' + state.headshots + '</b><br>Accuracy <b>' + acc + '%</b> &middot; Best combo <b>' + state.bestCombo + '</b> &middot; Time <b>' + mins + ':' + String(secs).padStart(2, '0') + '</b> &middot; ' + settings.diff.toUpperCase() + (isEndless() ? ' &middot; ENDLESS' : '') + '<br><b>+' + _cores + ' cores</b>' + (NET.mode === 'host' ? sbTable(sbRows()) : ''), 'PLAY AGAIN', true);
+  showMenu(win ? (isStory() ? 'CAMPAIGN COMPLETE' : isDefense() ? 'BASE HELD' : 'VICTORY') : (isDefense() && state.coreHp <= 0 ? 'CORE DESTROYED' : 'YOU FELL'), (win ? (isStory() ? 'The breach is closed. All five stages cleared.<br>' : 'All ' + maxWave() + ' waves cleared.<br>') : 'Reached wave <b>' + state.wave + '</b>.<br>') + 'Score <b>' + state.score + '</b>' + (newHi ? ' (new high score!)' : '') + ' &middot; Kills <b>' + state.kills + '</b> &middot; Headshots <b>' + state.headshots + '</b><br>Accuracy <b>' + acc + '%</b> &middot; Best combo <b>' + state.bestCombo + '</b> &middot; Time <b>' + mins + ':' + String(secs).padStart(2, '0') + '</b> &middot; ' + settings.diff.toUpperCase() + (isEndless() ? ' &middot; ENDLESS' : '') + '<br><b>+' + _cores + ' cores</b>' + (NET.mode === 'host' ? sbTable(sbRows()) : ''), 'PLAY AGAIN', true);
 }
 function pauseGame() { if (NET.mode !== 'solo') return; if (state.phase !== 'play' || !state.alive) return; state.alive = false; state.phase = 'paused'; setZoom(false); tc.fire = false; mouseDown = false; if (document.exitPointerLock) document.exitPointerLock(); showMenu('PAUSED', 'Settings apply right away. Difficulty applies to the next run.', 'RESUME', false); }
 function resetGame(noWave) {
@@ -1383,6 +1388,7 @@ function resetGame(noWave) {
   enemies.splice(0).forEach((e) => { scene.remove(e.root); if (e.laser) scene.remove(e.laser); }); enemyMeshes.length = 0; bolts.splice(0).forEach((b) => scene.remove(b.m)); pickups.splice(0).forEach((p) => scene.remove(p.m));
   for (const b of barrels) { if (b.dead) { b.dead = false; b.hp = 30; scene.add(b.grp); solids.push(b.mesh); b.mesh.userData.barrel = b; } }
   Object.assign(state, { hp: 100, maxHp: 100, armor: 0, coins: 0, score: 0, wave: 0, cur: 'rifle', kills: 0, over: false, fireT: 0, reloadT: 0, switchT: 0, combo: 0, comboT: 0, bestCombo: 0, dmgLvl: 0, hpLvl: 0, rateLvl: 0, time: 0, shots: 0, hits: 0, headshots: 0, bossPending: false, toSpawn: 0, waveClear: false, betweenT: 0, unlocked: { pistol: true, rifle: true, smg: false, shotgun: false, sniper: false, gl: false, flame: false }, rageT: 0, hasteT: 0 });
+  state.coreMax = 600; state.coreHp = 600; buildCore();
   { const cl = CLS[settings.cls] || CLS.assault, P = save.meta.perm; state.cls = CLS[settings.cls] ? settings.cls : 'assault'; state.maxHp = 100 + 10 * P.hp + cl.hp; state.hp = state.maxHp; state.armor = cl.armor || 0; if (cl.sniper) state.unlocked.sniper = true; (cl.kit || []).forEach((k) => { state.unlocked[k] = true; }); state.cloakT = 0; state.abT = 0; state.drT = 0; state.revT = 0; STATS.clear(); _rs = dailyCfg().seed; }
   state.down = false; state.waveBreak = false; refillAmmo(); player.pos.set(spawnX(), 1.7, spawnZ(NET.pid || 0)); player.yaw = 0; player.pitch = 0; player.vel.set(0, 0, 0); showWeapon(); $('bossbar').style.display = 'none'; updateHud(); if (!noWave) startWave();
 }
@@ -1526,6 +1532,7 @@ function stepBolts(dt) {
     const b = bolts[i]; b.m.position.addScaledVector(b.v, dt); b.life -= dt; let kill = b.life <= 0;
     if (!kill && !state.down && b.m.position.distanceTo(camera.position) < 0.7) { hurt(b.dmg || 8, b.src); kill = true; spark(b.m.position, 0xff8a3d, 6, 4); }
     if (!kill && NET.mode === 'host') for (const pl of NET.players.values()) { if (pl.alive && pl.pos.distanceTo(b.m.position) < 0.9) { netTo(pl.pid, { t: 'hurt', n: b.dmg || 8, x: b.src.x, z: b.src.z }); kill = true; spark(b.m.position, 0xff8a3d, 6, 4); break; } }
+    if (!kill && isDefense() && state.coreHp > 0 && b.m.position.distanceTo(CORE.pos) < 1.6) { hurtCore(b.dmg || 8, b.src); kill = true; spark(b.m.position, 0x40e0ff, 6, 4); }
     if (!kill) {
       if (b.m.position.y < 0.05 || Math.abs(b.m.position.x) > R || Math.abs(b.m.position.z) > R) kill = true;
       for (const c of colliders) if (b.m.position.y < c.h && b.m.position.x > c.minX && b.m.position.x < c.maxX && b.m.position.z > c.minZ && b.m.position.z < c.maxZ) { kill = true; break; }
@@ -1631,6 +1638,7 @@ function frame() {
   lavaMat.emissiveIntensity = 1.1 + Math.sin(t * 2.2) * 0.25;
   { const sp = Math.hypot(player.vel.x, player.vel.z); const k = 1 + Math.min(0.6, sp * 0.045) + weaponKick * 0.35; $('cross').style.transform = 'scale(' + k.toFixed(2) + ')'; }
   hudT -= dt; if (hudT <= 0) { updateHud(); hudT = 0.2; }
+  if (CORE.grp && CORE.grp.visible) { CORE.inner.rotation.y += dt * 0.8; CORE.flash = Math.max(0, CORE.flash - dt); CORE.mat.emissiveIntensity = 0.8 + Math.sin(t * 3) * 0.25 + CORE.flash * 4; }
   if (WX.grp.visible) WX.upd(dt); reflRender(); drawRadar(); if (NET.mode !== 'client') updateDeployables(dt); mevTick(dt); renderer.render(scene, camera);
 }
 // =====================================================================
@@ -1944,13 +1952,29 @@ function goDown() {
   state.down = true; state.hp = 0; state.alive = false; setZoom(false); tc.fire = false; mouseDown = false; sfx('lose', 0.5);
   say('YOU ARE DOWN', 4, 'A teammate can revive you, or wait for the wave to end'); updateHud();
 }
+const CORE = { pos: new THREE.Vector3(0, 1.0, 0), grp: null, flash: 0, mat: null, inner: null };
+function buildCore() {
+  if (CORE.grp) { CORE.grp.visible = isDefense(); return; }
+  const g = new THREE.Group();
+  const base = new THREE.Mesh(new THREE.CylinderGeometry(1.6, 2, 0.5, 8), new THREE.MeshStandardMaterial({ color: 0x2a2438, roughness: 0.6 })); base.position.y = 0.25; g.add(base);
+  const m = new THREE.Mesh(new THREE.OctahedronGeometry(0.9), new THREE.MeshStandardMaterial({ color: 0x66e0ff, emissive: 0x2288ff, emissiveIntensity: 0.8, roughness: 0.2, metalness: 0.4 })); m.position.y = 1.7; g.add(m); CORE.mat = m.material; CORE.inner = m;
+  const ring = new THREE.Mesh(new THREE.TorusGeometry(2.2, 0.06, 8, 40), new THREE.MeshBasicMaterial({ color: 0x40e0ff, transparent: true, opacity: 0.5 })); ring.rotation.x = Math.PI / 2; ring.position.y = 0.12; g.add(ring);
+  const lt = new THREE.PointLight(0x40c8ff, 12, 18); lt.position.y = 2.4; g.add(lt);
+  g.visible = isDefense(); scene.add(g); CORE.grp = g;
+}
+function hurtCore(n, src) {
+  if (state.coreHp <= 0 || NET.mode === 'client') return;
+  state.coreHp -= n; CORE.flash = 0.5; spark(CORE.pos.clone().setY(1.4), 0x40e0ff, 6, 4); sfx('hurt', 0.4); updateHud();
+  if (state.coreHp <= 0) { state.coreHp = 0; spark(CORE.pos.clone().setY(1.7), 0x40e0ff, 40, 10); sfx('lose'); endGame(false); }
+}
 function pickTarget(ref) {
   const c = []; if (!state.down && state.hp > 0) c.push({ local: true, pos: player.pos, pid: 0 });
   for (const pl of NET.players.values()) if (pl.alive) c.push({ local: false, pos: pl.pos, pid: pl.pid });
+  if (isDefense() && state.coreHp > 0) c.push({ core: true, pos: CORE.pos, pid: -1 });
   if (!c.length) return { local: true, pos: player.pos, pid: 0 };
   let best = c[0], bd = 1e9; for (const t of c) { const d = Math.hypot(t.pos.x - ref.x, t.pos.z - ref.z); if (d < bd) { bd = d; best = t; } } return best;
 }
-function hurtT(n, src) { if (!CUR.t || CUR.t.local) hurt(n, src); else netTo(CUR.t.pid, { t: 'hurt', n, x: src.x, z: src.z }); }
+function hurtT(n, src) { if (!CUR.t || CUR.t.local) hurt(n, src); else if (CUR.t.core) hurtCore(n, src); else netTo(CUR.t.pid, { t: 'hurt', n, x: src.x, z: src.z }); }
 function tgtEye() { return (CUR.t && !CUR.t.local) ? CUR.t.pos.clone() : camera.position.clone(); }
 function hostSnapshot() {
   const en = enemies.filter((e) => e.id != null).map((e) => [e.id, TYPE_NAMES.indexOf(e.type), r2(e.root.position.x), r2(e.root.position.z), r2(e.root.rotation.y), e.anim ? Math.max(0, ANIMS.indexOf(e.anim.cur)) : 0, Math.max(0, r2(e.hp / e.maxHp)), e.dead ? 1 : 0, (e.flash > 0 ? 1 : 0) | (e.anim && e.anim.flashT > 0 ? 2 : 0) | (e.shield > 0 ? 4 : 0) | (e.aiming ? 8 : 0)]);
@@ -1959,7 +1983,7 @@ function hostSnapshot() {
   const mv = Math.hypot(player.vel.x, player.vel.z) > 0.5 ? 1 : 0;
   const pl = [[0, r2(player.pos.x), r2(player.pos.y), r2(player.pos.z), r2(player.yaw), r2(player.pitch), Math.round(state.hp), state.down ? 0 : 1, mv, state.cur]];
   for (const p of NET.players.values()) pl.push([p.pid, r2(p.pos.x), r2(p.pos.y), r2(p.pos.z), r2(p.yaw), r2(p.pitch), Math.round(p.hp), p.alive ? 1 : 0, p.mv, p.cur]);
-  return { t: 's', w: state.wave, sc: state.score, ts: state.toSpawn + (state.bossPending ? 1 : 0), brk: state.waveBreak ? 1 : 0, en, bo, pk, pl };
+  return { t: 's', w: state.wave, sc: state.score, ts: state.toSpawn + (state.bossPending ? 1 : 0), brk: state.waveBreak ? 1 : 0, ch: isDefense() ? Math.round(state.coreHp) : -1, en, bo, pk, pl };
 }
 function hostTick(dt) {
   if (NET.pvp && NET.started && !state.over && performance.now() > NET.pvp.end) { const L = pvpLeader(); if (L.team != null) pvpEnd(null, L.team); else pvpEnd(L.pid); }
@@ -2038,6 +2062,7 @@ function clientKill(e) {
 function removeEnemy(e) { scene.remove(e.root); if (e.laser) scene.remove(e.laser); e.root.traverse((o) => { if (o.isMesh) { const k = enemyMeshes.indexOf(o); if (k >= 0) enemyMeshes.splice(k, 1); } }); const k = enemies.indexOf(e); if (k >= 0) enemies.splice(k, 1); NET.emap.delete(e.id); }
 function applySnap(s) {
   state.wave = s.w; state.score = s.sc; state.toSpawn = s.ts;
+  if (s.ch != null && s.ch >= 0) { state.coreHp = s.ch; updateHud(); }
   const seen = new Set();
   for (const r of s.en) {
     const id = r[0]; seen.add(id); let e = NET.emap.get(id);
