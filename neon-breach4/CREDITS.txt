@@ -1,0 +1,2 @@
+Enemy model + skeletal animations: "RobotExpressive" by Tomas Laulhe (quaternius.com), CC0 1.0 public domain.
+Via three.js examples (modified by Don McCurdy). three.js: MIT license (lib/LICENSE-three).
