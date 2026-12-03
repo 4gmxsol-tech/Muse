@@ -1350,8 +1350,13 @@ function onKill(e, head) {
   else if (state.combo === 15) { say('STREAK x15', 1.6, 'AIRSTRIKE'); sfx('boss', 0.6); enemies.forEach((o, i) => { if (o.dead || o === e) return; const sx = o.root.position.x, sz = o.root.position.z; setTimeout(() => { if (state.over) return; mevBlast({ x: sx, z: sz }); }, 300 + i * 150); }); }
   dropLoot(e); if (e.type === 'boss') { say('BOSS DEFEATED', 2.6, 'Big coin drop'); sfx('win', 0.8); }
 }
+function shareText() {
+  const mins = Math.floor(state.time / 60), secs = Math.floor(state.time % 60);
+  const res = state.over && state.wave >= maxWave() && !isEndless() ? 'cleared all ' + maxWave() + ' waves' : 'reached wave ' + state.wave;
+  return 'Neon Breach 10 - I ' + res + ' on ' + MAP + ' (' + gameMode() + ', ' + settings.diff + ') with score ' + state.score + ', ' + state.kills + ' kills, best combo ' + state.bestCombo + ', in ' + mins + ':' + String(secs).padStart(2, '0') + '. Play: ' + location.origin + location.pathname;
+}
 function showMenu(title, text, btn, fresh) {
-  $('mp').style.display = (fresh && NET.mode === 'solo') ? 'block' : 'none'; $('mTitle').textContent = title; $('play').style.display = ''; $('mText').innerHTML = text; $('play').innerHTML = I('play') + '<span class="t"> ' + ((NET.mode !== 'solo' && state.over) ? 'BACK TO LOBBY' : btn) + '</span>'; $('diffRow').style.display = fresh ? 'block' : 'none';
+  $('mp').style.display = (fresh && NET.mode === 'solo') ? 'block' : 'none'; $('mTitle').textContent = title; $('play').style.display = ''; $('mText').innerHTML = text; $('play').innerHTML = I('play') + '<span class="t"> ' + ((NET.mode !== 'solo' && state.over) ? 'BACK TO LOBBY' : btn) + '</span>'; $('shareBtn').style.display = state.over ? '' : 'none'; $('diffRow').style.display = fresh ? 'block' : 'none';
   $('abBtn').style.display = 'none'; $('revP').style.display = 'none'; $('revBtn').style.display = 'none';
   renderMeta(); $('mStats').textContent = 'High score ' + save.hi + '  |  Best wave ' + save.bestWave + '  |  Total kills ' + save.kills + '  |  Games ' + save.games + '  |  Wins ' + save.wins;
   document.querySelectorAll('#diffRow .chip').forEach((b) => b.classList.toggle('on', b.dataset.d === settings.diff)); $('mapRow').style.display = (fresh && NET.mode === 'solo') ? 'block' : 'none'; $('menu').style.display = 'grid';
@@ -2113,7 +2118,13 @@ $('copyLink').addEventListener('click', () => { const l = $('roomLink'); l.selec
 renderer.domElement.addEventListener('click', () => { if (NET.mode !== 'solo' && NET.started && state.phase === 'play' && state.alive && !IS_TOUCH && !locked && renderer.domElement.requestPointerLock) renderer.domElement.requestPointerLock(); });
 
 updateHud(); frame();
-window.__game = { spawnEnemy, MEV, mevStart, deployables, pauseGame, hurt, pvpScore, pvpDamage, pvpShot, pvpDown, pvpEnd, isPvp, hostBreak, healPulse, useAbility, CLS, STATS, weapons, camera, net: NET, state, enemies, player, fire, barrels, switchTo, setZoom, keys, startWave, openShop, pickups, save, settings, endGame, pauseGame, spawnEnemy,
+$('shareBtn').addEventListener('click', () => {
+  const t = shareText();
+  const done = () => { toast('Result copied - paste it anywhere'); sfx('ui', 0.6); };
+  if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(t).then(done, () => { window.prompt('Copy your result:', t); });
+  else window.prompt('Copy your result:', t);
+});
+window.__game = { spawnEnemy, MEV, mevStart, deployables, pauseGame, hurt, shareText, pvpScore, pvpDamage, pvpShot, pvpDown, pvpEnd, isPvp, hostBreak, healPulse, useAbility, CLS, STATS, weapons, camera, net: NET, state, enemies, player, fire, barrels, switchTo, setZoom, keys, startWave, openShop, pickups, save, settings, endGame, pauseGame, spawnEnemy,
   hurt, skipToWave(n) { enemies.splice(0).forEach((e) => { scene.remove(e.root); if (e.laser) scene.remove(e.laser); }); enemyMeshes.length = 0; state.wave = n - 1; state.toSpawn = 0; state.bossPending = false; state.waveClear = false; startWave(); },
   killAll() { enemies.filter((e) => !e.dead).forEach((e) => damageEnemy(e, 99999, false, e.root.position.clone().setY(1.2))); } };
 
