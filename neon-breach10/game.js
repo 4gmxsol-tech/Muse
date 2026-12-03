@@ -2342,6 +2342,7 @@ $('copyRpBtn').addEventListener('click', () => {
   if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(code).then(done, () => { window.prompt('Copy your replay code:', code); });
   else window.prompt('Copy your replay code:', code);
 });
+$('tutBtn').addEventListener('click', () => { if (window.__showTut) { window.__showTut(); sfx('ui', 0.5); } });
 $('loadRpBtn').addEventListener('click', () => {
   const c = window.prompt('Paste a replay code to watch it:');
   if (!c) return;
