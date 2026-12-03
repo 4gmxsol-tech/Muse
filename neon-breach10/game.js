@@ -12,7 +12,7 @@ const DEMO = false;
 const SKEY = 'neonbreach6';
 let save = {}; try { save = JSON.parse(localStorage.getItem(SKEY) || '{}') || {}; } catch (e) { save = {}; }
 save = Object.assign({ hi: 0, kills: 0, bestWave: 0, games: 0, wins: 0, bestCombo: 0, settings: {} }, save);
-save.meta = Object.assign({ cores: 0, perm: {}, board: [] }, save.meta || {}); save.meta.perm = Object.assign({ hp: 0, dmg: 0, coin: 0, spd: 0 }, save.meta.perm); if (!Array.isArray(save.meta.board)) save.meta.board = []; save.meta.ach = save.meta.ach || {}; save.meta.maps = save.meta.maps || [];
+save.meta = Object.assign({ cores: 0, perm: {}, board: [] }, save.meta || {}); save.meta.perm = Object.assign({ hp: 0, dmg: 0, coin: 0, spd: 0, crit: 0, rld: 0, arm: 0, reg: 0, mag: 0 }, save.meta.perm); if (!Array.isArray(save.meta.board)) save.meta.board = []; save.meta.ach = save.meta.ach || {}; save.meta.maps = save.meta.maps || [];
 const _firstRun = !(save.settings && save.settings.quality);
 const settings = Object.assign({ col: 'default', skin: 'stock', cls: 'assault', mode: 'campaign', vol: 0.6, sens: 1, music: true, diff: 'normal', quality: 'high', fov: 75, shake: true, fps: false, sfx: 1 }, save.settings); save.settings = settings;
 function persist() { try { localStorage.setItem(SKEY, JSON.stringify(save)); } catch (e) {} }
@@ -66,7 +66,17 @@ const CLS = {
   pyro: { n: 'Pyro', d: 'Starts with the Flamethrower, +10 health. Ability INFERNO: burns every enemy within 9m.', ab: 'INFERNO', hp: 10, dmg: 1, spd: 1, kit: ['flame'] },
   tank: { n: 'Tank', d: 'Starts with 50 armor, +60 health, slower. Ability BULWARK: 6s taking 70% less damage.', ab: 'BULWARK', hp: 60, dmg: 1, spd: 0.92, armor: 50 }
 };
-const PERMS = [{ k: 'hp', n: 'Vitality', d: '+10 max health', max: 8, cost: (l) => 40 + l * 35 }, { k: 'dmg', n: 'Firepower', d: '+4% damage', max: 10, cost: (l) => 50 + l * 40 }, { k: 'coin', n: 'Scavenger', d: '+8% coins', max: 6, cost: (l) => 60 + l * 45 }, { k: 'spd', n: 'Agility', d: '+3% move speed', max: 6, cost: (l) => 60 + l * 45 }];
+const PERMS = [
+  { k: 'dmg', br: 'OFFENSE', n: 'Firepower', d: '+4% damage', max: 10, cost: (l) => 50 + l * 40 },
+  { k: 'crit', br: 'OFFENSE', req: 'dmg', n: 'Critical', d: '+4% crit chance (crits deal 160%)', max: 5, cost: (l) => 90 + l * 60 },
+  { k: 'rld', br: 'OFFENSE', req: 'crit', n: 'Fast Hands', d: '-6% reload time', max: 5, cost: (l) => 80 + l * 55 },
+  { k: 'hp', br: 'DEFENSE', n: 'Vitality', d: '+10 max health', max: 8, cost: (l) => 40 + l * 35 },
+  { k: 'arm', br: 'DEFENSE', req: 'hp', n: 'Plating', d: 'Start each run with +12 armor', max: 4, cost: (l) => 90 + l * 60 },
+  { k: 'reg', br: 'DEFENSE', req: 'arm', n: 'Nanobots', d: '+0.3 health regen/s', max: 4, cost: (l) => 100 + l * 70 },
+  { k: 'coin', br: 'UTILITY', n: 'Scavenger', d: '+8% coins', max: 6, cost: (l) => 60 + l * 45 },
+  { k: 'spd', br: 'UTILITY', req: 'coin', n: 'Agility', d: '+3% move speed', max: 6, cost: (l) => 60 + l * 45 },
+  { k: 'mag', br: 'UTILITY', req: 'spd', n: 'Magnet', d: '+25% pickup pull radius', max: 4, cost: (l) => 70 + l * 50 }
+];
 let CURSRC = 0; const STATS = new Map();
 const stat = (pid) => { let x = STATS.get(pid); if (!x) { x = { k: 0, d: 0, r: 0 }; STATS.set(pid, x); } return x; };
 const WEV = { cnt: 1, hp: 1, spd: 1, name: '' };
@@ -1074,7 +1084,7 @@ function stepPickups(dt) {
     p.inner.rotation[p.coin ? 'z' : 'y'] += dt * 3; const base = p.m.position;
     base.y = 0.8 + Math.sin(p.t * 3) * 0.12;
     const dx = player.pos.x - base.x, dz = player.pos.z - base.z, d = state.down ? 99 : Math.hypot(dx, dz);
-    if (d < 7 && NET.mode !== 'client') { const msp = p.coin ? 10 : 7; base.x += dx / d * msp * dt; base.z += dz / d * msp * dt; }
+    if (d < 7 * (1 + 0.25 * (save.meta.perm.mag || 0)) && NET.mode !== 'client') { const msp = p.coin ? 10 : 7; base.x += dx / d * msp * dt; base.z += dz / d * msp * dt; }
     p.m.visible = p.life > 5 || Math.floor(p.t * 8) % 2 === 0;
     if (d < 2.2) {
       if (NET.mode === 'client') { if (!p.taking) { p.taking = true; netSend({ t: 'take', id: p.id }); setTimeout(() => { p.taking = false; }, 700); } continue; }
@@ -1369,17 +1379,18 @@ function flameTick(origin, muzzle, W) {
 function damageEnemy(e, dmg, head, point, quiet) {
   if (e.dead) return;
   if (NET.mode === 'client') { e.flash = 0.12; spark(point, 0xff7a3d, head ? 9 : 5, 4); hitMarker(head); sfx(head ? 'headshot' : 'hit', 0.6); if (dmg < 9000) floatText(point, Math.round(dmg) + (head ? '!' : ''), head ? 'h' : ''); netSend({ t: 'hit', id: e.id, d: Math.round(dmg), h: head ? 1 : 0 }); return; }
+  let _crit = false; if (dmg < 9000 && (NET.mode === 'solo' || CURSRC === 0) && Math.random() < 0.04 * (save.meta.perm.crit || 0)) { dmg *= 1.6; _crit = true; }
   if (e.shield > 0) { e.shield -= dmg; e.shieldFlash = 0.15; spark(point, 0x66e0ff, 5, 4); if (!quiet) { hitMarker(false); sfx('shield', 0.5); } if (e.shield <= 0) { e.shield = 0; spark(e.root.position.clone().setY(1.2), 0x66e0ff, 24, 7); sfx('shieldbreak', 0.7); floatText(point, 'SHIELD DOWN', 'h'); } return; }
   if (NET.mode === 'host') stat(CURSRC).d += Math.round(Math.min(dmg, Math.max(e.hp, 0)));
   e.hp -= dmg; e.flash = 0.12; e.flashHead = !!head; e.hitK = Math.min(1, (e.hitK || 0) + Math.min(0.9, dmg / (e.type === 'boss' ? 160 : 45))); e.hitSide = Math.random() < 0.5 ? 1 : -1; { const dx = e.root.position.x - player.pos.x, dz = e.root.position.z - player.pos.z, dl = Math.hypot(dx, dz) || 1; e.hitDir = { x: dx / dl, z: dz / dl }; } if (e.anim && dmg < 9000) { e.anim.hurtSpark = 0.12; } e.flinch = e.type === 'boss' ? 0.04 : 0.18; spark(point, 0xff7a3d, head ? 9 : 5, 4); if (!quiet) { hitMarker(head); sfx(head ? 'headshot' : 'hit', 0.6); }
-  if (dmg < 9000 && !quiet) floatText(point, Math.round(dmg) + (head ? '!' : ''), head ? 'h' : '');
+  if (dmg < 9000 && !quiet) floatText(point, (_crit ? 'CRIT ' : '') + Math.round(dmg) + (head ? '!' : ''), _crit || head ? 'h' : '');
   if (e.hp <= 0) {
     e.dead = true; e.deadT = 0; if (e.laser) e.laser.visible = false; if (e.type === 'bomber') bombBlast(e); if (e.anim) { animPlay(e, 'Death', 0.08, 1.2); playSheet(boomSheet, e.root.position.clone().setY(1.1 * e.scale), 2.6 * e.scale, 22, THREE.AdditiveBlending); } sfx('die', 0.8); spark(e.root.position.clone().setY(1.2), 0xffa14a, e.type === 'boss' ? 50 : 18, 6); e.bar.visible = false;
     e.root.traverse((o) => { if (o.isMesh) { const k = enemyMeshes.indexOf(o); if (k >= 0) enemyMeshes.splice(k, 1); } });
     if (NET.mode === 'host') stat(CURSRC).k++; onKill(e, head); updateHud();
   }
 }
-function reload() { const a = state.ammo[state.cur], W = WEAPONS[state.cur]; if (state.reloadT > 0 || a.mag >= effMag(state.cur) || a.res <= 0) return; state.reloadT = W.reload; sfx('reload'); updateHud(); }
+function reload() { const a = state.ammo[state.cur], W = WEAPONS[state.cur]; if (state.reloadT > 0 || a.mag >= effMag(state.cur) || a.res <= 0) return; state.reloadT = W.reload * Math.max(0.4, 1 - 0.06 * (save.meta.perm.rld || 0)); sfx('reload'); updateHud(); }
 function finishReload() { const a = state.ammo[state.cur], W = WEAPONS[state.cur]; const take = Math.min(effMag(state.cur) - a.mag, a.res); a.mag += take; a.res -= take; updateHud(); }
 function switchTo(k) { if (k === state.cur || state.switchT > 0) return; if (!state.unlocked[k]) { say(WEAPONS[k].name + ' is locked', 1.2, 'Buy it in the shop (' + WEAPONS[k].cost + ' coins)'); sfx('deny', 0.5); return; } state.reloadT = 0; setZoom(false); pendingWeapon = k; state.switchT = 0.35; }
 function cycleWeapon() { let n = ORDER.indexOf(state.cur); for (let k = 0; k < ORDER.length; k++) { n = (n + 1) % ORDER.length; if (state.unlocked[ORDER[n]]) { switchTo(ORDER[n]); return; } } }
@@ -1451,7 +1462,7 @@ function resetGame(noWave) {
   for (const b of barrels) { if (b.dead) { b.dead = false; b.hp = 30; scene.add(b.grp); solids.push(b.mesh); b.mesh.userData.barrel = b; } }
   Object.assign(state, { hp: 100, maxHp: 100, armor: 0, coins: 0, score: 0, wave: 0, cur: 'rifle', kills: 0, over: false, fireT: 0, reloadT: 0, switchT: 0, combo: 0, comboT: 0, bestCombo: 0, dmgLvl: 0, hpLvl: 0, rateLvl: 0, time: 0, shots: 0, hits: 0, headshots: 0, bossPending: false, toSpawn: 0, waveClear: false, betweenT: 0, unlocked: { pistol: true, rifle: true, smg: false, shotgun: false, sniper: false, gl: false, flame: false }, rageT: 0, hasteT: 0 });
   state.coreMax = 600; state.coreHp = 600; buildCore(); state.salvage = 0; state.mods = {};
-  { const cl = CLS[settings.cls] || CLS.assault, P = save.meta.perm; state.cls = CLS[settings.cls] ? settings.cls : 'assault'; state.maxHp = 100 + 10 * P.hp + cl.hp; state.hp = state.maxHp; state.armor = cl.armor || 0; if (cl.sniper) state.unlocked.sniper = true; (cl.kit || []).forEach((k) => { state.unlocked[k] = true; }); state.cloakT = 0; state.abT = 0; state.drT = 0; state.revT = 0; STATS.clear(); _rs = dailyCfg().seed; }
+  { const cl = CLS[settings.cls] || CLS.assault, P = save.meta.perm; state.cls = CLS[settings.cls] ? settings.cls : 'assault'; state.maxHp = 100 + 10 * P.hp + cl.hp; state.hp = state.maxHp; state.armor = (cl.armor || 0) + 12 * (P.arm || 0); if (cl.sniper) state.unlocked.sniper = true; (cl.kit || []).forEach((k) => { state.unlocked[k] = true; }); state.cloakT = 0; state.abT = 0; state.drT = 0; state.revT = 0; STATS.clear(); _rs = dailyCfg().seed; }
   state.down = false; state.waveBreak = false; refillAmmo(); player.pos.set(spawnX(), 1.7, spawnZ(NET.pid || 0)); player.yaw = 0; player.pitch = 0; player.vel.set(0, 0, 0); showWeapon(); $('bossbar').style.display = 'none'; updateHud(); if (NET.mode !== 'client') recStart(); if (!noWave) startWave();
 }
 function waveLogic(dt) {
@@ -1806,6 +1817,7 @@ function hostRevive(t, by) { stat(by).r++; if (t === 0) reviveInPlace(); else { 
 function classTick(dt) {
   if (state.abT > 0) state.abT -= dt; if (state.drT > 0) state.drT -= dt; if (state.cloakT > 0) state.cloakT -= dt; document.body.classList.toggle('cloak', state.cloakT > 0);
   if (state.cls === 'medic' && state.hp > 0 && state.hp < state.maxHp) state.hp = Math.min(state.maxHp, state.hp + dt);
+  if ((save.meta.perm.reg || 0) > 0 && state.hp > 0 && state.hp < state.maxHp) state.hp = Math.min(state.maxHp, state.hp + dt * 0.3 * save.meta.perm.reg);
   let tgt = null;
   if (NET.mode !== 'solo' && !state.down) { let bd = 3.4; for (const pl of NET.players.values()) { if (pl.alive || pl.pid === NET.pid) continue; const d = Math.hypot(pl.pos.x - player.pos.x, pl.pos.z - player.pos.z); if (d < bd) { bd = d; tgt = pl; } } }
   if (tgt && (keys[BINDS.revive] || revHold)) { state.revT += dt / (state.cls === 'medic' ? 1.5 : 3); if (state.revT >= 1) { state.revT = 0; tgt.alive = true; ACHX.rev = 1; if (NET.mode === 'client') netSend({ t: 'rev', pid: tgt.pid }); else hostRevive(tgt.pid, 0); } } else state.revT = Math.max(0, state.revT - dt * 2);
@@ -1893,8 +1905,8 @@ function renderMeta() {
   const q = (id) => document.getElementById(id); if (!q('permGrid')) return;
   renderCosmetics();
   q('coresN').textContent = save.meta.cores + ' cores';
-  q('permGrid').innerHTML = PERMS.map((p) => { const l = save.meta.perm[p.k], mx = l >= p.max, cost = p.cost(l); return '<button class="chip perm" data-p="' + p.k + '"' + (mx || save.meta.cores < cost ? ' disabled' : '') + '><b>' + p.n + '</b> ' + l + '/' + p.max + '<small>' + p.d + (mx ? ' (max)' : ' - ' + cost + ' cores') + '</small></button>'; }).join('');
-  q('permGrid').querySelectorAll('.perm').forEach((b) => b.addEventListener('click', () => { const p = PERMS.find((x) => x.k === b.dataset.p), l = save.meta.perm[p.k], cost = p.cost(l); if (l >= p.max || save.meta.cores < cost) return; save.meta.cores -= cost; save.meta.perm[p.k]++; persist(); sfx('powerup', 0.5); renderMeta(); }));
+  q('permGrid').innerHTML = ['OFFENSE', 'DEFENSE', 'UTILITY'].map((br) => '<div class="permBr">' + br + ' TREE</div>' + PERMS.filter((x) => x.br === br).map((p) => { const l = save.meta.perm[p.k] || 0, mx = l >= p.max, cost = p.cost(l), locked = p.req && !(save.meta.perm[p.req] > 0); return '<button class="chip perm" data-p="' + p.k + '"' + (mx || locked || save.meta.cores < cost ? ' disabled' : '') + '><b>' + p.n + '</b> ' + l + '/' + p.max + '<small>' + p.d + (locked ? ' (needs ' + PERMS.find((x) => x.k === p.req).n + ')' : mx ? ' (max)' : ' - ' + cost + ' cores') + '</small></button>'; }).join('')).join('');
+  q('permGrid').querySelectorAll('.perm').forEach((b) => b.addEventListener('click', () => { const p = PERMS.find((x) => x.k === b.dataset.p), l = save.meta.perm[p.k] || 0, cost = p.cost(l); if (l >= p.max || save.meta.cores < cost || (p.req && !(save.meta.perm[p.req] > 0))) return; save.meta.cores -= cost; save.meta.perm[p.k]++; persist(); sfx('powerup', 0.5); renderMeta(); }));
   document.querySelectorAll('#clsRow .chip').forEach((b) => b.classList.toggle('on', b.dataset.c === settings.cls));
   q('clsDesc').textContent = (CLS[settings.cls] || CLS.assault).d;
   document.querySelectorAll('#modeRow .chip').forEach((b) => b.classList.toggle('on', b.dataset.mo === settings.mode));
