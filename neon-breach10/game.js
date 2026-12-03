@@ -1499,7 +1499,7 @@ function onKill(e, head) {
   if (state.combo === 5) { state.hp = Math.min(state.maxHp, state.hp + 25); say('STREAK x5', 1.4, '+25 health'); sfx('powerup', 0.6); }
   else if (state.combo === 10) { ORDER.forEach((k) => { if (state.unlocked[k]) { state.ammo[k].res += Math.ceil(WEAPONS[k].res * 0.3); } }); say('STREAK x10', 1.4, '+ammo'); sfx('powerup', 0.7); }
   else if (state.combo === 15) { say('STREAK x15', 1.6, 'AIRSTRIKE'); sfx('boss', 0.6); enemies.forEach((o, i) => { if (o.dead || o === e) return; const sx = o.root.position.x, sz = o.root.position.z; setTimeout(() => { if (state.over) return; mevBlast({ x: sx, z: sz }); }, 300 + i * 150); }); }
-  dropLoot(e); if (e.type === 'boss') { say('BOSS DEFEATED', 2.6, 'Big coin drop'); sfx('win', 0.8); }
+  dropLoot(e); if (e.type === 'boss') { say('BOSS DEFEATED', 2.6, 'Big coin drop'); sfx('win', 0.8); if (NET.mode === 'solo') { state.slowT = 1.3; player.shake = Math.max(player.shake, 0.5); } }
 }
 function shareText() {
   const mins = Math.floor(state.time / 60), secs = Math.floor(state.time % 60);
@@ -1526,7 +1526,7 @@ function resetGame(noWave) {
   enemies.splice(0).forEach((e) => { scene.remove(e.root); if (e.laser) scene.remove(e.laser); }); enemyMeshes.length = 0; bolts.splice(0).forEach((b) => scene.remove(b.m)); pickups.splice(0).forEach((p) => scene.remove(p.m)); BOTS.splice(0).forEach((b) => scene.remove(b.grp));
   for (const b of barrels) { if (b.dead) { b.dead = false; b.hp = 30; scene.add(b.grp); solids.push(b.mesh); b.mesh.userData.barrel = b; } }
   Object.assign(state, { hp: 100, maxHp: 100, armor: 0, coins: 0, score: 0, wave: 0, cur: 'rifle', kills: 0, over: false, fireT: 0, reloadT: 0, switchT: 0, combo: 0, comboT: 0, bestCombo: 0, dmgLvl: 0, hpLvl: 0, rateLvl: 0, time: 0, shots: 0, hits: 0, headshots: 0, bossPending: false, toSpawn: 0, waveClear: false, betweenT: 0, unlocked: { pistol: true, rifle: true, smg: false, shotgun: false, sniper: false, gl: false, flame: false }, rageT: 0, hasteT: 0 });
-  state.coreMax = 600; state.coreHp = 600; buildCore(); state.salvage = 0; state.mods = {};
+  state.coreMax = 600; state.coreHp = 600; state.slowT = 0; buildCore(); state.salvage = 0; state.mods = {};
   { const cl = CLS[settings.cls] || CLS.assault, P = save.meta.perm; state.cls = CLS[settings.cls] ? settings.cls : 'assault'; state.maxHp = 100 + 10 * P.hp + cl.hp; state.hp = state.maxHp; state.armor = (cl.armor || 0) + 12 * (P.arm || 0); if (cl.sniper) state.unlocked.sniper = true; (cl.kit || []).forEach((k) => { state.unlocked[k] = true; }); state.cloakT = 0; state.abT = 0; state.drT = 0; state.revT = 0; STATS.clear(); _rs = dailyCfg().seed; }
   state.down = false; state.waveBreak = false; refillAmmo(); player.pos.set(spawnX(), 1.7, spawnZ(NET.pid || 0)); player.yaw = 0; player.pitch = 0; player.vel.set(0, 0, 0); clearGhost(); showWeapon(); $('bossbar').style.display = 'none'; updateHud(); if (NET.mode !== 'client') recStart(); if (!noWave && window.__pendingGhost && NET.mode !== 'client') { const _GR = window.__pendingGhost; window.__pendingGhost = null; if (startGhost(_GR)) { say('GHOST RACE', 2.6, 'Beat wave ' + _GR.wave + ' \u00b7 ' + _GR.score + ' pts'); if (_GR.map !== MAP || _GR.mode !== gameMode()) toast('Ghost was recorded on ' + _GR.map + ' (' + _GR.mode + ', ' + _GR.diff + ')'); } } if (!noWave) startWave();
 }
@@ -1748,7 +1748,7 @@ function stepWeapon(dt) {
 let hudT = 0;
 function frame() {
   fpsN++;
-  requestAnimationFrame(frame); const dt = Math.min(0.05, clock.getDelta()); t += dt;
+  requestAnimationFrame(frame); let dt = Math.min(0.05, clock.getDelta()); if (state.slowT > 0 && NET.mode === 'solo') { state.slowT -= dt; dt *= 0.3; } t += dt;
   if (state.alive) {
     state.time += dt; recSample(); stepGhost(dt); classTick(dt); if (((state.time * 1) | 0) !== state._ach) { state._ach = (state.time * 1) | 0; checkAch(); chLive(); } stepPlayer(dt); if (state.rageT > 0) state.rageT -= dt; if (state.hasteT > 0) state.hasteT -= dt;
     const firing = mouseDown || tc.fire;
@@ -2322,6 +2322,7 @@ function startGhost(R) {
   const av = {}; const root = new THREE.Group();
   if (ROBOT) { buildRobot(av, 'p5', {}, 0.9); root.add(av.model); } else { const b = new THREE.Mesh(new THREE.BoxGeometry(0.7, 1.9, 0.5), new THREE.MeshStandardMaterial({ color: 0xff7ad9 })); b.position.y = 0.95; root.add(b); }
   av.root = root; scene.add(root); addClassGear(av, R.cls || 'assault');
+  { const cv = document.createElement('canvas'); cv.width = 256; cv.height = 64; const cx = cv.getContext('2d'); cx.font = 'bold 38px system-ui, sans-serif'; cx.textAlign = 'center'; cx.lineWidth = 7; cx.strokeStyle = 'rgba(0,0,0,0.75)'; cx.strokeText('GHOST', 128, 44); cx.fillStyle = '#ff7ad9'; cx.fillText('GHOST', 128, 44); const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: new THREE.CanvasTexture(cv), transparent: true, opacity: 0.9, depthWrite: false })); sp.scale.set(2.4, 0.6, 1); sp.position.y = 2.75; root.add(sp); }
   root.traverse((o) => { if (o.isMesh && o.material) { o.material = o.material.clone(); o.material.transparent = true; o.material.opacity = 0.55; } });
   GHOST = { R, i: 0, ei: 0, t: 0, av };
   return true;
