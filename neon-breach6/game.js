@@ -52,6 +52,7 @@ scene.fog = new THREE.Fog(TH.fog[0], TH.fog[1], TH.fog[2]);
 const camera = new THREE.PerspectiveCamera(75, innerWidth / innerHeight, 0.05, 260);
 camera.rotation.order = 'YXZ';
 scene.add(camera);
+{ const mo = new MutationObserver(() => { const o = $('menu').style.display !== 'none' || $('shop').style.display === 'grid'; document.body.classList.toggle('menuopen', o); }); mo.observe($('menu'), { attributes: true, attributeFilter: ['style'] }); mo.observe($('shop'), { attributes: true, attributeFilter: ['style'] }); document.body.classList.add('menuopen'); }
 addEventListener('resize', () => { camera.aspect = innerWidth / innerHeight; camera.updateProjectionMatrix(); renderer.setSize(innerWidth, innerHeight); });
 
 // dusk sky with sun and clouds
@@ -323,6 +324,7 @@ function sfx(kind, vol = 1) {
   else if (kind === 'lock') { tone(900, 1500, 0.5, 0.18, 'sine'); tone(1500, 1500, 0.04, 0.2, 'square', 0.45); }
   else if (kind === 'shield') { tone(1400, 900, 0.07, 0.3, 'triangle'); noise(0.05, 6000, 2000, 0.2); }
   else if (kind === 'shieldbreak') { noise(0.5, 6000, 500, 0.8); tone(900, 120, 0.4, 0.6, 'sawtooth'); tone(1800, 200, 0.3, 0.3, 'square'); }
+  else if (kind === 'ui') { tone(700, 1100, 0.05, 0.22, 'triangle'); tone(1400, 1600, 0.03, 0.08, 'sine', 0.03); }
   else if (kind === 'powerup') { [440, 554, 659, 880].forEach((f, i) => tone(f, f * 1.02, 0.14, 0.35, 'triangle', i * 0.07)); }
   else if (kind === 'boom') { noise(1.1, 1500, 60, 1.6); tone(70, 22, 0.9, 1.2, 'sine'); }
   else if (kind === 'reload') { tone(900, 700, 0.05, 0.25, 'square'); tone(500, 420, 0.07, 0.25, 'square', 0.65); }
@@ -348,6 +350,7 @@ function sfx(kind, vol = 1) {
 }
 
 
+document.addEventListener('click', (e) => { if (e.target.closest && e.target.closest('.btn,.chip,.mapc,.item,summary')) { audioInit(); if (AC) sfx('ui', 0.5); } }, true);
 // ---------- procedural music (step sequencer) ----------
 const MUS = { step: 0, next: 0, run: false };
 const ROOTS = [55, 43.65, 65.41, 49];
@@ -675,7 +678,7 @@ const hpv = type === 'boss' ? (wave >= 10 ? 3400 : 1500) : T.hp + wave * T.hpw;
   const bg = new THREE.Mesh(new THREE.PlaneGeometry(bw, 0.1), new THREE.MeshBasicMaterial({ color: 0x000000, transparent: true, opacity: 0.65, depthTest: false })); bg.renderOrder = 998;
   const fg = new THREE.Mesh(new THREE.PlaneGeometry(bw, 0.07), new THREE.MeshBasicMaterial({ color: type === 'boss' ? 0xff4fd8 : 0xff5e62, depthTest: false })); fg.renderOrder = 999; fg.position.z = 0.001;
   bar.add(bg); bar.add(fg); root.add(bar); e.bar = bar; e.barFg = fg; e.barW = bw; bar.visible = false;
-  e.id = NET.nextId++; scene.add(root); enemies.push(e); return e;
+  e.id = NET.nextId++; scene.add(root); enemies.push(e); if (NET.mode !== 'client' && state.alive) { e.spawnT = 0.5; root.scale.setScalar(0.05); spark(new THREE.Vector3(x, 0.4, z), type === 'boss' ? 0xff4fd8 : 0x66e0ff, 12, 5); } return e;
 }
 const bolts = []; const boltGeo = new THREE.SphereGeometry(0.14, 8, 6); const boltMat = new THREE.MeshBasicMaterial({ color: 0xff8a3d }); const boltMatB = new THREE.MeshBasicMaterial({ color: 0xff4fd8 }); const boltMatC = new THREE.MeshBasicMaterial({ color: 0x40e8ff });
 const player = { pos: new THREE.Vector3(0, 1.7, 22), vel: new THREE.Vector3(), yaw: 0, pitch: 0, onGround: true, bob: 0, stepT: 0, shake: 0, kick: 0, lookDX: 0, lookDY: 0 };
@@ -746,6 +749,7 @@ function stepEnemies(dt) {
       continue;
     }
     if (e.type === 'boss') boss = e;
+    if (e.spawnT > 0) { e.spawnT -= dt; e.root.scale.setScalar(Math.max(0.05, 1 - e.spawnT / 0.5)); if (e.spawnT <= 0) e.root.scale.setScalar(1); }
     const __tg = pickTarget(e.root.position); const __sv = player.pos.clone(); player.pos.copy(__tg.pos); CUR.t = __tg;
     e.t += dt; const p = e.root.position; const dx = player.pos.x - p.x, dz = player.pos.z - p.z, dist = Math.hypot(dx, dz) || 0.001;
     e.root.rotation.y = Math.atan2(dx, dz); const fxn = dx / dist, fzn = dz / dist;
@@ -888,8 +892,9 @@ function dropLoot(e) {
 
 // ---------- HUD ----------
 let msgT = 0, hitT = 0, vigT = 0, dirT = 0;
-function say(t, sec = 2, sub = '') { const m = $('msg'); m.textContent = t; m.style.opacity = 1; const s = $('sub'); s.textContent = sub; s.style.opacity = sub ? 1 : 0; msgT = sec; }
+function say(t, sec = 2, sub = '') { const m = $('msg'); m.textContent = t; m.classList.remove('pop'); void m.offsetWidth; m.classList.add('pop'); m.style.opacity = 1; const s = $('sub'); s.textContent = sub; s.style.opacity = sub ? 1 : 0; msgT = sec; }
 function comboMult() { return 1 + Math.min(4, Math.floor(state.combo / 3)); }
+const SHORT = { pistol: 'Pistol', smg: 'SMG', rifle: 'Rifle', shotgun: 'Shotgun', sniper: 'Sniper', gl: 'Grenade', flame: 'Flame' };
 function updateHud() {
   $('hp').textContent = Math.max(0, Math.ceil(state.hp)); const bar = $('hpbar').firstElementChild; bar.style.width = Math.max(0, state.hp / state.maxHp * 100) + '%';
   bar.style.background = state.hp < state.maxHp * 0.35 ? 'linear-gradient(90deg,#ff5757,#ff9a5a)' : 'linear-gradient(90deg,#22d3a6,#7be0a4)';
@@ -898,7 +903,8 @@ function updateHud() {
   const living = enemies.filter((e) => !e.dead).length; $('left').textContent = state.wave ? 'Enemies: ' + (living + state.toSpawn + (state.bossPending ? 1 : 0)) : '';
   const m = comboMult(); $('combo').textContent = state.combo >= 2 ? 'COMBO x' + m + '  (' + state.combo + ')' : ''; $('combobar').firstElementChild.style.width = state.combo >= 2 ? (state.comboT / 4 * 100) + '%' : '0';
   const a = state.ammo[state.cur]; $('pw').innerHTML = (state.rageT > 0 ? '<b class="r">RAGE ' + Math.ceil(state.rageT) + 's</b>' : '') + (state.hasteT > 0 ? '<b class="h">HASTE ' + Math.ceil(state.hasteT) + 's</b>' : ''); $('ammo').textContent = a.mag; $('res').textContent = a.res; $('wname').textContent = WEAPONS[state.cur].name + (state.reloadT > 0 ? ' - reloading' : '');
-  $('wl').innerHTML = ORDER.map((k, i) => `<span class="${k === state.cur ? 'on' : ''} ${state.unlocked[k] ? '' : 'lock'}"><kbd>${i + 1}</kbd> ${WEAPONS[k].name}${state.unlocked[k] ? '' : ' (locked)'}</span>`).join(' &nbsp; ');
+  $('wl').innerHTML = ORDER.map((k, i) => `<span data-k="${k}" class="${k === state.cur ? 'on' : ''} ${state.unlocked[k] ? '' : 'lock'}"><kbd>${i + 1}</kbd>${SHORT[k]}</span>`).join('');
+  $('hpbar').classList.toggle('low', state.hp < state.maxHp * 0.35); document.body.classList.toggle('lowhp', state.hp > 0 && state.hp < state.maxHp * 0.3 && state.phase === 'play');
 }
 function hitMarker(head) { const h = $('hit'); h.style.opacity = 1; h.style.borderColor = head ? '#ffd23f' : '#ff4d4d'; hitT = 0.15; }
 const _v = new THREE.Vector3();
@@ -1120,6 +1126,8 @@ function waveLogic(dt) {
   }
   if (state.waveClear && state.betweenT > 0) { state.betweenT -= dt; if (state.betweenT <= 0) { state.betweenT = 0; if (state.wave >= MAX_WAVE) endGame(true); else if (NET.mode === 'host') hostBreak(); else openShop(); } }
 }
+const _wlTap = (e) => { const sp = e.target.closest && e.target.closest('span[data-k]'); if (!sp || !state.alive) return; e.preventDefault(); e.stopPropagation(); switchTo(sp.dataset.k); updateHud(); };
+$('wl').addEventListener('touchstart', _wlTap, { passive: false }); $('wl').addEventListener('mousedown', _wlTap);
 // ---------- input (keyboard / mouse) ----------
 const keys = {}; let mouseDown = false, locked = false, mouseLatch = false;
 addEventListener('keydown', (e) => {
@@ -1149,7 +1157,7 @@ $('play').addEventListener('click', () => {
   state.alive = true; state.phase = 'play'; setMusic(true); if (!IS_TOUCH && renderer.domElement.requestPointerLock) renderer.domElement.requestPointerLock();
 });
 $('mapDesc').textContent = TH.desc;
-document.querySelectorAll('#mapRow .chip').forEach((b) => { b.classList.toggle('on', b.dataset.m === MAP); b.addEventListener('click', () => { if (b.dataset.m === MAP) return; if (NET.mode !== 'solo') return; save.map = b.dataset.m; persist(); location.href = location.pathname; }); });
+document.querySelectorAll('#mapRow .mapc').forEach((b) => { b.classList.toggle('on', b.dataset.m === MAP); b.addEventListener('click', () => { if (b.dataset.m === MAP) return; if (NET.mode !== 'solo') return; save.map = b.dataset.m; persist(); location.href = location.pathname; }); });
 document.querySelectorAll('#diffRow .chip').forEach((b) => b.addEventListener('click', () => { settings.diff = b.dataset.d; persist(); document.querySelectorAll('#diffRow .chip').forEach((x) => x.classList.toggle('on', x === b)); }));
 $('sVol').value = Math.round(settings.vol * 100); $('sSens').value = Math.round(settings.sens * 100); $('sMus').checked = settings.music;
 $('sVol').addEventListener('input', () => { settings.vol = $('sVol').value / 100; if (master) master.gain.value = settings.vol; persist(); });
@@ -1332,6 +1340,8 @@ function frame() {
   camera.position.set(player.pos.x, player.pos.y + Math.abs(Math.cos(player.bob)) * 0.035 + (Math.random() - 0.5) * player.shake * 0.12, player.pos.z);
   camera.rotation.set(player.pitch + player.kick, player.yaw + (Math.random() - 0.5) * player.shake * 0.03 * (settings.shake ? 1 : 0), Math.sin(player.bob) * 0.004);
   lights.forEach((l, i) => { l.intensity = 28 + Math.sin(t * 1.5 + i) * 4; });
+  lavaMat.emissiveIntensity = 1.1 + Math.sin(t * 2.2) * 0.25;
+  { const sp = Math.hypot(player.vel.x, player.vel.z); const k = 1 + Math.min(0.6, sp * 0.045) + weaponKick * 0.35; $('cross').style.transform = 'scale(' + k.toFixed(2) + ')'; }
   hudT -= dt; if (hudT <= 0) { updateHud(); hudT = 0.2; }
   drawRadar(); renderer.render(scene, camera);
 }
@@ -1353,7 +1363,7 @@ function refreshLobby() {
   $('plist').innerHTML = 'Players (' + names.length + '/4): ' + names.map((n) => '<b>' + n.replace(/[<>&]/g, '') + '</b>').join(', ');
   if (NET.mode === 'host') $('play').textContent = 'START CO-OP GAME (' + names.length + ' player' + (names.length > 1 ? 's' : '') + ')';
 }
-function lobbyShow() { $('lobby').style.display = 'block'; $('roomCode').textContent = NET.room; const link = location.origin + location.pathname + '?room=' + NET.room + '&map=' + MAP; $('roomLink').value = link; $('mpBtns').style.display = 'none'; $('mapRow').style.display = 'none'; $('diffRow').style.display = NET.mode === 'host' ? 'block' : 'none'; refreshLobby(); }
+function lobbyShow() { $('mp').open = true; $('lobby').style.display = 'block'; $('roomCode').textContent = NET.room; const link = location.origin + location.pathname + '?room=' + NET.room + '&map=' + MAP; $('roomLink').value = link; $('mpBtns').style.display = 'none'; $('mapRow').style.display = 'none'; $('diffRow').style.display = NET.mode === 'host' ? 'block' : 'none'; refreshLobby(); }
 // ---------- host ----------
 // ---------- relay fallback (public MQTT brokers over WSS) ----------
 const BROKERS = ['wss://broker.emqx.io:8084/mqtt', 'wss://test.mosquitto.org:8081/', 'wss://broker.hivemq.com:8884/mqtt'];
@@ -1592,7 +1602,7 @@ function updateTeamHud() {
 setInterval(updateTeamHud, 300);
 // ---------- UI wiring ----------
 try { $('nick').value = localStorage.getItem('nb5name') || ''; } catch (e) {}
-{ const q = new URLSearchParams(location.search).get('room'); if (q) { $('roomIn').value = q.toUpperCase().slice(0, 5); mpStatus('Room ' + q.toUpperCase() + ': enter a name and press Join.'); } }
+{ const q = new URLSearchParams(location.search).get('room'); if (q) { $('roomIn').value = q.toUpperCase().slice(0, 5); $('mp').open = true; mpStatus('Room ' + q.toUpperCase() + ': enter a name and press Join.'); } }
 $('mpHost').addEventListener('click', hostCreate);
 $('mpJoin').addEventListener('click', () => joinRoom($('roomIn').value));
 $('copyLink').addEventListener('click', () => { const l = $('roomLink'); l.select(); try { navigator.clipboard.writeText(l.value); } catch (e) { document.execCommand('copy'); } $('copyLink').textContent = 'Copied'; });

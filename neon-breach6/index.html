@@ -1,6 +1,6 @@
 <!doctype html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
-<title>Neon Breach 5 - 3D wave shooter</title>
+<title>Neon Breach 6 - 3D wave shooter</title>
 <style>
 html,body{margin:0;height:100%;background:#0b0d12;overflow:hidden;font-family:system-ui,Segoe UI,Arial,sans-serif;color:#fff;user-select:none;-webkit-user-select:none;touch-action:none;overscroll-behavior:none}
 canvas{display:block}
@@ -78,6 +78,78 @@ body.touch #tc{display:block}
 .inp{padding:8px 10px;border-radius:10px;border:2px solid #4a3f5e;background:#15121d;color:#fff;font-size:14px;margin:3px;width:150px}
 #team{position:absolute;left:26px;top:280px;font-size:13px;line-height:1.6;text-shadow:0 1px 4px #000}#team i{display:inline-block;height:6px;background:#7be0a4;border-radius:3px;vertical-align:middle}
 #pw{position:absolute;left:50%;transform:translateX(-50%);bottom:90px;display:flex;gap:10px}#pw b{padding:4px 12px;border-radius:14px;font-size:14px;letter-spacing:1px;background:rgba(0,0,0,.5);border:2px solid}#pw .r{color:#ff6a6a;border-color:#ff3a3a}#pw .h{color:#6aeaff;border-color:#40e0ff}
+
+/* ---- round 6b polish ---- */
+:root{--accent:#ff8a3d;--accent2:#ff5e62;--panel:rgba(18,15,26,.72)}
+body{background:#0b0d12}
+.sm{text-shadow:0 1px 4px #000;opacity:.9}
+.big{text-shadow:0 2px 10px rgba(0,0,0,.9),0 0 2px #000}
+.tl,.tr,.bl,.br{padding:8px 12px;border-radius:14px;background:linear-gradient(180deg,rgba(8,8,14,.38),rgba(8,8,14,.16));backdrop-filter:blur(2px)}
+.tl{left:14px;top:12px}.tr{right:14px;top:12px}.bl{left:14px;bottom:14px}.br{right:14px;bottom:14px}
+#coins{background:rgba(0,0,0,.35);display:inline-block;padding:1px 10px;border-radius:12px;margin-top:4px}
+#hpbar{box-shadow:0 0 0 1px rgba(255,255,255,.12)}
+#hpbar.low i{animation:hpPulse .6s ease-in-out infinite alternate}
+@keyframes hpPulse{from{filter:brightness(1)}to{filter:brightness(1.8)}}
+body.lowhp #hud:after{content:"";position:absolute;inset:0;box-shadow:inset 0 0 120px rgba(255,0,0,.35);animation:lowp 1s ease-in-out infinite alternate;pointer-events:none}
+@keyframes lowp{from{opacity:.4}to{opacity:1}}
+#hud:before{content:"";position:absolute;inset:0;background:radial-gradient(ellipse at center,transparent 62%,rgba(0,0,0,.4));pointer-events:none}
+#cross{transition:transform .06s}
+#cross i{box-shadow:0 0 0 1px rgba(0,0,0,.6)}
+#cross .h{left:0;width:26px}
+#msg{font-size:40px;letter-spacing:.08em;background:linear-gradient(90deg,#ffd9a0,#ff8a5a);-webkit-background-clip:text;background-clip:text;color:transparent;filter:drop-shadow(0 3px 10px #000)}
+#msg.pop{animation:pop .5s cubic-bezier(.2,1.4,.4,1)}
+@keyframes pop{0%{transform:translateX(-50%) scale(1.6);opacity:0}100%{transform:translateX(-50%) scale(1);opacity:1}}
+#wl{left:50%;right:auto;transform:translateX(-50%);bottom:14px;display:flex;gap:6px;opacity:1;line-height:1}
+#wl span{pointer-events:auto;padding:6px 9px;border-radius:10px;background:rgba(10,10,16,.55);border:1px solid rgba(255,255,255,.14);font-size:12px;color:#d8d0e8;white-space:nowrap;cursor:pointer;transition:transform .1s,background .15s}
+#wl span.on{color:#fff;border-color:var(--accent);background:rgba(255,138,61,.28);transform:translateY(-3px);box-shadow:0 0 12px rgba(255,138,61,.35)}
+#wl span.lock{opacity:.35;cursor:default}
+#wl kbd{background:transparent;border:0;padding:0 3px 0 0;opacity:.6}
+#pw{bottom:60px}
+/* overlays and menu */
+.ov{background:radial-gradient(ellipse at 50% 30%,rgba(40,24,50,.78),rgba(5,4,8,.97));backdrop-filter:blur(3px)}
+.ov .card{animation:cardIn .35s ease-out}
+@keyframes cardIn{from{opacity:0;transform:translateY(14px) scale(.98)}to{opacity:1;transform:none}}
+body.menuopen #hud,body.menuopen #tc{visibility:hidden}
+.logo .tag{letter-spacing:.5em;font-size:12px;color:#ffb25a;margin-top:-2px;opacity:.9}
+.card h1{filter:drop-shadow(0 0 18px rgba(255,110,60,.45));animation:glow 3s ease-in-out infinite alternate}
+@keyframes glow{from{filter:drop-shadow(0 0 10px rgba(255,110,60,.3))}to{filter:drop-shadow(0 0 24px rgba(255,110,60,.65))}}
+.card{max-width:680px}
+#mText{font-size:14px;color:#b8b0cc;margin:6px 0}
+.btn{background:linear-gradient(180deg,#ffa05a,#ff7a2e);box-shadow:0 6px 0 #a8501a,0 10px 26px rgba(255,120,50,.35);transition:transform .08s,box-shadow .08s,filter .15s;margin:10px 5px 14px}
+.btn:hover{filter:brightness(1.08)}
+.btn:active{transform:translateY(4px);box-shadow:0 2px 0 #a8501a,0 4px 12px rgba(255,120,50,.3)}
+.chip{transition:transform .08s,background .15s,border-color .15s,box-shadow .15s}
+.chip:hover{border-color:#8a7aa8;background:rgba(255,255,255,.06)}.chip:active{transform:scale(.94)}
+.chip.on{box-shadow:0 0 12px rgba(255,138,61,.35)}
+button:focus-visible,input:focus-visible,summary:focus-visible{outline:2px solid #7cc0ff;outline-offset:2px}
+.sec{font-size:11px;letter-spacing:.22em;text-transform:uppercase;color:#a79fbd;margin:10px 0 4px}
+.maps{display:flex;gap:10px;justify-content:center;flex-wrap:wrap}
+.mapc{width:150px;padding:0;border:2px solid #3a3050;border-radius:14px;background:#15121d;color:#fff;cursor:pointer;overflow:hidden;font:inherit;transition:transform .1s,border-color .15s,box-shadow .15s}
+.mapc i{display:block;height:54px}.mapc b{display:block;font-size:14px;margin:6px 0 0}.mapc span{display:block;font-size:11px;color:#a79fbd;margin:2px 0 8px}
+.mapc:hover{transform:translateY(-2px);border-color:#6a5a88}.mapc:active{transform:scale(.97)}
+.mapc.on{border-color:var(--accent);box-shadow:0 0 16px rgba(255,138,61,.4)}
+#mapDesc{font-size:12px;color:#b8b0cc;margin-top:6px;min-height:16px}
+details.panel{margin:10px auto 0;max-width:560px;background:var(--panel);border:1px solid #3a3050;border-radius:12px;padding:6px 14px;text-align:center}
+details.panel summary{cursor:pointer;list-style:none;font-size:12px;letter-spacing:.2em;text-transform:uppercase;color:#d8d0e8;padding:6px;outline-offset:2px}
+details.panel summary::-webkit-details-marker{display:none}
+details.panel summary:after{content:" +";opacity:.6}details.panel[open] summary:after{content:" -"}
+#ctl{font-size:12px;color:#8f88a6}
+.item{transition:transform .1s,border-color .15s,box-shadow .15s}
+.item:hover{transform:translateY(-2px);border-color:#6a5a88}.item:active{transform:scale(.97)}
+.item:not(.no):not(.max){border-color:#4f8a62;box-shadow:0 0 10px rgba(80,200,120,.15)}
+#shopCoins{display:inline-block;background:rgba(0,0,0,.4);padding:2px 16px;border-radius:16px}
+.tbtn{backdrop-filter:blur(2px);transition:transform .06s,background .1s}.tbtn:active,.tbtn.down{transform:scale(.92);background:rgba(255,178,90,.4)}
+@media (max-width:900px) and (max-height:520px){
+  .card{padding:10px 14px}.card h1{font-size:34px}.logo .tag{font-size:10px}#mText{display:none}.btn{padding:10px 30px;font-size:16px;margin:6px 5px 8px}.mapc{width:112px}.mapc i{height:30px}.mapc b{font-size:12px;margin-top:3px}.mapc span{display:none}.sec{margin:6px 0 2px}.chip{padding:5px 12px;font-size:12px}#ctl{display:none}#mStats{font-size:11px}
+  .tl,.tr,.bl,.br{padding:4px 8px}.big{font-size:26px}
+  body.touch #wl{display:flex;bottom:6px}#wl span{padding:4px 7px;font-size:10px}#wl kbd{display:none}
+}
+@media (max-width:700px){#msg{font-size:24px}#wl{display:flex}}
+@media (hover:none){#wl span{padding:7px 10px}}
+body.touch{padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left)}
+body.touch #wl{display:flex!important;bottom:8px}
+#shopGrid{width:min(820px,92vw);margin-left:auto;margin-right:auto}
+body.touch .bar{width:150px}body.touch #bossbar .bar{width:100%}
 </style></head><body>
 <div id="hud">
  <div id="vig"></div><div id="hit"></div><div id="dirInd"><i></i></div>
@@ -105,18 +177,18 @@ body.touch #tc{display:block}
  <div id="shopGrid"></div><button class="btn" id="nextWave">START NEXT WAVE</button>
 </div></div>
 <div id="menu" class="ov"><div class="card">
- <h1 id="mTitle">NEON BREACH 6</h1>
+ <div class="logo"><h1 id="mTitle">NEON BREACH 6</h1><div class="tag">3D WAVE SHOOTER</div></div>
  <p id="mText">Survive 10 waves of combat drones. Two boss fights. Earn coins, buy upgrades and new weapons between waves. Enemies: RobotExpressive by Tomas Laulhe (Quaternius), CC0, skeletal animation. Sounds, sprites and textures are generated in code.</p>
  <div id="mStats"></div>
- <div id="mapRow"><span class="sm">Arena</span><br><button class="chip" data-m="depot">Depot</button><button class="chip" data-m="dunes">Dust Bowl</button><button class="chip" data-m="foundry">Foundry</button><div id="mapDesc" class="sm" style="text-transform:none;margin-top:4px"></div></div>
- <div id="diffRow"><span class="sm">Difficulty</span><br><button class="chip" data-d="easy">Easy</button><button class="chip" data-d="normal">Normal</button><button class="chip" data-d="hard">Hard</button></div>
- <div class="set"><label>Volume <input type="range" id="sVol" min="0" max="100"></label><label>Look speed <input type="range" id="sSens" min="30" max="200"></label><label><input type="checkbox" id="sMus"> Music</label><label>Field of view <input type="range" id="sFov" min="60" max="110"> <span id="sFovV">75</span></label><label><input type="checkbox" id="sShake"> Screen shake</label><label><input type="checkbox" id="sFps"> Show FPS</label><div id="qRow">Graphics: <button class="chip" data-q="low">Low</button><button class="chip" data-q="med">Medium</button><button class="chip" data-q="high">High</button></div></div><div id="fpsBox" style="position:fixed;left:50%;top:4px;transform:translateX(-50%);z-index:9;font:700 12px system-ui;opacity:.8;display:none"></div>
- <p id="ctl"><kbd>W A S D</kbd> move &nbsp; <kbd>Mouse</kbd> aim &nbsp; <kbd>Click</kbd> fire &nbsp; <kbd>Right-click</kbd> scope &nbsp; <kbd>R</kbd> reload &nbsp; <kbd>Shift</kbd> sprint &nbsp; <kbd>1</kbd>-<kbd>5</kbd> weapons &nbsp; <kbd>Space</kbd> jump &nbsp; <kbd>Esc</kbd> pause</p>
-<div id="mp"><div class="sm" style="margin-top:10px">Co-op online (2-4 players, in the browser)</div>
+ <button class="btn" id="play">TAP TO PLAY</button>
+ <div id="mapRow"><div class="sec">Arena</div><div class="maps"><button class="mapc" data-m="depot"><i style="background:linear-gradient(#4a3960,#ff9a4a 70%,#3a2c33)"></i><b>Depot</b><span>Dusk freight yard</span></button><button class="mapc" data-m="dunes"><i style="background:linear-gradient(#5b8fc0,#f1d9a8 65%,#c8a874)"></i><b>Dust Bowl</b><span>Desert ruins</span></button><button class="mapc" data-m="foundry"><i style="background:linear-gradient(#2a0f10,#ff5a1a 70%,#2c2826)"></i><b>Foundry</b><span>Lava furnace hall</span></button></div><div id="mapDesc"></div></div>
+ <div id="diffRow"><div class="sec">Difficulty</div><button class="chip" data-d="easy">Easy</button><button class="chip" data-d="normal">Normal</button><button class="chip" data-d="hard">Hard</button></div>
+ <details class="panel" id="setPanel"><summary>Settings</summary><div class="set"><label>Volume <input type="range" id="sVol" min="0" max="100"></label><label>Look speed <input type="range" id="sSens" min="30" max="200"></label><label><input type="checkbox" id="sMus"> Music</label><label>Field of view <input type="range" id="sFov" min="60" max="110"> <span id="sFovV">75</span></label><label><input type="checkbox" id="sShake"> Screen shake</label><label><input type="checkbox" id="sFps"> Show FPS</label><div id="qRow">Graphics: <button class="chip" data-q="low">Low</button><button class="chip" data-q="med">Medium</button><button class="chip" data-q="high">High</button></div></div></details><div id="fpsBox" style="position:fixed;left:50%;top:4px;transform:translateX(-50%);z-index:9;font:700 12px system-ui;opacity:.8;display:none"></div>
+ <details class="panel" id="mp"><summary>Co-op online (2-4 players)</summary>
  <div id="mpBtns"><input id="nick" maxlength="12" placeholder="Your name" class="inp"> <button class="chip" id="mpHost">Create room</button><br><input id="roomIn" maxlength="5" placeholder="ROOM CODE" class="inp" style="text-transform:uppercase"> <button class="chip" id="mpJoin">Join room</button></div>
  <div id="lobby" style="display:none"><div>Room code <b id="roomCode" style="font-size:26px;letter-spacing:4px;color:#ffb25a"></b></div><input id="roomLink" readonly class="inp" style="width:78%"> <button class="chip" id="copyLink">Copy link</button><div id="plist" style="margin-top:6px"></div></div>
- <div id="mpStatus" class="sm" style="margin-top:6px;text-transform:none"></div></div>
- <button class="btn" id="play">TAP TO PLAY</button>
+ <div id="mpStatus" class="sm" style="margin-top:6px;text-transform:none"></div></details>
+ <p id="ctl"><kbd>W A S D</kbd> move &nbsp; <kbd>Mouse</kbd> aim &nbsp; <kbd>Click</kbd> fire &nbsp; <kbd>Right-click</kbd> scope &nbsp; <kbd>R</kbd> reload &nbsp; <kbd>Shift</kbd> sprint &nbsp; <span style="white-space:nowrap"><kbd>1</kbd>-<kbd>7</kbd></span> weapons &nbsp; <kbd>Space</kbd> jump &nbsp; <kbd>Esc</kbd> pause</p>
 </div></div>
 <script src="lib/peerjs.min.js"></script>
 <script type="module" src="game.js"></script>
