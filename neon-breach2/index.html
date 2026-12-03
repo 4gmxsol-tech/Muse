@@ -1,0 +1,74 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<title>Neon Breach 2 - 3D FPS prototype</title>
+<style>
+html,body{margin:0;height:100%;background:#0b0d12;overflow:hidden;font-family:system-ui,Segoe UI,Arial,sans-serif;color:#fff;user-select:none;-webkit-user-select:none;touch-action:none;overscroll-behavior:none}
+canvas{display:block}
+#hud{position:fixed;inset:0;pointer-events:none}
+#cross{position:absolute;left:50%;top:50%;width:26px;height:26px;margin:-13px 0 0 -13px}
+#cross i{position:absolute;background:#fff;opacity:.9;box-shadow:0 0 3px #000}
+#cross .h{left:0;top:12px;width:26px;height:2px}#cross .v{left:12px;top:0;width:2px;height:26px}
+#cross .gap{position:absolute;left:9px;top:9px;width:8px;height:8px;background:transparent}
+#hit{position:absolute;left:50%;top:50%;width:34px;height:34px;margin:-17px 0 0 -17px;border:2px solid #ff4d4d;border-radius:50%;opacity:0;transition:opacity .12s}
+#vig{position:absolute;inset:0;background:radial-gradient(ellipse at center,transparent 55%,rgba(255,0,0,.75));opacity:0;transition:opacity .25s}
+#scope{position:absolute;inset:0;display:none;background:radial-gradient(circle at center,transparent 26%,rgba(0,0,0,.97) 27.5%)}
+#scope:before,#scope:after{content:"";position:absolute;background:rgba(0,0,0,.85)}
+#scope:before{left:50%;top:8%;bottom:8%;width:1px}
+#scope:after{top:50%;left:8%;right:8%;height:1px}
+.bl{position:absolute;bottom:22px;left:26px}.br{position:absolute;bottom:22px;right:26px;text-align:right}.tl{position:absolute;top:18px;left:26px}.tr{position:absolute;top:18px;right:26px;text-align:right}
+.big{font-size:44px;font-weight:800;letter-spacing:-1px;text-shadow:0 2px 8px #000}.sm{font-size:13px;letter-spacing:.14em;text-transform:uppercase;opacity:.75}
+#hpbar{width:240px;height:10px;background:rgba(255,255,255,.18);border-radius:6px;overflow:hidden;margin-top:6px}#hpbar i{display:block;height:100%;width:100%;background:linear-gradient(90deg,#22d3a6,#7be0a4);transition:width .15s}
+#msg{position:absolute;left:50%;top:22%;transform:translateX(-50%);font-size:34px;font-weight:800;text-shadow:0 2px 12px #000;opacity:0;transition:opacity .4s;text-align:center;white-space:nowrap}
+#menu{position:fixed;inset:0;display:grid;place-items:center;background:radial-gradient(ellipse at center,rgba(16,14,20,.55),rgba(5,4,8,.94));z-index:8}
+#menu .card{text-align:center;max-width:600px;padding:30px}
+#menu h1{font-size:64px;margin:0;letter-spacing:-2px;background:linear-gradient(90deg,#ffb25a,#ff5e62);-webkit-background-clip:text;background-clip:text;color:transparent}
+#menu p{color:#c8c2d8;line-height:1.6}
+#menu button{margin-top:14px;padding:14px 38px;font-size:19px;font-weight:800;border:0;border-radius:12px;background:#ff8a3d;color:#2a1002;cursor:pointer}
+kbd{background:#262032;border:1px solid #4a3f5e;border-radius:6px;padding:1px 7px;font-size:13px}
+#wl{position:absolute;bottom:96px;right:26px;text-align:right;font-size:13px;opacity:.85;line-height:1.7}
+#wl .on{color:#ffb25a;font-weight:700}
+/* touch controls */
+#tc{display:none;position:fixed;inset:0;pointer-events:none;z-index:6}
+body.touch #tc{display:block}
+#joy{position:absolute;left:34px;bottom:110px;width:132px;height:132px;border-radius:50%;background:rgba(255,255,255,.08);border:2px solid rgba(255,255,255,.25);pointer-events:none}
+#knob{position:absolute;left:41px;top:41px;width:50px;height:50px;border-radius:50%;background:rgba(255,255,255,.35)}
+.tbtn{position:absolute;pointer-events:auto;display:grid;place-items:center;border-radius:50%;background:rgba(255,255,255,.12);border:2px solid rgba(255,255,255,.3);color:#fff;font-weight:800;font-size:14px;letter-spacing:.05em}
+.tbtn.on{background:rgba(255,178,90,.45);border-color:#ffb25a}
+#btnFire{right:36px;bottom:96px;width:104px;height:104px;font-size:17px;background:rgba(255,90,60,.28);border-color:rgba(255,120,80,.6)}
+#btnJump{right:170px;bottom:64px;width:64px;height:64px}
+#btnRel{right:64px;bottom:230px;width:64px;height:64px}
+#btnZoom{right:170px;bottom:200px;width:56px;height:56px;font-size:12px}
+#btnSwap{right:26px;top:120px;width:84px;height:44px;border-radius:22px;font-size:12px}
+@media (max-width:700px){
+  .big{font-size:30px}.sm{font-size:11px}
+  #hpbar{width:150px}
+  .bl{left:14px;bottom:14px}.br{right:14px;bottom:14px}.tl{left:14px;top:12px}.tr{right:14px;top:12px}
+  #wl{display:none}
+  #menu h1{font-size:42px}#menu p{font-size:14px}
+  #msg{font-size:24px}
+}
+</style></head><body>
+<div id="hud">
+ <div id="vig"></div><div id="hit"></div>
+ <div id="cross"><i class="h"></i><i class="v"></i><div class="gap"></div></div>
+ <div id="scope"></div>
+ <div class="tl"><div class="sm">Wave</div><div class="big" id="wave">1</div></div>
+ <div class="tr"><div class="sm">Score</div><div class="big" id="score">0</div></div>
+ <div class="bl"><div class="sm">Health</div><div class="big" id="hp">100</div><div id="hpbar"><i></i></div></div>
+ <div class="br"><div class="sm" id="wname">Rifle</div><div class="big"><span id="ammo">30</span><span style="font-size:22px;opacity:.6"> / <span id="res">120</span></span></div></div>
+ <div id="wl"></div>
+ <div id="msg"></div>
+</div>
+<div id="tc">
+ <div id="joy"><div id="knob"></div></div>
+ <div class="tbtn" id="btnFire">FIRE</div>
+ <div class="tbtn" id="btnJump">JUMP</div>
+ <div class="tbtn" id="btnRel">RELOAD</div>
+ <div class="tbtn" id="btnZoom">ZOOM</div>
+ <div class="tbtn" id="btnSwap">WEAPON</div>
+</div>
+<div id="menu"><div class="card"><h1>NEON BREACH 2</h1><p>Hold the yard against waves of combat drones at dusk. Five weapons, explosive barrels, sprite-animated fire and smoke. Everything you see and hear is generated in code, on desktop or phone.</p>
+<p id="ctl"><kbd>W A S D</kbd> move &nbsp; <kbd>Mouse</kbd> aim &nbsp; <kbd>Click</kbd> fire &nbsp; <kbd>Right-click</kbd> scope &nbsp; <kbd>R</kbd> reload &nbsp; <kbd>Shift</kbd> sprint &nbsp; <kbd>1</kbd>-<kbd>5</kbd> weapons &nbsp; <kbd>Space</kbd> jump</p>
+<button id="play">TAP TO PLAY</button></div></div>
+<script type="module" src="game.js"></script>
+</body></html>
