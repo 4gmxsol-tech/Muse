@@ -137,7 +137,7 @@ addEventListener('resize', () => { camera.aspect = innerWidth / innerHeight; cam
   scene.add(sky);
   try { const pm = new THREE.PMREMGenerator(renderer); scene.environment = pm.fromEquirectangular(t).texture; scene.environmentIntensity = 0.55; pm.dispose(); } catch (e) {}
 }
-scene.add(new THREE.HemisphereLight(TH.hemi[0], TH.hemi[1], TH.hemi[2]));
+const hemiL = new THREE.HemisphereLight(TH.hemi[0], TH.hemi[1], TH.hemi[2]); scene.add(hemiL);
 const sun = new THREE.DirectionalLight(TH.sunL[0], TH.sunL[1]);
 sun.position.set(...TH.sunL[2]); sun.castShadow = true;
 sun.shadow.mapSize.set(IS_TOUCH ? 1024 : 2048, IS_TOUCH ? 1024 : 2048);
@@ -1201,6 +1201,27 @@ function fire() {
   }
   if (hitAny) state.hits++; updateHud(); if (a.mag === 0 && a.res > 0 && !DEMO) setTimeout(() => { if (!state.over && state.alive) reload(); }, 250);
 }
+// ---- map events: bombardment, blackout, storm ----
+const MEV = { next: 30, dark: 0, storm: 0, strikes: [], base: null };
+function mevStart(k, pts) {
+  if (k === 'bomb') { say('INCOMING', 1.6, 'Bombardment'); sfx('lock', 0.7); (pts || []).forEach(([x, z]) => { const ring = new THREE.Mesh(new THREE.RingGeometry(3.4, 4, 40), new THREE.MeshBasicMaterial({ color: 0xff2a2a, transparent: true, opacity: 0.8, side: THREE.DoubleSide, depthWrite: false, fog: false })); ring.rotation.x = -Math.PI / 2; ring.position.set(x, 0.06, z); const disk = new THREE.Mesh(new THREE.CircleGeometry(3.4, 32), new THREE.MeshBasicMaterial({ color: 0xff2a2a, transparent: true, opacity: 0.18, side: THREE.DoubleSide, depthWrite: false, fog: false })); disk.rotation.x = -Math.PI / 2; disk.position.set(x, 0.05, z); scene.add(ring); scene.add(disk); MEV.strikes.push({ x, z, t: 1.9 + Math.random() * 1.2, ring, disk }); }); }
+  else if (k === 'dark') { if (!MEV.base) MEV.base = { fog: scene.fog.color.clone(), fi: scene.fog.far, hi: hemiL.intensity, si: sun.intensity }; MEV.dark = 14; say('BLACKOUT', 1.6, 'Lights out'); sfx('boss', 0.4); }
+  else if (k === 'storm') { MEV.storm = 14; say('STORM', 1.6, 'Lightning'); }
+}
+function mevBlast(s) {
+  const pos = new THREE.Vector3(s.x, 0.8, s.z); playSheet(boomSheet, pos, 4.2, 22, THREE.NormalBlending); spark(pos, 0xffa14a, 22, 9); sfx('boom', 0.8); boomLight.position.copy(pos); boomT = 0.35; player.shake = Math.max(player.shake, 0.25);
+  if (!state.down && Math.hypot(player.pos.x - s.x, player.pos.z - s.z) < 4) hurt(30 * diff().dmg, pos);
+  if (NET.mode !== 'client') for (const e of enemies) { if (e.dead) continue; if (Math.hypot(e.root.position.x - s.x, e.root.position.z - s.z) < 4) damageEnemy(e, 120, false, e.root.position.clone().setY(1)); }
+}
+function mevTick(dt) {
+  for (let i = MEV.strikes.length - 1; i >= 0; i--) { const s = MEV.strikes[i]; s.t -= dt; s.ring.material.opacity = 0.5 + 0.4 * Math.sin(s.t * 14); if (s.t <= 0) { mevBlast(s); scene.remove(s.ring); scene.remove(s.disk); MEV.strikes.splice(i, 1); } }
+  if (MEV.dark > 0) { MEV.dark -= dt; const k = Math.min(1, MEV.dark / 2, (14 - MEV.dark) / 1.5); const f = 1 - 0.85 * k; hemiL.intensity = MEV.base.hi * f; sun.intensity = MEV.base.si * f; scene.fog.color.copy(MEV.base.fog).multiplyScalar(f); scene.fog.far = MEV.base.fi * (1 - 0.5 * k); if (MEV.dark <= 0) { hemiL.intensity = MEV.base.hi; sun.intensity = MEV.base.si; scene.fog.color.copy(MEV.base.fog); scene.fog.far = MEV.base.fi; } }
+  if (MEV.storm > 0) { MEV.storm -= dt; if (Math.random() < dt * 0.35) { const hi = hemiL.intensity; hemiL.intensity = hi * 4; sun.intensity += 2; setTimeout(() => { hemiL.intensity = hi; sun.intensity -= 2; }, 90); setTimeout(() => sfx('boom', 0.3), 400 + Math.random() * 600); } }
+  if (NET.mode === 'client' || state.phase !== 'play' || !state.alive || state.wave < 2 || state.over) return;
+  MEV.next -= dt; if (MEV.next > 0) return; MEV.next = 28 + Math.random() * 22;
+  const r = Math.random(); if (r < 0.5) { const pts = []; const tg = [player.pos]; for (const pl of NET.players.values()) if (pl.alive) tg.push(pl.pos); for (let i = 0; i < 6; i++) { const b = tg[i % tg.length]; pts.push([Math.max(-R + 2, Math.min(R - 2, b.x + (Math.random() - 0.5) * 16)), Math.max(-R + 2, Math.min(R - 2, b.z + (Math.random() - 0.5) * 16))]); } mevStart('bomb', pts); if (NET.mode === 'host') netBroadcast({ t: 'mev', k: 'bomb', pts }); }
+  else { const k = r < 0.75 ? 'dark' : 'storm'; mevStart(k); if (NET.mode === 'host') netBroadcast({ t: 'mev', k }); }
+}
 const deployables = [];
 function deploy(kind, x, z) {
   const m = new THREE.Group(); m.position.set(x, 0, z);
@@ -1565,7 +1586,7 @@ function frame() {
   lavaMat.emissiveIntensity = 1.1 + Math.sin(t * 2.2) * 0.25;
   { const sp = Math.hypot(player.vel.x, player.vel.z); const k = 1 + Math.min(0.6, sp * 0.045) + weaponKick * 0.35; $('cross').style.transform = 'scale(' + k.toFixed(2) + ')'; }
   hudT -= dt; if (hudT <= 0) { updateHud(); hudT = 0.2; }
-  if (WX.grp.visible) WX.upd(dt); reflRender(); drawRadar(); if (NET.mode !== 'client') updateDeployables(dt); renderer.render(scene, camera);
+  if (WX.grp.visible) WX.upd(dt); reflRender(); drawRadar(); if (NET.mode !== 'client') updateDeployables(dt); mevTick(dt); renderer.render(scene, camera);
 }
 // =====================================================================
 // CO-OP MULTIPLAYER (WebRTC via PeerJS, host-authoritative)
@@ -1877,6 +1898,7 @@ function clientMsg(m) {
     case 'vfull': voiceFail('Voice is full (8 talkers max)'); break;
     case 'sig': voiceSig(m.from, m.d); break;
     case 'ping': { const p = NET.players.get(m.pid); showPing(+m.x || 0, +m.z || 0, m.pid === 0 ? 'Host' : (p ? p.name : ''), m.pid); break; }
+    case 'mev': mevStart(m.k, m.pts); break;
     case 'emo': { const p = NET.players.get(m.pid); showEmo(m.pid === 0 ? 'Host' : (p ? p.name : ''), String(m.e).slice(0, 4)); break; }
     case 'pulse': healPulse(+m.x || 0, +m.z || 0, 40); break;
     case 'revive': reviveInPlace(); break;
@@ -1992,7 +2014,7 @@ $('copyLink').addEventListener('click', () => { const l = $('roomLink'); l.selec
 renderer.domElement.addEventListener('click', () => { if (NET.mode !== 'solo' && NET.started && state.phase === 'play' && state.alive && !IS_TOUCH && !locked && renderer.domElement.requestPointerLock) renderer.domElement.requestPointerLock(); });
 
 updateHud(); frame();
-window.__game = { deployables, pauseGame, hurt, hostBreak, healPulse, useAbility, CLS, STATS, weapons, camera, net: NET, state, enemies, player, fire, barrels, switchTo, setZoom, keys, startWave, openShop, pickups, save, settings, endGame, pauseGame, spawnEnemy,
+window.__game = { MEV, mevStart, deployables, pauseGame, hurt, hostBreak, healPulse, useAbility, CLS, STATS, weapons, camera, net: NET, state, enemies, player, fire, barrels, switchTo, setZoom, keys, startWave, openShop, pickups, save, settings, endGame, pauseGame, spawnEnemy,
   hurt, skipToWave(n) { enemies.splice(0).forEach((e) => { scene.remove(e.root); if (e.laser) scene.remove(e.laser); }); enemyMeshes.length = 0; state.wave = n - 1; state.toSpawn = 0; state.bossPending = false; state.waveClear = false; startWave(); },
   killAll() { enemies.filter((e) => !e.dead).forEach((e) => damageEnemy(e, 99999, false, e.root.position.clone().setY(1.2))); } };
 
