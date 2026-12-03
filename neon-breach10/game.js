@@ -747,7 +747,7 @@ function buildRobot(e, type, T, s) {
   gb(0.06, 0.09, 0.34, 0, 0, 0.08); gb(0.04, 0.04, 0.22, 0, 0.015, 0.34); gb(0.045, 0.1, 0.06, 0, -0.08, 0.02);
   const glow = gb(0.05, 0.05, 0.02, 0, 0.015, 0.46, new THREE.MeshBasicMaterial({ color: type === 'boss' ? 0xff4fd8 : 0xff8a3d }));
   const flash = { intensity: 0 };
-  gun.scale.setScalar(1 / k * (type === 'boss' ? 1.6 : type === 'heavy' ? 1.3 : 1) * 3.2); gun.rotation.set(Math.PI / 2, 0, 0);
+  gun.scale.setScalar(1 / k * (type === 'boss' ? 1.6 : type === 'heavy' ? 1.3 : 1) * 4.4); gun.rotation.set(Math.PI / 2, 0, 0);
   if (hand) hand.add(gun); else model.add(gun);
   const mixer = new THREE.AnimationMixer(model); const act = {};
   ['Idle', 'Walking', 'Running', 'Punch', 'Death', 'Jump', 'Standing'].forEach((n) => { const c = THREE.AnimationClip.findByName(ROBOT.clips, n); if (c) act[n] = mixer.clipAction(c); });
@@ -796,6 +796,7 @@ const hpv = type === 'boss' ? (isRush() ? 1100 + wave * 320 : wave >= 15 ? 6500 
   bar.add(bg); bar.add(fg); root.add(bar); e.bar = bar; e.barFg = fg; e.barW = bw; bar.visible = false;
   e.id = NET.nextId++; scene.add(root); enemies.push(e); if (NET.mode !== 'client' && state.alive) { e.spawnT = 0.5; root.scale.setScalar(0.05); spark(new THREE.Vector3(x, 0.4, z), type === 'boss' ? 0xff4fd8 : 0x66e0ff, 12, 5); } return e;
 }
+const _fw = new THREE.Vector3();
 const bolts = []; const boltGeo = new THREE.SphereGeometry(0.14, 8, 6); const boltMat = new THREE.MeshBasicMaterial({ color: 0xff8a3d }); const boltMatB = new THREE.MeshBasicMaterial({ color: 0xff4fd8 }); const boltMatC = new THREE.MeshBasicMaterial({ color: 0x40e8ff });
 const player = { pos: new THREE.Vector3(0, 1.7, 22), vel: new THREE.Vector3(), yaw: 0, pitch: 0, onGround: true, bob: 0, stepT: 0, shake: 0, kick: 0, lookDX: 0, lookDY: 0 };
 camera.position.copy(player.pos);
@@ -816,7 +817,7 @@ function enemyShoot(e, ang = 0, spd = 17, spread = 0.06, aimAt = null, dmgBase =
   const from = e.root.position.clone(); from.y = 1.5 * e.scale; const to = aimAt ? aimAt.clone() : tgtEye(); if (!aimAt) to.y -= 0.2;
   const dir = to.sub(from).normalize(); dir.x += (Math.random() - 0.5) * spread; dir.y += (Math.random() - 0.5) * spread * 0.6; dir.z += (Math.random() - 0.5) * spread; dir.normalize();
   if (ang) dir.applyAxisAngle(new THREE.Vector3(0, 1, 0), ang);
-  const bk = e.type === 'boss' ? 1 : e.type === 'sentinel' ? 2 : 0; const m = new THREE.Mesh(boltGeo, bk === 1 ? boltMatB : bk === 2 ? boltMatC : boltMat); if (bk) m.scale.setScalar(bk === 1 ? 1.5 : 1.3); m.position.copy(from); scene.add(m);
+  const bk = e.type === 'boss' ? 1 : e.type === 'sentinel' ? 2 : 0; const m = new THREE.Mesh(boltGeo, bk === 1 ? boltMatB : bk === 2 ? boltMatC : boltMat); { const bs = bk === 1 ? 1.5 : bk === 2 ? 1.3 : 1.15; m.scale.set(bs, bs, bs * 4.5); m.position.copy(from); m.lookAt(from.clone().add(dir)); const gs = new THREE.Sprite(new THREE.SpriteMaterial({ map: glowTex, color: bk === 1 ? 0xff4fd8 : bk === 2 ? 0x40e8ff : 0xff7a2a, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, opacity: 0.85 })); gs.scale.set(1.5 / bs, 1.5 / bs, 1); m.add(gs); } scene.add(m);
   bolts.push({ id: NET.nextId++, m, k: bk, v: dir.multiplyScalar(spd), life: 3.2, dmg: (dmgBase != null ? dmgBase : 8 * (e.type === 'boss' ? 1.4 : 1)) * diff().dmg, src: from.clone() }); sfx('enemyshot', 0.45);
 }
 function collide(p, r, y) {
@@ -921,6 +922,7 @@ function stepEnemies(dt) {
         const want = e.type === 'heavy' ? 12 : e.type === 'guardian' ? 6 : 9; let mx = 0, mz = 0;
         if (dist > want) { mx = fxn; mz = fzn; } else if (dist < want - 2) { mx = -fxn * 0.6; mz = -fzn * 0.6; }
         e.strafeT -= dt; if (e.strafeT < 0) { e.strafe = -e.strafe; e.strafeT = 1.5 + Math.random() * 2; } mx += -fzn * 0.5 * e.strafe; mz += fxn * 0.5 * e.strafe;
+        { const sa = (e.id * 2.399) % 6.283, tx = player.pos.x + Math.cos(sa) * want - p.x, tz = player.pos.z + Math.sin(sa) * want - p.z, tl = Math.hypot(tx, tz) || 1; if (tl > 2.5) { mx += (tx / tl) * 0.55; mz += (tz / tl) * 0.55; } }
         const ml = Math.hypot(mx, mz); if (ml > 0.05) { p.x += (mx / ml) * e.speed * dt; p.z += (mz / ml) * e.speed * dt; collide(p, e.radius, 0); moving = true; }
         e.shootT -= dt; if (e.shootT <= 0 && dist < 34) { enemyShoot(e); e.shootT = 1.8 + Math.random() * 1.4; }
         if (Math.random() < dt * 0.15) { e.sub = 'move'; e.cover = null; }
@@ -938,6 +940,13 @@ function stepEnemies(dt) {
         if (d < 0.7) { e.coverCycles++; if (e.coverCycles >= 3) { e.coverCycles = 0; e.cover = null; e.sub = 'move'; } else { e.sub = 'hide'; e.subT = 0.8 + Math.random() * 1.2; } }
       }
     }
+    // dodge: sidestep when the player's crosshair is on this enemy
+    e.dodgeT = (e.dodgeT || 0) - dt;
+    if (e.type !== 'boss' && e.type !== 'bomber' && e.type !== 'guardian' && e.type !== 'heavy' && e.dodgeT <= 0 && (mouseDown || tc.fire) && dist < 42 && NET.mode !== 'client') {
+      camera.getWorldDirection(_fw); const ex = p.x - camera.position.x, ey = p.y + 1.2 - camera.position.y, ez = p.z - camera.position.z, el = Math.hypot(ex, ey, ez) || 1;
+      if ((_fw.x * ex + _fw.y * ey + _fw.z * ez) / el > 0.9985 && Math.random() < 0.45 + Math.min(0.3, state.wave * 0.02)) { e.dodgeT = 1.7; e.dodgeLeft = 0.32; e.dodgeDir = Math.random() < 0.5 ? 1 : -1; }
+    }
+    if (e.dodgeLeft > 0) { e.dodgeLeft -= dt; p.x += -fzn * e.dodgeDir * 7.5 * dt; p.z += fxn * e.dodgeDir * 7.5 * dt; collide(p, e.radius, 0); moving = true; }
     separate(e);
     if (e.burn > 0) { e.burn -= dt; e.burnAcc = (e.burnAcc || 0) + dt; if (e.burnAcc >= 0.4) { e.burnAcc = 0; damageEnemy(e, 5, false, p.clone().setY(1.2 * e.scale), true); if (Math.random() < 0.5) spark(p.clone().setY(1.4 * e.scale), 0xff7a20, 2, 2); } }
     if (e.shieldMesh) { e.shieldFlash = Math.max(0, (e.shieldFlash || 0) - dt); e.shieldMesh.visible = e.shield > 0; e.shieldMesh.material.opacity = 0.18 + (e.shieldFlash > 0 ? 0.45 : 0) + Math.sin(e.t * 4) * 0.04; }
