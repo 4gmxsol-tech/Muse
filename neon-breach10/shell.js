@@ -186,3 +186,6 @@ body:not(.touch) #menuBtn,body:not(.touch) #menuPop{display:none}
     window.__wprog = upd;
   }
 }
+
+// v12da: desktop layout/settings buttons no longer sit on the minimap
+{ const st = document.createElement('style'); st.textContent = 'html body:not(.touch) #hudGear,html body:not(.touch) #hudSet{left:14px!important;top:auto!important;height:38px!important;font-size:12px!important;padding:0 12px!important;opacity:.85}html body:not(.touch) #hudGear{bottom:196px!important}html body:not(.touch) #hudSet{bottom:150px!important}html body:not(.touch) #hudGear:hover,html body:not(.touch) #hudSet:hover{opacity:1}'; document.head.appendChild(st); }
