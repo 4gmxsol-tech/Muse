@@ -94,3 +94,75 @@ if ($('camBtn')) $('camBtn').innerHTML = camSvg; if ($('swapBtn')) $('swapBtn').
 // press feedback for all buttons (pointer devices and touch)
 document.addEventListener('pointerdown', (e) => { const b = e.target.closest && e.target.closest('button'); if (b) { b.classList.add('prs'); } }, true);
 document.addEventListener('pointerup', () => document.querySelectorAll('button.prs').forEach((b) => b.classList.remove('prs')), true);
+
+// ---- v12cw: phone HUD layout (touch only). Offsets from ui10 custom layout (translate/scale) still apply on top. ----
+{
+  const P = (id, s, cx, cy) => `html body.touch #${id}{left:auto!important;top:auto!important;right:calc(var(--u)*${cx - s / 2}px)!important;bottom:calc(var(--u)*${cy - s / 2}px)!important;width:calc(var(--u)*${s}px)!important;height:calc(var(--u)*${s}px)!important;font-size:calc(var(--u)*11px)!important}`;
+  const FX = 96, FY = 168, R = 88, d = Math.round(R * 0.707);
+  const st = document.createElement('style'); st.id = 'hudCss';
+  st.textContent = `
+body.touch{--u:1;--bp:48px}
+@media (max-height:520px){body.touch{--u:.78;--bp:40px}}
+body.touch #hud{--hs:1}
+/* weapon bar: slim, very bottom centre */
+html body.touch #wl{display:flex!important;bottom:6px!important;left:50%;gap:4px;max-width:calc(100vw - 20px);overflow:hidden}
+html body.touch #wl span{padding:4px 8px;font-size:10px;border-radius:9px}
+/* status panels sit just above the weapon bar */
+html body.touch .bl,html body.touch .br{bottom:var(--bp)!important;padding:5px 9px}
+html body.touch .bl .sm,html body.touch .br .sm{font-size:9px}
+html body.touch .bl .big,html body.touch .br .big{font-size:22px}
+html body.touch .bl .bar{width:120px;height:7px}
+html body.touch #wl:empty{display:none!important}
+/* top row: wave left, minimap next to it, score right */
+html body.touch .tl,html body.touch .tr{top:8px!important;padding:5px 9px}
+html body.touch .tl .big,html body.touch .tr .big{font-size:24px}
+html body.touch #radar{position:fixed!important;left:150px!important;top:0!important;width:calc(var(--u)*60px)!important;height:calc(var(--u)*60px)!important;margin:0!important}
+/* stick bottom-left */
+html body.touch #joy{left:calc(var(--u)*20px)!important;bottom:calc(var(--bp) + 84px)!important;width:calc(var(--u)*116px)!important;height:calc(var(--u)*116px)!important}
+html body.touch #knob{left:calc(var(--u)*33px)!important;top:calc(var(--u)*33px)!important;width:calc(var(--u)*50px)!important;height:calc(var(--u)*50px)!important}
+/* thumb arc around Fire */
+${P('btnFire', 96, FX, FY)}
+${P('btnJump', 54, FX + R, FY)}
+${P('btnRel', 50, FX + d, FY + d)}
+${P('btnZoom', 50, FX, FY + R)}
+${P('btnSwap', 50, FX - d, FY + d)}
+html body.touch #btnSwap{border-radius:50%!important}
+html body.touch .tbtn .sv{font-size:calc(var(--u)*22px)!important}html body.touch #btnFire .sv{font-size:calc(var(--u)*40px)!important}
+/* Light and Ping: small, above the stick */
+html body.touch #btnPing,html body.touch #btnLight{left:calc(var(--u)*24px)!important;right:auto!important;top:auto!important;width:calc(var(--u)*38px)!important;height:calc(var(--u)*38px)!important;bottom:calc(var(--bp) + 84px + var(--u)*124px)!important}
+html body.touch #btnLight{left:calc(var(--u)*72px)!important}
+@media (orientation:landscape){html body.touch #btnPing,html body.touch #btnLight{left:calc(var(--u)*146px)!important;bottom:calc(var(--bp) + 84px + var(--u)*8px)!important}html body.touch #btnLight{bottom:calc(var(--bp) + 84px + var(--u)*54px)!important}}
+html body.touch #btnPing,html body.touch #btnLight{opacity:.8}
+html body.touch #btnPing:after,html body.touch #btnLight:after{display:none!important}
+html body.touch .tbtn:after{font-size:8px}
+/* Frenzy ring above Fire (portrait) */
+html body.touch #abBtn{left:auto!important;top:auto!important;right:calc(var(--u)*${FX - 29}px)!important;bottom:calc(var(--u)*${FY + R + 38}px)!important;width:calc(var(--u)*58px);height:calc(var(--u)*58px);padding:0!important;border-radius:50%;justify-content:center;gap:0}
+html body.touch #abBtn>span:last-child{display:flex;flex-direction:column;align-items:center}
+html body.touch #abBtn b,html body.touch #abBtn small{display:none}html body.touch #abBtn .ak{font-size:18px;padding:5px 10px;border:0;font-weight:800}html body.touch #abBtn:not(.rdy){opacity:.6}
+html body.touch #abBtn .ak{margin:0 0 1px}
+@media (orientation:landscape){html body.touch #abBtn{right:calc(var(--u)*${FX + R + 27 + 40}px)!important;bottom:calc(var(--u)*${FY - 29}px)!important}}
+/* merged menu button, top-left under the wave panel */
+html body.touch #btnPause,html body.touch #hudGear,html body.touch #hudSet,html body.touch:not(.menuopen) #fsBtn,html body.touch #swapBtn{display:none!important}
+html body.touch #camBtn{right:14px!important;top:auto!important;bottom:calc(var(--u)*${FY + R + 100}px)!important;width:36px;height:36px}
+@media (orientation:landscape){html body.touch #camBtn{bottom:auto!important;top:150px!important}}
+#menuBtn{display:none;position:fixed;left:14px;top:96px;z-index:71;width:40px;height:40px;border-radius:13px;padding:0;color:#fff;place-items:center;cursor:pointer;background:var(--glass);border:1px solid var(--edge);backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);box-shadow:0 4px 16px rgba(0,0,0,.3);transition:transform .14s var(--ease),background .18s}
+#menuBtn:active{transform:scale(.9)}
+#menuBtn svg{width:22px;height:22px}
+body.touch #menuBtn{display:grid}body.menuopen #menuBtn,body.touch.ed #menuBtn{display:none}
+#menuPop{position:fixed;left:62px;top:96px;z-index:71;display:flex;gap:6px;padding:5px;border-radius:15px;background:var(--glass);border:1px solid var(--edge);backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px);opacity:0;pointer-events:none;transform:translateX(-8px) scale(.96);transform-origin:left center;transition:opacity .16s,transform .2s var(--ease)}
+#menuPop.on{opacity:1;pointer-events:auto;transform:none}
+#menuPop button{width:40px;height:40px;border-radius:11px;border:1px solid var(--edge);background:var(--glass2);color:#fff;display:grid;place-items:center;padding:0;cursor:pointer;transition:transform .12s var(--ease),background .15s}
+#menuPop button:active{transform:scale(.88);background:rgba(255,138,61,.3)}
+#menuPop svg{width:20px;height:20px}
+body:not(.touch) #menuBtn,body:not(.touch) #menuPop{display:none}
+`;
+  document.head.appendChild(st);
+  const ico = (p) => '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">' + p + '</svg>';
+  const mb = document.createElement('button'); mb.id = 'menuBtn'; mb.type = 'button'; mb.setAttribute('aria-label', 'Menu'); mb.innerHTML = ico('<path d="M4 7h16M4 12h16M4 17h16"/>');
+  const mp = document.createElement('div'); mp.id = 'menuPop';
+  const items = [['Pause', '<path d="M8 5v14M16 5v14"/>', () => { const G = window.__game; if (G && G.pauseGame) G.pauseGame(); else $('btnPause').dispatchEvent(new PointerEvent('pointerdown', { bubbles: true })); }], ['Layout', '<path d="M12 3v18M3 12h18M8 7l4-4 4 4M8 17l4 4 4-4M7 8l-4 4 4 4M17 8l4 4-4 4"/>', () => $('hudGear').click()], ['Settings', '<circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M5 5l2 2M17 17l2 2M19 5l-2 2M7 17l-2 2"/>', () => $('hudSet').click()], ['Fullscreen', '<path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/>', () => $('fsBtn').click()]];
+  items.forEach(([n, p, f]) => { const b = document.createElement('button'); b.type = 'button'; b.setAttribute('aria-label', n); b.innerHTML = ico(p); b.addEventListener('click', (e) => { e.stopPropagation(); mp.classList.remove('on'); f(); }); mp.appendChild(b); });
+  document.body.appendChild(mb); document.body.appendChild(mp);
+  mb.addEventListener('click', (e) => { e.stopPropagation(); mp.classList.toggle('on'); });
+  document.addEventListener('pointerdown', (e) => { if (!e.target.closest('#menuPop,#menuBtn')) mp.classList.remove('on'); }, true);
+}
