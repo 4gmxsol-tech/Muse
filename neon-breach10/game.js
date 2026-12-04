@@ -1595,11 +1595,12 @@ function setZoom(on) {
 let spawnT = 0;
 const isBossWave = (w) => w > 0 && (isRush() || (isStory() ? w % 3 === 0 : w % 5 === 0));
 const waveTotal = (w) => { if (isRush()) return 2 + Math.min(w, 8); const c = Math.min(w, 24); return isBossWave(w) ? 4 + c : 5 + c * 2; };
+function wavePreview(w) { const p = []; if (w >= 3 && w % 4 === 3 && !isPvp()) p.push('blackout'); if (w >= 3) p.push('laser gates'); if (w >= 5) p.push('lurkers'); if (w >= 6) p.push('elites');  return p.length ? ' \u00b7 Watch for: ' + p.join(', ') : ''; }
 function startWave() {
   if (isPvp()) { state.wave = 1; state.toSpawn = 0; state.bossPending = false; updateHud(); return; }
   state.wave++; const w = state.wave; const ev = evFor(w) || {}; WEV.cnt = ev.cnt || 1; WEV.hp = ev.hp || 1; WEV.spd = ev.spd || 1; WEV.name = ev.n || ''; WEV.ambush = ev.ambush || 0; if (isDaily()) { const mu = dailyCfg().mut; WEV.cnt *= mu.cnt || 1; WEV.hp *= mu.hp || 1; WEV.spd *= mu.spd || 1; } state.toSpawn = Math.round(waveTotal(w) * (diff().cnt || 1) * WEV.cnt * (1 + 0.6 * (Math.min(NET.count(), 8) - 1))); state.bossPending = isBossWave(w); state.betweenT = 0; state.waveClear = false;
   const stg = isStory() ? STAGES[stageOf(w)] : null; const stageStart = isStory() && w % 3 === 1;
-  if (stageStart) say(stg.n, 4, stg.story); else say(isBossWave(w) ? 'BOSS WAVE ' + w : 'WAVE ' + w + (ev.n ? ': ' + ev.n : ''), 2.4, isBossWave(w) ? bossSub(w) : (ev.sub || 'Eliminate all drones'));
+  if (stageStart) say(stg.n, 4, stg.story); else say(isBossWave(w) ? 'BOSS WAVE ' + w : 'WAVE ' + w + (ev.n ? ': ' + ev.n : ''), 2.4, isBossWave(w) ? bossSub(w) : (ev.sub || 'Eliminate all drones') + wavePreview(w));
   recEv('w', w, 0); sfx('wave'); updateHud(); spawnT = 0.6; state.nightW = false; if (NET.mode !== 'client' && w >= 3 && w % 4 === 3 && !isBossWave(w) && !isPvp()) { state.nightW = true; mevStart('dark', null, 75); if (NET.mode === 'host') netBroadcast({ t: 'mev', k: 'dark', len: 75 }); } netBroadcast({ t: 'wv', w, boss: isBossWave(w), ev: ev.n || '', evs: ev.sub || '', st: stageStart ? stg.n : '', ss: stageStart ? stg.story : '' });
 }
 function pickType(w) {
