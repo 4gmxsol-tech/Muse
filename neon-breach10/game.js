@@ -1297,6 +1297,7 @@ const TYPES = {
   splitter: { s: 1.3, body: 0x2f5a3a, visor: 0xb6ff3d, hp: 95, hpw: 8, speed: 2.7, ranged: false, coin: 14, score: 200, label: 'Splitter' },
   weaver: { s: 0.95, body: 0x3a2a5c, visor: 0xff6bd0, hp: 60, hpw: 5, speed: 4.4, ranged: true, coin: 14, score: 200, label: 'Weaver' },
   bulwark: { s: 1.35, body: 0x2a4a6a, visor: 0x5ad8ff, hp: 130, hpw: 11, speed: 2.0, ranged: true, coin: 22, score: 260, label: 'Bulwark' },
+  charger: { s: 1.15, body: 0x5a2a1a, visor: 0xff5a2a, hp: 120, hpw: 7, speed: 3.2, ranged: false, coin: 22, score: 300, label: 'Charger' },
   mender: { s: 1.0, body: 0x2a5c4a, visor: 0x7dff9a, hp: 65, hpw: 5, speed: 2.6, ranged: false, coin: 16, score: 220, label: 'Mender' },
   boss: { s: 2.4, body: 0x3a1f5c, visor: 0xff2bd6, hp: 1500, hpw: 0, speed: 2.3, ranged: true, coin: 300, score: 2500, label: 'Boss' }
 };
@@ -1308,7 +1309,7 @@ try {
   const gltf = await new GLTFLoader().loadAsync('./models/RobotExpressive.glb');
   const bb = new THREE.Box3().setFromObject(gltf.scene); ROBOT = { scene: gltf.scene, clips: gltf.animations, h: bb.max.y - bb.min.y, minY: bb.min.y };
 } catch (err) { console.warn('robot model failed, using blocky fallback', err); }
-const ROBOT_TINT = { p0: 0x4fd1ff, p1: 0xffd23f, p2: 0x7cff6b, p3: 0xff7ad9, p4: 0xff8a3d, p5: 0xa98bff, p6: 0xf2f2f2, p7: 0x3dffd0, grunt: 0x6f94ff, scout: 0x6bff8a, heavy: 0xff7a6a, boss: 0xc27bff, bomber: 0xff6a2a, sentinel: 0x40d0ff, guardian: 0xd8c040, stalker: 0xc05aff, splitter: 0x8cff4a, weaver: 0xff6bd0, bulwark: 0x5aa8ff, mender: 0x6aff9a };
+const ROBOT_TINT = { p0: 0x4fd1ff, p1: 0xffd23f, p2: 0x7cff6b, p3: 0xff7ad9, p4: 0xff8a3d, p5: 0xa98bff, p6: 0xf2f2f2, p7: 0x3dffd0, grunt: 0x6f94ff, scout: 0x6bff8a, heavy: 0xff7a6a, boss: 0xc27bff, bomber: 0xff6a2a, sentinel: 0x40d0ff, guardian: 0xd8c040, stalker: 0xc05aff, splitter: 0x8cff4a, weaver: 0xff6bd0, bulwark: 0x5aa8ff, mender: 0x6aff9a, charger: 0xff7a3a };
 function buildRobot(e, type, T, s) {
   const model = SkeletonUtils.clone(ROBOT.scene); const k = (2.05 * s) / ROBOT.h; model.scale.setScalar(k); model.position.y = -ROBOT.minY * k;
   const main = new THREE.MeshStandardMaterial({ color: ROBOT_TINT[type], roughness: 0.45, metalness: 0.5, emissive: 0x000000 });
@@ -1668,6 +1669,15 @@ function stepEnemies(dt) {
         e.chargeT -= dt; if (e.chargeT <= 0 && dist < 26) { e.charging = true; e.chargeDur = 1.2; e.chargeHit = false; say('CHARGE!', 1, ''); }
         if ((e.summoned === 0 && hpf < 0.66) || (e.summoned === 1 && hpf < 0.33)) { e.summoned++; say('REINFORCEMENTS', 2, 'Rushers incoming'); for (let k = 0; k < 3; k++) spawnEnemy('scout'); sfx('boss', 0.6); }
       }
+    } else if (e.type === 'charger') {
+      // winds up, then charges in a straight line; dazed afterwards
+      if (!state._chgW) { state._chgW = 1; say('CHARGER', 1.4, 'It rushes in a straight line - sidestep, then shoot it while dazed'); }
+      if (e.chgS === undefined) { e.chgS = 'walk'; e.chgT = 1.5 + Math.random(); }
+      e.chgT -= dt;
+      if (e.chgS === 'walk') { const want = 12; if (dist > want) { p.x += fxn * e.speed * dt; p.z += fzn * e.speed * dt; collide(p, e.radius, 0); moving = true; } if (e.chgT <= 0 && dist < 22) { e.chgS = 'wind'; e.chgT = 0.9; e.chgDx = fxn; e.chgDz = fzn; } }
+      else if (e.chgS === 'wind') { e.flash = Math.max(e.flash || 0, 0.05); e.chgDx = fxn; e.chgDz = fzn; if (e.chgT <= 0) { e.chgS = 'rush'; e.chgT = 1.3; sfx('lock', 0.5); } }
+      else if (e.chgS === 'rush') { const sp = 15; p.x += e.chgDx * sp * dt; p.z += e.chgDz * sp * dt; collide(p, e.radius, 0); moving = true; if (e.hitK !== undefined) e.hitK = Math.max(e.hitK, 0); if (!e.chgHit && dist < 1.7 && state.alive && !state.down) { e.chgHit = 1; hurt(28 * diff().dmg, new THREE.Vector3(p.x, 0, p.z)); player.shake = Math.max(player.shake || 0, 0.4); e.chgT = 0; } if (e.chgT <= 0) { e.chgS = 'dazed'; e.chgT = 1.8; e.chgHit = 0; spark(p.clone().setY(1), 0xffc060, 8, 4); } }
+      else if (e.chgS === 'dazed') { if (e.chgT <= 0) { e.chgS = 'walk'; e.chgT = 2 + Math.random() * 1.5; } }
     } else if (e.type === 'mender') {
       // support: keeps its distance, pulses a heal onto nearby wounded allies every 4 s
       if (!state._mendW) { state._mendW = 1; say('MENDER', 1.4, 'It heals the others - kill it first'); }
@@ -2284,7 +2294,7 @@ function startWave() {
 function pickType(w) {
   if (WEV.ambush && rnd() < 0.5) return 'stalker';
   if (NET.mode === 'solo' && w >= 3 && rnd() < 0.12) return 'drone';
-  { const q = rnd(); if (w >= 3 && q >= 0.93) return 'splitter'; if (w >= 5 && q < 0.07) return 'stalker'; if (w >= 6 && q >= 0.07 && q < 0.14) return 'guardian'; if (w >= 4 && q >= 0.14 && q < 0.26) return 'sentinel'; if (w >= 2 && q < 0.26 + Math.min(0.1 + w * 0.015, 0.22) * 0.8 && q >= 0.26) return 'bomber'; if (w >= 4 && q >= 0.44 && q < 0.52) return 'weaver'; if (w >= 5 && q >= 0.52 && q < 0.6) return 'bulwark'; if (w >= 4 && q >= 0.6 && q < 0.67) return 'mender'; }
+  { const q = rnd(); if (w >= 3 && q >= 0.93) return 'splitter'; if (w >= 5 && q < 0.07) return 'stalker'; if (w >= 6 && q >= 0.07 && q < 0.14) return 'guardian'; if (w >= 4 && q >= 0.14 && q < 0.26) return 'sentinel'; if (w >= 2 && q < 0.26 + Math.min(0.1 + w * 0.015, 0.22) * 0.8 && q >= 0.26) return 'bomber'; if (w >= 4 && q >= 0.44 && q < 0.52) return 'weaver'; if (w >= 5 && q >= 0.52 && q < 0.6) return 'bulwark'; if (w >= 4 && q >= 0.6 && q < 0.67) return 'mender'; if (w >= 5 && q >= 0.67 && q < 0.74) return 'charger'; }
   const r = rnd(); const heavyP = w >= 3 ? Math.min(0.12 + (w - 3) * 0.025, 0.28) : 0; const scoutP = Math.min(0.28 + w * 0.02, 0.42);
   if (r < heavyP) return 'heavy'; if (r < heavyP + scoutP) return 'scout'; return 'grunt';
 }
@@ -2717,7 +2727,7 @@ PADS.forEach((pd, i) => { pd.ring.material.opacity = 0.55 + Math.sin(t * 3 + i) 
 // =====================================================================
 // CO-OP MULTIPLAYER (WebRTC via PeerJS, host-authoritative)
 // =====================================================================
-const KINDS = ['health', 'armor', 'ammo', 'coin', 'rage', 'haste', 'orb', 'nuke', 'magnet', 'surge'], TYPE_NAMES = ['grunt', 'scout', 'heavy', 'boss', 'bomber', 'sentinel', 'guardian', 'drone', 'stalker', 'splitter', 'weaver', 'bulwark', 'mender'], ANIMS = ['Idle', 'Walking', 'Running', 'Punch', 'Death'];
+const KINDS = ['health', 'armor', 'ammo', 'coin', 'rage', 'haste', 'orb', 'nuke', 'magnet', 'surge'], TYPE_NAMES = ['grunt', 'scout', 'heavy', 'boss', 'bomber', 'sentinel', 'guardian', 'drone', 'stalker', 'splitter', 'weaver', 'bulwark', 'mender', 'charger'], ANIMS = ['Idle', 'Walking', 'Running', 'Punch', 'Death'];
 const r2 = (v) => Math.round(v * 100) / 100;
 function netSend(m) { if (NET.hostConn && NET.hostConn.open) { try { NET.hostConn.send(m); } catch (e) {} } }
 function netBroadcast(m) { if (NET.mode !== 'host') return; for (const c of NET.conns.values()) if (c.open) { try { c.send(m); } catch (e) {} } }
@@ -3101,7 +3111,7 @@ function hostSnapshot() {
   for (const p of NET.players.values()) pl.push([p.pid, r2(p.pos.x), r2(p.pos.y), r2(p.pos.z), r2(p.yaw), r2(p.pitch), Math.round(p.hp), p.alive ? 1 : 0, p.mv, p.cur]);
   const dp = deployables.map((d) => [d.id, d.kind === 'turret' ? 1 : 0, r2(d.x), r2(d.z), Math.round(d.life)]);
   const bt = BOTS.map((b) => [r2(b.grp.position.x), r2(b.grp.position.z), r2(b.grp.rotation.y), Math.max(0, Math.round(b.hp / b.maxHp * 100))]);
-  return { t: 's', qk: TH.quake ? [+QUAKE.t.toFixed(2), +QUAKE.r.toFixed(2), +QUAKE.warn.toFixed(2)] : 0, sw: TH.sweep ? [+SWP.a.toFixed(2), +SWP.spd.toFixed(2)] : 0, ep: TH.nexus ? [+EMP.t.toFixed(2), +EMP.warn.toFixed(2), +EMP.down.toFixed(2)] : 0, sk: STRIKE.list.filter((q) => !q.beam).map((q) => [Math.round(q.x * 10) / 10, Math.round(q.z * 10) / 10, +q.t.toFixed(2)]), mp: [LAVA.ph, +LAVA.t.toFixed(2), WELL.sign, +WELL.t.toFixed(2), +BELT.t.toFixed(2), BELT.list.length ? BELT.list[0].dir : 1], w: state.wave, sc: state.score, ts: state.toSpawn + (state.bossPending ? 1 : 0), brk: state.waveBreak ? 1 : 0, ch: isDefense() ? Math.round(state.coreHp) : -1, en, bo, pk, pl, dp, bt, lg: [+LG.cyc.toFixed(2), +LG.ph.toFixed(2)], ac: ACID.pools.map((p) => [p.x, p.z]), zg: ZG.zones.map((p) => [p.x, p.z]), gl: state.goal ? [state.goal.n, state.goal.v, state.goal.t, state.goal.done ? 1 : 0] : 0 };
+  return { t: 's', qk: TH.quake ? [+QUAKE.t.toFixed(2), +QUAKE.r.toFixed(2), +QUAKE.warn.toFixed(2)] : 0, mt: TH.meteor ? MET.list.filter((m) => m.t > 0).map((m) => [Math.round(m.x * 10) / 10, Math.round(m.z * 10) / 10, +m.t.toFixed(2)]) : 0, sw: TH.sweep ? [+SWP.a.toFixed(2), +SWP.spd.toFixed(2)] : 0, ep: TH.nexus ? [+EMP.t.toFixed(2), +EMP.warn.toFixed(2), +EMP.down.toFixed(2)] : 0, sk: STRIKE.list.filter((q) => !q.beam).map((q) => [Math.round(q.x * 10) / 10, Math.round(q.z * 10) / 10, +q.t.toFixed(2)]), mp: [LAVA.ph, +LAVA.t.toFixed(2), WELL.sign, +WELL.t.toFixed(2), +BELT.t.toFixed(2), BELT.list.length ? BELT.list[0].dir : 1], w: state.wave, sc: state.score, ts: state.toSpawn + (state.bossPending ? 1 : 0), brk: state.waveBreak ? 1 : 0, ch: isDefense() ? Math.round(state.coreHp) : -1, en, bo, pk, pl, dp, bt, lg: [+LG.cyc.toFixed(2), +LG.ph.toFixed(2)], ac: ACID.pools.map((p) => [p.x, p.z]), zg: ZG.zones.map((p) => [p.x, p.z]), gl: state.goal ? [state.goal.n, state.goal.v, state.goal.t, state.goal.done ? 1 : 0] : 0 };
 }
 function hostTick(dt) {
   if (NET.pvp && NET.started && !state.over && performance.now() > NET.pvp.end) { const L = pvpLeader(); if (L.team != null) pvpEnd(null, L.team); else pvpEnd(L.pid); }
@@ -3201,7 +3211,7 @@ function applySnap(s) {
   for (const [id, o] of NET.bmap) if (!bs.has(id)) { scene.remove(o.m); NET.bmap.delete(id); }
   // pickups
   const ps = new Set();
-  if (s.sk && TH.strikes) { for (const q of s.sk) { { const k = q[0] + ',' + q[1], nw = performance.now(); STRIKE.seen = STRIKE.seen || new Map(); if (!STRIKE.seen.has(k) || nw - STRIKE.seen.get(k) > 4000) { STRIKE.seen.set(k, nw); addStrike(q[0], q[1], q[2]); } } } } if (s.qk && TH.quake) { QUAKE.t = s.qk[0]; QUAKE.r = s.qk[1]; QUAKE.warn = s.qk[2]; } if (s.sw && TH.sweep) { SWP.a = s.sw[0]; SWP.spd = s.sw[1]; } if (s.ep && TH.nexus) { if (s.ep[2] > (EMP.down || 0) + 0.5) empFireFx(); EMP.t = s.ep[0]; EMP.warn = s.ep[1]; EMP.down = s.ep[2]; }
+  if (s.sk && TH.strikes) { for (const q of s.sk) { { const k = q[0] + ',' + q[1], nw = performance.now(); STRIKE.seen = STRIKE.seen || new Map(); if (!STRIKE.seen.has(k) || nw - STRIKE.seen.get(k) > 4000) { STRIKE.seen.set(k, nw); addStrike(q[0], q[1], q[2]); } } } } if (s.qk && TH.quake) { QUAKE.t = s.qk[0]; QUAKE.r = s.qk[1]; QUAKE.warn = s.qk[2]; } if (s.mt && TH.meteor) { for (const q of s.mt) { const k = q[0] + ',' + q[1], nw = performance.now(); MET.seen = MET.seen || new Map(); if (!MET.seen.has(k) || nw - MET.seen.get(k) > 4000) { MET.seen.set(k, nw); metShow(q[0], q[1], q[2]); } } } if (s.sw && TH.sweep) { SWP.a = s.sw[0]; SWP.spd = s.sw[1]; } if (s.ep && TH.nexus) { if (s.ep[2] > (EMP.down || 0) + 0.5) empFireFx(); EMP.t = s.ep[0]; EMP.warn = s.ep[1]; EMP.down = s.ep[2]; }
   if (s.mp) { LAVA.ph = s.mp[0]; LAVA.t = s.mp[1]; WELL.sign = s.mp[2]; WELL.t = s.mp[3]; BELT.t = s.mp[4]; BELT.list.forEach((b) => { b.dir = s.mp[5]; }); }
   for (const r of s.pk) { ps.add(r[0]); let p = pickups.find((q) => q.id === r[0]); if (!p) { dropPickup({ x: r[2], z: r[3] }, KINDS[r[1]], r[5], r[0], true); p = pickups[pickups.length - 1]; } p.life = r[4]; }
   for (let i = pickups.length - 1; i >= 0; i--) if (!ps.has(pickups[i].id)) { scene.remove(pickups[i].m); pickups.splice(i, 1); }
