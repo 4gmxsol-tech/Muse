@@ -559,6 +559,7 @@ const SNAP = { want: false, n: 0, save(url) {
   const th = document.getElementById('snapThumb'); if (th) { th.src = url; th.style.display = 'block'; th.classList.remove('pop'); void th.offsetWidth; th.classList.add('pop'); clearTimeout(SNAP.tt); SNAP.tt = setTimeout(() => { th.style.display = 'none'; }, 3200); }
   sfx('pickup', 0.5); toast('Photo saved'); },
   take() { if (state.phase === 'menu' || document.body.classList.contains('menuopen')) return; SNAP.want = true; } };
+{ const sb = document.getElementById('swapBtn'); if (sb) sb.addEventListener('click', (e) => { e.stopPropagation(); if (state.prevW && state.unlocked[state.prevW]) switchTo(state.prevW); }); }
 { const cb = document.getElementById('camBtn'); if (cb) cb.addEventListener('click', (e) => { e.stopPropagation(); SNAP.take(); }); addEventListener('keydown', (e) => { if (e.code === 'KeyP' && !e.repeat && !(e.target && /INPUT|TEXTAREA/.test(e.target.tagName))) SNAP.take(); }); }
 const POD = { t: 12, list: [], said: false };
 function podTick(dt, t) {
@@ -976,7 +977,11 @@ function swTick(dt, t) {
 }
 const weapons = { bow: buildBow(), blade: buildBlade(), turret: buildTurretKit(), mine: buildMineKit(), pistol: buildPistol(), smg: buildSmg(), rifle: buildRifle(), shotgun: buildShotgun(), sniper: buildSniper(), gl: buildGL(), flame: buildFlame(), arc: buildArc() };
 (function () { const tint = (g, hex, em, sc) => { g.traverse((o) => { if (!o.isMesh || !o.material) return; o.material = Array.isArray(o.material) ? o.material.map((m) => m.clone()) : o.material.clone(); (Array.isArray(o.material) ? o.material : [o.material]).forEach((m) => { if (m.color && m.emissive && m.emissiveIntensity > 0.3) { m.emissive.setHex(em); m.color.setHex(em); } else if (m.color && hex !== null) m.color.offsetHSL(0, 0, 0).lerp(new THREE.Color(hex), 0.45); }); }); if (sc) g.scale.multiplyScalar(sc); return g; };
-  weapons.minigun = tint(buildSmg(), 0x6a3a3a, 0xff7a30, 1.25); weapons.magnum = tint(buildPistol(), 0x8a8a96, 0xffcf40, 1.18); weapons.rail = tint(buildSniper(), 0x3a3a6a, 0xff3a8a, 1.05); })();
+  weapons.minigun = tint(buildSmg(), 0x6a3a3a, 0xff7a30, 1.25); weapons.magnum = tint(buildPistol(), 0x8a8a96, 0xffcf40, 1.18); weapons.rail = tint(buildSniper(), 0x3a3a6a, 0xff3a8a, 1.05);
+  { const g = weapons.minigun; const gm = mats.dark; for (let i = 0; i < 6; i++) { const a = i / 6 * 6.283; cyl(0.011, 0.34, gm, Math.cos(a) * 0.04, 0.01 + Math.sin(a) * 0.04, -0.46, g, 6); } cyl(0.058, 0.03, mats.gun, 0, 0.01, -0.34, g, 10); cyl(0.058, 0.03, mats.gun, 0, 0.01, -0.6, g, 10); box(0.15, 0.15, 0.17, gm, 0, -0.17, 0.04, g); box(0.16, 0.02, 0.17, mats.accent, 0, -0.1, 0.04, g); }
+  { const g = weapons.magnum; cyl(0.045, 0.1, mats.gun, 0, 0.0, -0.04, g, 8); cyl(0.012, 0.1, mats.dark, 0, 0.0, -0.04, g, 6); box(0.035, 0.035, 0.22, mats.dark, 0, 0.05, -0.3, g); box(0.012, 0.02, 0.012, mats.accent, 0, 0.075, -0.4, g); }
+  { const g = weapons.rail; const em = new THREE.MeshStandardMaterial({ color: 0xff3a8a, emissive: 0xff3a8a, emissiveIntensity: 1.6 }); for (let i = 0; i < 4; i++) { const r = new THREE.Mesh(new THREE.TorusGeometry(0.05, 0.012, 6, 14), em); r.position.set(0, 0.02, -0.28 - i * 0.12); g.add(r); } }
+})();
 const weaponRoot = new THREE.Group(); camera.add(weaponRoot);
 const vmKey = new THREE.PointLight(0xfff0dc, 5, 3, 1.6); vmKey.position.set(0.1, 0.25, 0.2); camera.add(vmKey);
 const vmRim = new THREE.PointLight(0xff8a3d, 2.5, 3, 1.6); vmRim.position.set(-0.4, -0.1, -0.3); camera.add(vmRim);
@@ -1564,7 +1569,8 @@ function drawRadar() {
   rg.strokeStyle = 'rgba(255,138,61,.55)'; rg.lineWidth = 2; rg.beginPath();
   [[-R, -R], [R, -R], [R, R], [-R, R]].forEach(([x, z], i) => { const [a, b] = tr(x, z); i ? rg.lineTo(a, b) : rg.moveTo(a, b); }); rg.closePath(); rg.stroke();
   rg.fillStyle = 'rgba(190,190,210,.38)'; COVERS.forEach((cv) => { const [a, b] = tr((cv.minX + cv.maxX) / 2, (cv.minZ + cv.maxZ) / 2); rg.fillRect(a - 2.5, b - 2.5, 5, 5); });
-  pickups.forEach((p) => { const [a, b] = tr(p.m.position.x, p.m.position.z); rg.fillStyle = '#' + PK[p.kind].col.toString(16).padStart(6, '0'); const _ps = p.kind === 'ammo' ? 2.5 + Math.sin(p.t * 6) : 1.5; rg.fillRect(a - _ps, b - _ps, _ps * 2, _ps * 2); });
+  pickups.forEach((p) => { const [a, b] = tr(p.m.position.x, p.m.position.z); rg.fillStyle = '#' + PK[p.kind].col.toString(16).padStart(6, '0'); const _ps = (p.kind === 'nuke' || p.kind === 'magnet' || p.kind === 'surge') ? 3.2 + Math.sin(p.t * 7) * 1.2 : p.kind === 'ammo' ? 2.5 + Math.sin(p.t * 6) : 1.5; rg.fillRect(a - _ps, b - _ps, _ps * 2, _ps * 2); });
+  POD.list.forEach((p) => { const [a, b] = tr(p.x, p.z); rg.strokeStyle = '#7affa8'; rg.lineWidth = 2; rg.beginPath(); rg.arc(a, b, 4 + (performance.now() / 120 % 4), 0, 7); rg.stroke(); });
   if (SD.grp.visible) { let [a, b] = tr(SD.x, SD.z); const d = Math.hypot(a - c, b - c), lim = c - 7; if (d > lim) { a = c + (a - c) / d * lim; b = c + (b - c) / d * lim; } rg.fillStyle = '#39ff7a'; rg.strokeStyle = '#ffffff'; rg.lineWidth = 1; rg.beginPath(); rg.rect(a - 4, b - 4, 8, 8); rg.fill(); rg.stroke(); }
   enemies.forEach((e) => {
     if (e.dead) return; if (e.type === 'stalker' && e.cloaked !== false) return; let [a, b] = tr(e.root.position.x, e.root.position.z); const d = Math.hypot(a - c, b - c), lim = c - 7; if (d > lim) { a = c + (a - c) / d * lim; b = c + (b - c) / d * lim; }
@@ -2930,7 +2936,7 @@ $('shareBtn').addEventListener('click', () => {
   if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(t).then(done, () => { window.prompt('Copy your result:', t); });
   else window.prompt('Copy your result:', t);
 });
-window.__game = { sfx, KR, SPORE, switchTo, showWeapon, fire, WEAPONS, state, scene, SNAP, POD, TH, assistDir, stepWeapon, ray, solids, enemyMeshes, AIMX, spreadMul, FROST, BRO3D, STORM, TIDE, VENT, BEACON, landSlam, makeBro, BRO_STYLE, makeEnemy, enemies, damageEnemy, airDash, player, spark, dropPickup, DR, ZG, ACID, goalKill, makeLurk, lurkSeen, FL, SW, SD, LG, colliders, spawnEnemy, MEV, mevStart, deployables, bots: BOTS, spawnBot, deploy, damageEnemy, pauseGame, hurt, shareText, pvpScore, pvpDamage, pvpShot, pvpDown, pvpEnd, isPvp, hostBreak, healPulse, useAbility, CLS, STATS, weapons, camera, net: NET, state, enemies, player, fire, barrels, switchTo, setZoom, keys, startWave, openShop, pickups, save, settings, endGame, pauseGame, spawnEnemy,
+window.__game = { weapons, sfx, KR, SPORE, switchTo, showWeapon, fire, WEAPONS, state, scene, SNAP, POD, TH, assistDir, stepWeapon, ray, solids, enemyMeshes, AIMX, spreadMul, FROST, BRO3D, STORM, TIDE, VENT, BEACON, landSlam, makeBro, BRO_STYLE, makeEnemy, enemies, damageEnemy, airDash, player, spark, dropPickup, DR, ZG, ACID, goalKill, makeLurk, lurkSeen, FL, SW, SD, LG, colliders, spawnEnemy, MEV, mevStart, deployables, bots: BOTS, spawnBot, deploy, damageEnemy, pauseGame, hurt, shareText, pvpScore, pvpDamage, pvpShot, pvpDown, pvpEnd, isPvp, hostBreak, healPulse, useAbility, CLS, STATS, weapons, camera, net: NET, state, enemies, player, fire, barrels, switchTo, setZoom, keys, startWave, openShop, pickups, save, settings, endGame, pauseGame, spawnEnemy,
   hurt, skipToWave(n) { enemies.splice(0).forEach((e) => { scene.remove(e.root); if (e.laser) scene.remove(e.laser); }); enemyMeshes.length = 0; state.wave = n - 1; state.toSpawn = 0; state.bossPending = false; state.waveClear = false; startWave(); },
   killAll() { enemies.filter((e) => !e.dead).forEach((e) => damageEnemy(e, 99999, false, e.root.position.clone().setY(1.2))); }, ghost: () => GHOST };
 
