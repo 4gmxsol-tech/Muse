@@ -94,17 +94,17 @@ const colHex = (id) => { const c = COLS.find((x) => x.id === id); return c && c.
 const maxWave = () => (isEndless() ? 1e9 : isRush() ? 8 : isDaily() || isDefense() ? 10 : MAX_WAVE);
 const evFor = (w) => WAVE_EVENTS[w];
 const CLS = {
-  assault: { n: 'Assault', d: 'Balanced. Ability FRENZY: 6s of fast fire and movement.', ab: 'FRENZY', hp: 0, dmg: 1, spd: 1 },
+  assault: { n: 'Assault', d: 'Balanced. Ability FRENZY: 6s of fast fire and movement. Assault skills in the shop boost it.', ab: 'FRENZY', hp: 0, dmg: 1, spd: 1 },
   medic: { n: 'Medic', d: 'Regenerates health, revives teammates 2x faster. Ability PULSE: heals teammates within 13m for 40.', ab: 'PULSE', hp: 0, dmg: 1, spd: 1.04 },
   sniper: { n: 'Sniper', d: 'Starts with the sniper rifle, +20% damage, -15 health. Ability OVERCHARGE: 6s of double damage.', ab: 'OVERCHARGE', hp: -15, dmg: 1.2, spd: 1, sniper: true },
   engineer: { n: 'Engineer', d: 'Starts with an Auto Turret and Mines. Ability DEPLOY: drops a free turret at your crosshair.', ab: 'DEPLOY', hp: 0, dmg: 1, spd: 1, kit: ['turret', 'mine'] },
-  ghost: { n: 'Ghost', d: 'Fast and fragile, +10% damage, starts with the Plasma Blade. Ability CLOAK: 5s where enemy shots mostly miss.', ab: 'CLOAK', hp: -20, dmg: 1.1, spd: 1.12, kit: ['blade'] },
+  ghost: { n: 'Ghost', d: 'Fast and fragile, +10% damage, starts with the Plasma Blade. Ability CLOAK: 5s where enemy shots mostly miss. Ghost skills in the shop boost it.', ab: 'CLOAK', hp: -20, dmg: 1.1, spd: 1.12, kit: ['blade'] },
   pyro: { n: 'Pyro', d: 'Starts with the Flamethrower, +10 health. Ability INFERNO: burns every enemy within 9m.', ab: 'INFERNO', hp: 10, dmg: 1, spd: 1, kit: ['flame'] },
   volt: { n: 'Volt', d: 'Starts with the Arc Caster, +10% damage, -10 health, a bit faster. Ability CHAIN: lightning leaps between up to 6 enemies within 16m for 45 each and stuns them for 1.2s. Volt skills in the shop boost it.', ab: 'CHAIN', hp: -10, dmg: 1.1, spd: 1.05, kit: ['arc'] },
   warden: { n: 'Warden', d: 'Armored crowd breaker: +30 health, 30 armor, a little slower. Ability NOVA: a shockwave hurls every enemy within 11m back 7m, stuns them 1s and deals 25 damage.', ab: 'NOVA', hp: 30, dmg: 1, spd: 0.97, armor: 30 },
   trapper: { n: 'Trapper', d: 'Starts with Mines, +10 health. Ability MINEFIELD: drops a ring of 6 proximity mines around you.', ab: 'MINEFIELD', hp: 10, dmg: 1, spd: 1, kit: ['mine'] },
   ranger: { n: 'Ranger', d: 'A fast marksman who starts with the Crossbow: +10% damage, -10 health, a bit quicker. Ability MARK: every enemy within 18m glows gold and takes +30% damage for 6s. Ranger skills in the shop boost it.', ab: 'MARK', hp: -10, dmg: 1.1, spd: 1.06, kit: ['xbow'] },
-  tank: { n: 'Tank', d: 'Starts with 50 armor, +60 health, slower. Ability BULWARK: 6s taking 70% less damage.', ab: 'BULWARK', hp: 60, dmg: 1, spd: 0.92, armor: 50 }
+  tank: { n: 'Tank', d: 'Starts with 50 armor, +60 health, slower. Ability BULWARK: 6s taking 70% less damage. Tank skills in the shop boost it.', ab: 'BULWARK', hp: 60, dmg: 1, spd: 0.92, armor: 50 }
 };
 const PERMS = [
   { k: 'dmg', br: 'OFFENSE', n: 'Firepower', d: '+4% damage', max: 10, cost: (l) => 50 + l * 40 },
@@ -1907,7 +1907,7 @@ function showDir(src) {
 function hurt(n, src) {
   if (state.over || n <= 0 || state.down) return;
   if (DR.absorb()) return;
-  if (state.drT > 0) n *= 0.3;
+  if (state.drT > 0) n *= (state.skills && state.skills.tank_pow) ? 0.2 : 0.3;
   state.hurtW = true;
   if (state.armor > 0) { const ab = Math.min(state.armor, n * 0.6); state.armor -= ab; n -= ab; }
   state.hp -= n; vigT = 0.5; $('vig').style.opacity = 1; player.shake = Math.max(player.shake, 0.25); sfx('hurt'); showDir(src);
@@ -1971,7 +1971,16 @@ const SHOP = [
   { name: 'Capacitor', sec: 'Skills', show: () => state.cls === 'volt', desc: () => 'Volt skill: ability recharges 20% faster (25s to 20s)', cost: () => 200, can: () => !state.skills.volt_cd, buy: () => { state.skills.volt_cd = 1; }, max: () => state.skills.volt_cd, owned: () => state.skills.volt_cd },
   { name: 'Long Mark', sec: 'Skills', show: () => state.cls === 'ranger', desc: () => 'Ranger skill: MARK lasts 9s (was 6)', cost: () => 150, can: () => !state.skills.ranger_mark, buy: () => { state.skills.ranger_mark = 1; }, max: () => state.skills.ranger_mark, owned: () => state.skills.ranger_mark },
   { name: 'Deep Mark', sec: 'Skills', show: () => state.cls === 'ranger', desc: () => 'Ranger skill: marked enemies take +45% damage (was +30%)', cost: () => 150, can: () => !state.skills.ranger_bonus, buy: () => { state.skills.ranger_bonus = 1; }, max: () => state.skills.ranger_bonus, owned: () => state.skills.ranger_bonus },
-  { name: 'Quick Eye', sec: 'Skills', show: () => state.cls === 'ranger', desc: () => 'Ranger skill: ability recharges 20% faster (25s to 20s)', cost: () => 200, can: () => !state.skills.ranger_cd, buy: () => { state.skills.ranger_cd = 1; }, max: () => state.skills.ranger_cd, owned: () => state.skills.ranger_cd }
+  { name: 'Quick Eye', sec: 'Skills', show: () => state.cls === 'ranger', desc: () => 'Ranger skill: ability recharges 20% faster (25s to 20s)', cost: () => 200, can: () => !state.skills.ranger_cd, buy: () => { state.skills.ranger_cd = 1; }, max: () => state.skills.ranger_cd, owned: () => state.skills.ranger_cd },
+  { name: 'Long Frenzy', sec: 'Skills', show: () => state.cls === 'assault', desc: () => 'Assault skill: FRENZY lasts 9s (was 6)', cost: () => 150, can: () => !state.skills.assault_dur, buy: () => { state.skills.assault_dur = 1; }, max: () => state.skills.assault_dur, owned: () => state.skills.assault_dur },
+  { name: 'Overdrive', sec: 'Skills', show: () => state.cls === 'assault', desc: () => 'Assault skill: during FRENZY fire 1.9x fast (was 1.6x) and move 1.4x fast (was 1.25x)', cost: () => 150, can: () => !state.skills.assault_pow, buy: () => { state.skills.assault_pow = 1; }, max: () => state.skills.assault_pow, owned: () => state.skills.assault_pow },
+  { name: 'Second Wind', sec: 'Skills', show: () => state.cls === 'assault', desc: () => 'Assault skill: ability recharges 20% faster (25s to 20s)', cost: () => 200, can: () => !state.skills.assault_cd, buy: () => { state.skills.assault_cd = 1; }, max: () => state.skills.assault_cd, owned: () => state.skills.assault_cd },
+  { name: 'Long Bulwark', sec: 'Skills', show: () => state.cls === 'tank', desc: () => 'Tank skill: BULWARK lasts 9s (was 6)', cost: () => 150, can: () => !state.skills.tank_dur, buy: () => { state.skills.tank_dur = 1; }, max: () => state.skills.tank_dur, owned: () => state.skills.tank_dur },
+  { name: 'Iron Skin', sec: 'Skills', show: () => state.cls === 'tank', desc: () => 'Tank skill: BULWARK blocks 80% of damage (was 70%)', cost: () => 150, can: () => !state.skills.tank_pow, buy: () => { state.skills.tank_pow = 1; }, max: () => state.skills.tank_pow, owned: () => state.skills.tank_pow },
+  { name: 'Rapid Plating', sec: 'Skills', show: () => state.cls === 'tank', desc: () => 'Tank skill: ability recharges 20% faster (25s to 20s)', cost: () => 200, can: () => !state.skills.tank_cd, buy: () => { state.skills.tank_cd = 1; }, max: () => state.skills.tank_cd, owned: () => state.skills.tank_cd },
+  { name: 'Long Cloak', sec: 'Skills', show: () => state.cls === 'ghost', desc: () => 'Ghost skill: CLOAK lasts 8s (was 5)', cost: () => 150, can: () => !state.skills.ghost_dur, buy: () => { state.skills.ghost_dur = 1; }, max: () => state.skills.ghost_dur, owned: () => state.skills.ghost_dur },
+  { name: 'Shadow Step', sec: 'Skills', show: () => state.cls === 'ghost', desc: () => 'Ghost skill: move 30% faster while cloaked', cost: () => 150, can: () => !state.skills.ghost_pow, buy: () => { state.skills.ghost_pow = 1; }, max: () => state.skills.ghost_pow, owned: () => state.skills.ghost_pow },
+  { name: 'Dark Return', sec: 'Skills', show: () => state.cls === 'ghost', desc: () => 'Ghost skill: ability recharges 20% faster (25s to 20s)', cost: () => 200, can: () => !state.skills.ghost_cd, buy: () => { state.skills.ghost_cd = 1; }, max: () => state.skills.ghost_cd, owned: () => state.skills.ghost_cd }
 ].concat(['vortex', 'horn', 'rico', 'xbow', 'baton', 'magnum', 'smg', 'burst', 'shotgun', 'sniper', 'minigun', 'rail', 'gl', 'flame', 'bow', 'arc', 'blade', 'turret', 'mine'].map((k) => ({ name: 'Unlock ' + WEAPONS[k].name, sec: 'Weapons', desc: () => ({ vortex: 'Singularity orb: sticks where it lands, drags enemies in for 2s, then detonates for 55. Bosses resist the pull. 2 per mag', horn: 'Homing rockets steer toward enemies: 34 damage on contact plus a small blast. 4 per pod', rico: 'Shots bounce off walls once: +25% damage after the bounce, bank shots pay +5 coins. 38 damage', xbow: 'Slow heavy bolt, 115 damage, pierces 2 enemies, sticks in walls. Skewer 2 for bonus coins', baton: 'Fast melee sweep, 45 damage, never runs out', burst: 'Fires 3 rounds per trigger pull, accurate, 24 damage each', magnum: 'Slow revolver, 72 damage per shot, accurate', minigun: '120 round belt, very fast, loose spread', rail: 'Piercing beam hits every enemy in line, 110 damage each', smg: 'Fast automatic fire', shotgun: '9 pellets, brutal up close', sniper: 'One-shot power, scope zoom', gl: 'Bouncing grenades, big blast. Careful up close', flame: 'Short range stream, sets enemies on fire', bow: 'Energy arrow pierces up to 3 enemies', arc: 'Lightning chains to up to 3 nearby enemies', blade: 'Melee sweep, never runs out', turret: 'Deploy a turret for 24s', mine: 'Deploy a mine that blasts on contact' })[k], cost: () => WEAPONS[k].cost, can: () => !state.unlocked[k], buy: () => { state.unlocked[k] = true; state.ammo[k] = { mag: effMag(k), res: WEAPONS[k].res }; }, max: () => state.unlocked[k], owned: () => state.unlocked[k] })));
 function renderShop() {
   $('shopCoins').innerHTML = I('coin') + ' ' + state.coins + ' &nbsp;&middot;&nbsp; ' + I('bolt') + ' ' + state.salvage + ' salvage'; const g = $('shopGrid'); g.innerHTML = '';
@@ -2007,7 +2016,7 @@ function fire() { recEv('s', 0, 0);
   if (WEAPONS[state.cur].kind === 'burst' && !state._inBurst && state.ammo[state.cur].mag > 0) { for (let bi = 1; bi < 3; bi++) setTimeout(() => { if (state.over || !state.alive || state.cur !== 'burst' || state.ammo.burst.mag <= 0 || state.reloadT > 0 || state.switchT > 0) return; state.fireT = 0; state._inBurst = true; try { fire(); } finally { state._inBurst = false; } }, 75 * bi); }
   if (W.kind === 'arc' && state.heatLock > 0) return;
   if (a.mag <= 0) { sfx('empty'); state.fireT = 0.25; if (a.res > 0) reload(); return; }
-  if (!(state.surgeT > 0)) a.mag--; if (W.kind === 'blade') a.mag++; state.shots++; state.fireT = W.rate / ((1 + 0.1 * state.rateLvl) * (state.hasteT > 0 ? 1.6 : 1)); const _fl = W.kind === 'flame'; state.flameN = (state.flameN || 0) + 1; const _snd = !_fl || state.flameN % 3 === 1; if (_snd) { sfx(state.cur); if (NET.mode === 'client') netSend({ t: 'fire', cur: state.cur }); else if (NET.mode === 'host') netBroadcast({ t: 'fire', pid: 0, cur: state.cur }); } player.kick += W.recoil; { const rp = W.recoil * 0.18; player.pitch += rp; player.rcl = Math.min(0.5, (player.rcl || 0) + rp); } AIMX.bloom = Math.min(1.6, AIMX.bloom + (W.pellets > 1 ? 0.05 : 0.16)); AIMX.last = performance.now(); weaponKick = 1;
+  if (!(state.surgeT > 0)) a.mag--; if (W.kind === 'blade') a.mag++; state.shots++; state.fireT = W.rate / ((1 + 0.1 * state.rateLvl) * (state.hasteT > 0 ? ((state.skills && state.skills.assault_pow) ? 1.9 : 1.6) : 1)); const _fl = W.kind === 'flame'; state.flameN = (state.flameN || 0) + 1; const _snd = !_fl || state.flameN % 3 === 1; if (_snd) { sfx(state.cur); if (NET.mode === 'client') netSend({ t: 'fire', cur: state.cur }); else if (NET.mode === 'host') netBroadcast({ t: 'fire', pid: 0, cur: state.cur }); } player.kick += W.recoil; { const rp = W.recoil * 0.18; player.pitch += rp; player.rcl = Math.min(0.5, (player.rcl || 0) + rp); } AIMX.bloom = Math.min(1.6, AIMX.bloom + (W.pellets > 1 ? 0.05 : 0.16)); AIMX.last = performance.now(); weaponKick = 1;
   const wp = weapons[state.cur]; flashT = DEMO ? 0.3 : 0.06;
   const fl = wp.userData.flash; fl.visible = true; fl.userData.light.intensity = 9;
   fl.userData.light.color.setHex({ vortex: 0xc060ff, horn: 0xffa040, rico: 0x7ce8ff, xbow: 0xffb040, bow: 0x40e8ff, arc: 0xb05aff, rail: 0xff3a8a, flame: 0xff7a2a, gl: 0xff7a2a, shotgun: 0xffe060, magnum: 0xffe060, sniper: 0xffffff, minigun: 0xff9a40, smg: 0xa0e0ff }[state.cur] || 0xffb060);
@@ -2656,7 +2665,7 @@ const clock = new THREE.Clock(); let t = 0;
 function stepPlayer(dt) {
   let f = (keys[BINDS.fwd] ? 1 : 0) - (keys[BINDS.back] ? 1 : 0), s = (keys[BINDS.right] ? 1 : 0) - (keys[BINDS.left] ? 1 : 0);
   if (tc.joyId !== null) { f = -tc.mz; s = tc.mx; }
-  const sprint = ((keys[BINDS.sprint] && f > 0) || Math.hypot(tc.mx, tc.mz) > 0.92) ? 1.55 : 1, sp = 6.2 * (1 + 0.03 * save.meta.perm.spd) * (CLS[state.cls] || CLS.assault).spd * sprint * (state.zoomed ? 0.55 : 1) * (state.hasteT > 0 ? 1.25 : 1) * (TIDE.inW ? 0.6 : 1) * (performance.now() - AIMX.last < 170 && sprint === 1 ? 0.9 : 1);
+  const sprint = ((keys[BINDS.sprint] && f > 0) || Math.hypot(tc.mx, tc.mz) > 0.92) ? 1.55 : 1, sp = 6.2 * (1 + 0.03 * save.meta.perm.spd) * (CLS[state.cls] || CLS.assault).spd * sprint * (state.zoomed ? 0.55 : 1) * (state.hasteT > 0 ? ((state.skills && state.skills.assault_pow) ? 1.4 : 1.25) : 1) * (state.cloakT > 0 && state.skills && state.skills.ghost_pow ? 1.3 : 1) * (TIDE.inW ? 0.6 : 1) * (performance.now() - AIMX.last < 170 && sprint === 1 ? 0.9 : 1);
   player.sprint = sprint > 1 && (f !== 0 || s !== 0);
   const sin = Math.sin(player.yaw), cos = Math.cos(player.yaw);
   const wish = new THREE.Vector3(-sin * f + cos * s, 0, -cos * f - sin * s); if (wish.lengthSq() > 0) wish.normalize().multiplyScalar(sp);
@@ -2977,7 +2986,7 @@ function wardenNova() {
   let k = 0; const grow = () => { k += 1; ring.scale.setScalar(1 + k * 0.85); ring.material.opacity = Math.max(0, 0.6 - k * 0.045); if (k > 13) { scene.remove(ring); ring.geometry.dispose(); ring.material.dispose(); } else setTimeout(grow, 30); }; grow();
   sfx('boom', 0.7); player.shake = Math.max(player.shake || 0, 0.4);
 }
-function abCd() { const s = state.skills || {}; return 25 * ((state.cls === 'volt' && s.volt_cd) || (state.cls === 'ranger' && s.ranger_cd) ? 0.8 : 1); }
+function abCd() { const s = state.skills || {}; return 25 * ((state.cls === 'volt' && s.volt_cd) || (state.cls === 'ranger' && s.ranger_cd) || (state.cls === 'assault' && s.assault_cd) || (state.cls === 'tank' && s.tank_cd) || (state.cls === 'ghost' && s.ghost_cd) ? 0.8 : 1); }
 function voltChain() {
   const pool = enemies.filter((e) => !e.dead && Math.hypot(e.root.position.x - player.pos.x, e.root.position.z - player.pos.z) < 16).sort((a, b) => Math.hypot(a.root.position.x - player.pos.x, a.root.position.z - player.pos.z) - Math.hypot(b.root.position.x - player.pos.x, b.root.position.z - player.pos.z)).slice(0, (state.skills && state.skills.volt_chain) ? 8 : 6);
   let prev = new THREE.Vector3(player.pos.x, player.pos.y - 0.5, player.pos.z);
@@ -2998,16 +3007,16 @@ function useAbility() {
   else if (c === 'warden') { wardenNova(); }
   else if (c === 'trapper') { const RR = R - 1; for (let i = 0; i < 6; i++) { const a = i / 6 * 6.2832 + Math.random() * 0.3, x = Math.max(-RR, Math.min(RR, player.pos.x + Math.cos(a) * 6)), z = Math.max(-RR, Math.min(RR, player.pos.z + Math.sin(a) * 6)); if (NET.mode === 'client') netSend({ t: 'deploy', k: 'mine', x, z }); else deploy('mine', x, z); } }
   else if (c === 'ranger') { let n = 0; for (const e of enemies) { if (e.dead) continue; if (Math.hypot(e.root.position.x - player.pos.x, e.root.position.z - player.pos.z) < 18) { e.markT = (state.skills && state.skills.ranger_mark) ? 9 : 6; n++; spark(e.root.position.clone().setY(1.7 * e.scale), 0xffe040, 6, 4); } } say('MARKED ' + n, 1.2, n ? (state.skills && state.skills.ranger_bonus ? 'marked enemies take +45% damage' : 'marked enemies take +30% damage') : 'no enemies in range'); }
-  else if (c === 'ghost') state.cloakT = 5;
+  else if (c === 'ghost') state.cloakT = (state.skills && state.skills.ghost_dur) ? 8 : 5;
   else if (c === 'pyro') { for (const e of enemies) { if (e.dead) continue; if (Math.hypot(e.root.position.x - player.pos.x, e.root.position.z - player.pos.z) < 9) { e.burn = 4; damageEnemy(e, 30 * dmgMul(), false, e.root.position.clone().setY(1.2 * e.scale), true); } } for (let k = 0; k < 24; k++) { const a = k / 24 * 6.283; spark(new THREE.Vector3(player.pos.x + Math.cos(a) * 8, 0.4, player.pos.z + Math.sin(a) * 8), 0xff7a20, 3, 3); } }
-  else if (c === 'assault') state.hasteT = 6; else if (c === 'sniper') state.rageT = 6; else if (c === 'tank') state.drT = 6;
+  else if (c === 'assault') state.hasteT = (state.skills && state.skills.assault_dur) ? 9 : 6; else if (c === 'sniper') state.rageT = 6; else if (c === 'tank') state.drT = (state.skills && state.skills.tank_dur) ? 9 : 6;
   else if (c === 'medic') { healPulse(player.pos.x, player.pos.z, 40); const m = { t: 'pulse', x: r2(player.pos.x), z: r2(player.pos.z) }; if (NET.mode === 'client') netSend(m); else if (NET.mode === 'host') netBroadcast(m); }
   sfx('powerup'); say((CLS[c] || CLS.assault).ab, 1.2); updateHud();
 }
 function reviveInPlace() { if (!state.down) return; state.down = false; state.hp = Math.round(state.maxHp * 0.5); state.alive = state.phase === 'play'; say('REVIVED', 2, 'Back in the fight'); sfx('powerup'); updateHud(); }
 function hostRevive(t, by) { stat(by).r++; if (t === 0) reviveInPlace(); else { const pl = NET.players.get(t); if (pl) { pl.alive = true; pl.hp = 50; } netTo(t, { t: 'revive' }); } }
 function classTick(dt) {
-  if (state.abT > 0) state.abT -= dt; if (state.drT > 0) state.drT -= dt; if (state.cloakT > 0) state.cloakT -= dt; document.body.classList.toggle('cloak', state.cloakT > 0);
+  if (state.abT > 0) state.abT -= dt; if (state.drT > 0) state.drT -= dt; if (state.cloakT > 0) state.cloakT -= dt; document.body.classList.toggle('cloak', state.cloakT > 0); document.body.classList.toggle('abact', state.drT > 0 || state.hasteT > 0 || state.rageT > 0 || state.cloakT > 0);
   if (state.cls === 'medic' && state.hp > 0 && state.hp < state.maxHp) state.hp = Math.min(state.maxHp, state.hp + dt);
   if ((save.meta.perm.reg || 0) > 0 && state.hp > 0 && state.hp < state.maxHp) state.hp = Math.min(state.maxHp, state.hp + dt * 0.3 * save.meta.perm.reg);
   let tgt = null;
