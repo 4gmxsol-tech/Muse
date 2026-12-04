@@ -194,6 +194,10 @@ const MAPS = {
     walls: [[-20, -2, 1.4, 9, 2.6], [20, 2, 1.4, 9, 2.6], [0, 18, 9, 1.4, 2.6], [0, -20, 9, 1.4, 2.6]], pillars: [[-32, -30, 7], [32, -30, 7], [-32, 30, 7], [32, 30, 7]],
     bags: [[-10, 36, 6, 0.1], [10, -36, 6, 0.1]], lamps: [[-30, -30], [30, -30], [-30, 30], [30, 30], [0, 0]], barrels: [[-16, 20], [16, -22], [-32, 8], [32, -8]], pits: [],
     plats: [[-22, -22, 9, 9, 0.9], [22, 22, 9, 9, 0.9], [-22, 24, 7, 7, 1.5], [22, -24, 7, 7, 1.5], [0, 0, 8, 8, 1.2]], pads: [] },
+  wells: { name: 'Gravity Wells', desc: 'Derelict lab around three gravity wells. Wells pull you and enemies in for 6 s, then push everything away for 6 s. The core burns: stay out of the dark centre. Use pulls to gather enemies, pushes to escape.', R: 42, high: true, stars: true, wells: [[-18, -10], [18, -10], [0, 20]], floorBase: '#2a2438', floorTint: [0.9, 0.85, 1.15], wallTint: [0.9, 0.85, 1.2], cloudRGB: '20,10,40', cloudLit: '200,90,255', fog: [0x0a0614, 28, 120], sky: [[0, '#04020c'], [0.45, '#140a30'], [0.62, '#3a1a6a'], [0.74, '#c05aff'], [0.78, '#0a0614'], [1, '#05030a']], sunXY: [600, 320], sunRGB: '200,110,255', hemi: [0xb090ff, 0x180c2a, 0.85], sunL: [0xd0b0ff, 1.8, [20, 30, -26]], lamp: 0xc080ff, neon: [0xb05aff, 0x40e8ff, 0xb05aff, 0x40e8ff], dustCol: 0xd8b8ff, dustSize: 0.09,
+    crates: [[-8, -2, 2.4], [8, -2, 2.4], [0, -26, 2.4], [-34, 10, 2.2], [34, 10, 2.2], [-8, 28, 2.2], [8, 28, 2.2]],
+    walls: [[-30, -20, 1.4, 7, 2.6], [30, -20, 1.4, 7, 2.6]], pillars: [[-34, -30, 7], [34, -30, 7], [-34, 32, 7], [34, 32, 7]],
+    bags: [[-10, -36, 6, 0.1], [10, 36, 6, 0.1]], lamps: [[-30, -30], [30, -30], [-30, 30], [30, 30]], barrels: [[-4, 6], [4, 6], [-26, 4], [26, 4]], pits: [], plats: [[0, -6, 8, 8, 0.9]], pads: [] },
   conveyor: { name: 'Conveyor Yard', desc: 'Industrial yard ringed by conveyor belts. Belts drag you and enemies along and reverse direction every 14 s (a toast warns you). Use them to run, kite, or dump enemies into your fire.', R: 40, belts: [[0, -15, 44, 6, 1, 0], [0, 15, 44, 6, -1, 0], [-23, 0, 6, 24, 0, 1], [23, 0, 6, 24, 0, -1]], floorBase: '#343a42', floorTint: [0.8, 0.9, 1.05], wallTint: [0.85, 0.95, 1.1], cloudRGB: '30,22,14', cloudLit: '255,170,70', fog: [0x1a140e, 26, 110], sky: [[0, '#0a0806'], [0.45, '#2a1a10'], [0.62, '#7a4a20'], [0.74, '#ffb04a'], [0.78, '#1a120c'], [1, '#100a06']], sunXY: [640, 330], sunRGB: '255,170,80', hemi: [0xffd8a0, 0x2a2018, 0.9], sunL: [0xffcf90, 1.8, [26, 30, -24]], lamp: 0xffb060, neon: [0xffa030, 0x30d0ff, 0xffa030, 0x30d0ff], dustCol: 0xffd8a0, dustSize: 0.08,
     crates: [[-8, -6, 2.4], [8, 6, 2.4], [0, 26, 2.4], [0, -28, 2.4], [-34, 0, 2.2], [34, 2, 2.2], [-8, 8, 2.2], [8, -8, 2.2]],
     walls: [[-10, 0, 1.4, 6, 2.6], [10, 0, 1.4, 6, 2.6]], pillars: [[-32, -30, 7], [32, -30, 7], [-32, 30, 7], [32, 30, 7]],
@@ -618,6 +622,18 @@ function initBelt() {
     const len = Math.abs(dx) > 0 ? w : d, wid = Math.abs(dx) > 0 ? d : w; const tex = new THREE.CanvasTexture(c); tex.wrapS = tex.wrapT = THREE.RepeatWrapping; tex.repeat.set(len / 4, 1);
     const m = new THREE.Mesh(new THREE.PlaneGeometry(len, wid), new THREE.MeshBasicMaterial({ map: tex, transparent: true, opacity: 0.92 })); m.rotation.x = -Math.PI / 2; const g = new THREE.Group(); g.add(m); g.position.set(bx, 0.06, bz); g.rotation.y = -Math.atan2(dz, dx); scene.add(g);
     BELT.list.push({ x: bx, z: bz, w, d, dx, dz, tex, g, dir: 1 });
+  }
+}
+const WELL = { list: [], t: 6, sign: 1, said: false, inited: false };
+function initWell() {
+  WELL.inited = true;
+  for (const [wx, wz] of TH.wells) {
+    const g = new THREE.Group(); g.position.set(wx, 0, wz);
+    const core = new THREE.Mesh(new THREE.SphereGeometry(1.3, 16, 12), new THREE.MeshBasicMaterial({ color: 0x050008 })); core.position.y = 1.4; g.add(core);
+    const halo = new THREE.Sprite(new THREE.SpriteMaterial({ map: glowTex, color: 0xb05aff, transparent: true, opacity: 0.8, blending: THREE.AdditiveBlending, depthWrite: false, fog: false })); halo.scale.set(6, 6, 1); halo.position.y = 1.4; g.add(halo);
+    const rings = []; for (let k = 0; k < 3; k++) { const r = new THREE.Mesh(new THREE.RingGeometry(2 + k * 2.2, 2.3 + k * 2.2, 40), new THREE.MeshBasicMaterial({ color: 0xc080ff, transparent: true, opacity: 0.5, side: THREE.DoubleSide, blending: THREE.AdditiveBlending, depthWrite: false, fog: false })); r.rotation.x = -Math.PI / 2; r.position.y = 0.08 + k * 0.01; g.add(r); rings.push(r); }
+    const zone = new THREE.Mesh(new THREE.RingGeometry(13.6, 14, 48), new THREE.MeshBasicMaterial({ color: 0xb05aff, transparent: true, opacity: 0.35, side: THREE.DoubleSide, blending: THREE.AdditiveBlending, depthWrite: false, fog: false })); zone.rotation.x = -Math.PI / 2; zone.position.y = 0.06; g.add(zone);
+    scene.add(g); WELL.list.push({ x: wx, z: wz, g, rings, halo, core });
   }
 }
 const STORM = { list: [], t: 6, gust: 9, rain: null, said: false };
@@ -1979,6 +1995,7 @@ function waveLogic(dt) {
   } else if (living === 0 && !state.waveClear && !state.over) {
     state.waveClear = true; const _fl = !state.hurtW && !isPvp(); const bonus = Math.round((30 + state.wave * 10) * (state.nightW ? 1.25 : 1) * (_fl ? 1.5 : 1)); state.nightW = false; if (_fl) { state.flawless = (state.flawless || 0) + 1; sfx('coin', 0.9); } state.coins += bonus; state.score += state.wave * 200; save.bestWave = Math.max(save.bestWave, state.wave); persist();
     say(_fl ? 'FLAWLESS' : 'WAVE CLEARED', 2, '+' + bonus + ' coins' + (_fl ? ' (no damage taken, +50%)' : '')); sfx('wave', 0.6); sfx('sting', 0.7); state.betweenT = 2.4; netBroadcast({ t: 'bonus', b: bonus });
+    if (NET.mode !== 'client' && !isPvp()) { const _o = { x: player.pos.x, z: player.pos.z }; dropPickup({ x: _o.x + 2, z: _o.z }, 'health', 0, 0, true); dropPickup({ x: _o.x - 2, z: _o.z }, 'ammo', 0, 0, true); if (Math.random() < 0.45) dropPickup({ x: _o.x, z: _o.z + 2.5 }, ['nuke', 'magnet', 'surge', 'orb', 'armor'][Math.floor(Math.random() * 5)], 0, 0, true); }
   }
   if (state.waveClear && state.betweenT > 0) { state.betweenT -= dt; if (state.betweenT <= 0) { state.betweenT = 0; if (state.wave >= maxWave()) endGame(true); else if (NET.mode === 'host') hostBreak(); else openShop(); } }
 }
@@ -2249,6 +2266,20 @@ podTick(dt, t);
     if (v.ph === 0) { v.sk = (v.sk || 0) - dt; if (v.sk <= 0) { v.sk = 0.5; spark(new THREE.Vector3(v.x + (Math.random() - 0.5), 0.4, v.z + (Math.random() - 0.5)), 0xff8a30, 2, 2); } v.disc.material.emissiveIntensity = 0.8; v.col.material.opacity = 0; if (v.t <= 0) { v.ph = 1; v.t = 1.1; } }
     else if (v.ph === 1) { v.disc.material.emissiveIntensity = 1.2 + Math.abs(Math.sin(t * 14)) * 2.2; v.col.material.opacity = 0.08 + Math.abs(Math.sin(t * 14)) * 0.08; if (v.t <= 0) { v.ph = 2; v.t = 0.6; sfx('boom', 0.5); spark(new THREE.Vector3(v.x, 0.6, v.z), 0xff9a40, 16, 6); if (state.phase === 'play' && state.alive && !state.over && player.pos.y < 2.6 && Math.hypot(player.pos.x - v.x, player.pos.z - v.z) < 1.9) { player.vel.y = 15; player.onGround = false; hurt(12, new THREE.Vector3(v.x, 0, v.z)); toast('Geyser launch'); } hazardHit(v.x, v.z, 1.9, 70); } }
     else { v.col.material.opacity = Math.max(0, v.t / 0.6) * 0.5; if (v.t <= 0) { v.ph = 0; v.t = 7 + Math.random() * 5; } }
+  }
+  if (TH.wells && !WELL.inited) initWell();
+  if (WELL.list.length) {
+    if (state.phase === 'play' && !state.over) WELL.t -= dt;
+    if (WELL.t <= 0) { WELL.t = 6; WELL.sign *= -1; toast(WELL.sign > 0 ? 'Wells PULL' : 'Wells PUSH'); sfx('ui', 0.7); }
+    const col = WELL.sign > 0 ? 0xc060ff : 0x40e8ff; WELL.tick = (WELL.tick || 0) - dt; const dmgTick = WELL.tick <= 0; if (dmgTick) WELL.tick = 0.5;
+    for (const w of WELL.list) {
+      w.rings.forEach((r, k) => { r.rotation.z += dt * (1.2 - k * 0.3) * WELL.sign; r.material.color.setHex(col); r.material.opacity = 0.35 + Math.abs(Math.sin(t * 3 + k)) * 0.25; }); w.halo.material.color.setHex(col);
+      if (state.phase !== 'play' || state.over) continue;
+      const pull = (p, k) => { const dx = w.x - p.x, dz = w.z - p.z, d = Math.hypot(dx, dz); if (d < 14 && d > 0.5) { const f = (1 - d / 14) * 7.5 * WELL.sign * k * dt; p.x += dx / d * f; p.z += dz / d * f; p.x = Math.max(-R + 1, Math.min(R - 1, p.x)); p.z = Math.max(-R + 1, Math.min(R - 1, p.z)); } return d; };
+      if (state.alive && !state.down) { const d = pull(player.pos, 1); if (d < 2.4 && player.pos.y < 3 && dmgTick) hurt(8, new THREE.Vector3(w.x, 0, w.z)); }
+      if (NET.mode !== 'client') for (const e of enemies) { if (e.dead || e.type === 'boss') continue; pull(e.root.position, e.fly ? 0.6 : 0.8); }
+      if (dmgTick) hazardHit(w.x, w.z, 2.6, 25);
+    }
   }
   if (TH.belts && !BELT.inited) initBelt();
   if (BELT.list.length) {
@@ -2966,7 +2997,7 @@ $('shareBtn').addEventListener('click', () => {
   if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(t).then(done, () => { window.prompt('Copy your result:', t); });
   else window.prompt('Copy your result:', t);
 });
-window.__game = { BELT, weapons, sfx, KR, SPORE, switchTo, showWeapon, fire, WEAPONS, state, scene, SNAP, POD, TH, assistDir, stepWeapon, ray, solids, enemyMeshes, AIMX, spreadMul, FROST, BRO3D, STORM, TIDE, VENT, BEACON, landSlam, makeBro, BRO_STYLE, makeEnemy, enemies, damageEnemy, airDash, player, spark, dropPickup, DR, ZG, ACID, goalKill, makeLurk, lurkSeen, FL, SW, SD, LG, colliders, spawnEnemy, MEV, mevStart, deployables, bots: BOTS, spawnBot, deploy, damageEnemy, pauseGame, hurt, shareText, pvpScore, pvpDamage, pvpShot, pvpDown, pvpEnd, isPvp, hostBreak, healPulse, useAbility, CLS, STATS, weapons, camera, net: NET, state, enemies, player, fire, barrels, switchTo, setZoom, keys, startWave, openShop, pickups, save, settings, endGame, pauseGame, spawnEnemy,
+window.__game = { WELL, BELT, weapons, sfx, KR, SPORE, switchTo, showWeapon, fire, WEAPONS, state, scene, SNAP, POD, TH, assistDir, stepWeapon, ray, solids, enemyMeshes, AIMX, spreadMul, FROST, BRO3D, STORM, TIDE, VENT, BEACON, landSlam, makeBro, BRO_STYLE, makeEnemy, enemies, damageEnemy, airDash, player, spark, dropPickup, DR, ZG, ACID, goalKill, makeLurk, lurkSeen, FL, SW, SD, LG, colliders, spawnEnemy, MEV, mevStart, deployables, bots: BOTS, spawnBot, deploy, damageEnemy, pauseGame, hurt, shareText, pvpScore, pvpDamage, pvpShot, pvpDown, pvpEnd, isPvp, hostBreak, healPulse, useAbility, CLS, STATS, weapons, camera, net: NET, state, enemies, player, fire, barrels, switchTo, setZoom, keys, startWave, openShop, pickups, save, settings, endGame, pauseGame, spawnEnemy,
   hurt, skipToWave(n) { enemies.splice(0).forEach((e) => { scene.remove(e.root); if (e.laser) scene.remove(e.laser); }); enemyMeshes.length = 0; state.wave = n - 1; state.toSpawn = 0; state.bossPending = false; state.waveClear = false; startWave(); },
   killAll() { enemies.filter((e) => !e.dead).forEach((e) => damageEnemy(e, 99999, false, e.root.position.clone().setY(1.2))); }, ghost: () => GHOST };
 
