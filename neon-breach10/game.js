@@ -562,6 +562,7 @@ const SNAP = { want: false, n: 0, save(url) {
 { const cb = document.getElementById('camBtn'); if (cb) cb.addEventListener('click', (e) => { e.stopPropagation(); SNAP.take(); }); addEventListener('keydown', (e) => { if (e.code === 'KeyP' && !e.repeat && !(e.target && /INPUT|TEXTAREA/.test(e.target.tagName))) SNAP.take(); }); }
 const POD = { t: 12, list: [], said: false };
 function podTick(dt, t) {
+  for (let i = KR.list.length - 1; i >= 0; i--) { const r = KR.list[i]; r.t += dt; const k = r.t / 0.5; if (k >= 1) { scene.remove(r.m); r.m.material.dispose(); KR.list.splice(i, 1); continue; } r.m.scale.setScalar((0.6 + k * 3.4) * r.big); r.m.material.opacity = 0.9 * (1 - k); }
   if (state.magT > 0) state.magT -= dt; if (state.surgeT > 0) state.surgeT -= dt;
   if (NET.mode !== 'client' && state.phase === 'play' && !state.over && state.alive && !isPvp()) { POD.t -= dt; if (POD.t <= 0) { POD.t = 15 + Math.random() * 8; const a = Math.random() * 6.283, d = 6 + Math.random() * Math.min(18, R - 8); const px = Math.max(-(R - 4), Math.min(R - 4, player.pos.x + Math.cos(a) * d)), pz = Math.max(-(R - 4), Math.min(R - 4, player.pos.z + Math.sin(a) * d));
     const beam = new THREE.Mesh(new THREE.CylinderGeometry(0.5, 0.5, 40, 10, 1, true), new THREE.MeshBasicMaterial({ color: 0x7affa8, transparent: true, opacity: 0.35, blending: THREE.AdditiveBlending, depthWrite: false, fog: false, side: THREE.DoubleSide })); beam.position.set(px, 20, pz); scene.add(beam);
@@ -623,16 +624,18 @@ function audioInit() {
   } catch (e) { AC = null; }
 }
 function noiseBuf(dur) { const n = Math.floor(AC.sampleRate * dur), b = AC.createBuffer(1, n, AC.sampleRate), d = b.getChannelData(0); for (let i = 0; i < n; i++) d[i] = Math.random() * 2 - 1; return b; }
-const WET = { rifle: 1, shotgun: 1.4, pistol: 0.8, smg: 0.7, sniper: 1.8, boom: 1.4, gl: 1.2, snipeshot: 1.5, boss: 1.2, shieldbreak: 1, win: 0.8, wave: 0.8, lose: 1, flame: 0.4, powerup: 0.8, die: 0.5 };
+const WET = { rail: 1.6, magnum: 1.1, minigun: 0.6, rifle: 1, shotgun: 1.4, pistol: 0.8, smg: 0.7, sniper: 1.8, boom: 1.4, gl: 1.2, snipeshot: 1.5, boss: 1.2, shieldbreak: 1, win: 0.8, wave: 0.8, lose: 1, flame: 0.4, powerup: 0.8, die: 0.5 };
 function sfx(kind, vol = 1) {
-  kind = ({ minigun: 'smg', magnum: 'pistol', rail: 'sniper' })[kind] || kind;
   if (!AC) return; const t0 = AC.currentTime; const out = AC.createGain(); out.gain.value = vol * settings.sfx; out.connect(master); const RV = 0.965 + Math.random() * 0.07; if (rev && settings.quality !== 'low' && WET[kind]) { const sd = AC.createGain(); sd.gain.value = WET[kind]; out.connect(sd); sd.connect(revIn); }
   const noise = (dur, f0, f1, gain) => { const s = AC.createBufferSource(); s.buffer = noiseBuf(dur); const f = AC.createBiquadFilter(); f.type = 'lowpass'; f.frequency.setValueAtTime(f0, t0); f.frequency.exponentialRampToValueAtTime(f1, t0 + dur); const g = AC.createGain(); g.gain.setValueAtTime(gain, t0); g.gain.exponentialRampToValueAtTime(0.001, t0 + dur); s.connect(f); f.connect(g); g.connect(out); s.start(t0); };
   const tone = (f0, f1, dur, gain, type = 'sine', delay = 0) => { const o = AC.createOscillator(); o.type = type; o.frequency.setValueAtTime(f0 * RV, t0 + delay); o.frequency.exponentialRampToValueAtTime(f1 * RV, t0 + delay + dur); const g = AC.createGain(); g.gain.setValueAtTime(gain, t0 + delay); g.gain.exponentialRampToValueAtTime(0.001, t0 + delay + dur); o.connect(g); g.connect(out); o.start(t0 + delay); o.stop(t0 + delay + dur); };
   const crack = (gain, dur = 0.03, fc = 2600) => { const s = AC.createBufferSource(); s.buffer = noiseBuf(dur + 0.02); const f = AC.createBiquadFilter(); f.type = 'highpass'; f.frequency.value = fc; const gg = AC.createGain(); gg.gain.setValueAtTime(gain, t0); gg.gain.exponentialRampToValueAtTime(0.001, t0 + dur); s.connect(f); f.connect(gg); gg.connect(out); s.start(t0); };
   const click = (delay, fc, gain, dur = 0.03) => { const s = AC.createBufferSource(); s.buffer = noiseBuf(dur + 0.02); const f = AC.createBiquadFilter(); f.type = 'bandpass'; f.frequency.value = fc; f.Q.value = 3; const gg = AC.createGain(); gg.gain.setValueAtTime(gain, t0 + delay); gg.gain.exponentialRampToValueAtTime(0.001, t0 + delay + dur); s.connect(f); f.connect(gg); gg.connect(out); s.start(t0 + delay); };
   const thump = (f0, f1, dur, gain) => tone(f0, f1, dur, gain, 'sine');
-  if (kind === 'rifle') { crack(0.9, 0.03); noise(0.14, 6500, 500, 0.8); thump(170, 40, 0.14, 0.95); tone(65, 28, 0.28, 0.6); noise(0.7, 1100, 120, 0.22); click(0.05, 3000, 0.12, 0.02); }
+  if (kind === 'minigun') { crack(0.6, 0.015, 3000); thump(150, 50, 0.06, 0.7); noise(0.07, 5000, 600, 0.5); click(0.02, 2500, 0.15, 0.01); }
+  else if (kind === 'magnum') { crack(1.0, 0.03, 2200); noise(0.2, 4500, 300, 0.9); thump(140, 35, 0.25, 1.1); tone(70, 30, 0.3, 0.6); noise(0.6, 1000, 100, 0.2); }
+  else if (kind === 'rail') { tone(1800, 200, 0.25, 0.5, 'sawtooth'); tone(90, 30, 0.5, 0.9); crack(0.8, 0.04, 1200); noise(0.5, 6000, 200, 0.5); tone(3200, 900, 0.12, 0.2, 'square', 0.03); }
+  else if (kind === 'rifle') { crack(0.9, 0.03); noise(0.14, 6500, 500, 0.8); thump(170, 40, 0.14, 0.95); tone(65, 28, 0.28, 0.6); noise(0.7, 1100, 120, 0.22); click(0.05, 3000, 0.12, 0.02); }
   else if (kind === 'shotgun') { crack(1.1, 0.045, 1800); noise(0.4, 4200, 180, 1.2); thump(120, 28, 0.32, 1.1); tone(52, 24, 0.4, 0.8); noise(0.9, 900, 90, 0.25); click(0.42, 1300, 0.5, 0.05); click(0.5, 900, 0.7, 0.07); click(0.62, 1700, 0.5, 0.04); }
   else if (kind === 'pistol') { crack(0.8, 0.02, 3200); noise(0.11, 5200, 500, 0.7); thump(240, 70, 0.1, 0.75); noise(0.35, 1500, 200, 0.12); }
   else if (kind === 'smg') { crack(0.7, 0.018, 3600); noise(0.09, 6000, 700, 0.6); thump(210, 60, 0.07, 0.6); click(0.03, 4200, 0.12, 0.012); }
@@ -1828,7 +1831,7 @@ function damageEnemy(e, dmg, head, point, quiet) {
 function reload() { const a = state.ammo[state.cur], W = WEAPONS[state.cur];
   if (state.reloadT > 0 && state.reloadMax > 0 && !state.reloadDone) { const pr = 1 - state.reloadT / state.reloadMax; if (pr >= 0.55 && pr <= 0.75) { state.reloadDone = true; state.reloadT = 0; finishReload(); state.perfT = 4; state.perfects = (state.perfects || 0) + 1; toast('PERFECT RELOAD +10% damage'); sfx('coin', 0.8); } return; } if (state.reloadT > 0 || a.mag >= effMag(state.cur) || a.res <= 0) return; state.reloadT = W.reload * Math.max(0.4, 1 - 0.06 * (save.meta.perm.rld || 0)); state.reloadMax = state.reloadT; state.reloadDone = false; sfx('reload'); updateHud(); }
 function finishReload() { const a = state.ammo[state.cur], W = WEAPONS[state.cur]; const take = Math.min(effMag(state.cur) - a.mag, a.res); a.mag += take; a.res -= take; updateHud(); }
-function switchTo(k) { if (k === state.cur || state.switchT > 0) return; if (!state.unlocked[k]) { say(WEAPONS[k].name + ' is locked', 1.2, 'Buy it in the shop (' + WEAPONS[k].cost + ' coins)'); sfx('deny', 0.5); return; } state.reloadT = 0; setZoom(false); pendingWeapon = k; state.switchT = 0.35; }
+function switchTo(k) { if (k === state.cur || state.switchT > 0) return; if (!state.unlocked[k]) { say(WEAPONS[k].name + ' is locked', 1.2, 'Buy it in the shop (' + WEAPONS[k].cost + ' coins)'); sfx('deny', 0.5); return; } state.reloadT = 0; setZoom(false); state.prevW = state.cur; pendingWeapon = k; state.switchT = 0.35; }
 function cycleWeapon() { let n = ORDER.indexOf(state.cur); for (let k = 0; k < ORDER.length; k++) { n = (n + 1) % ORDER.length; if (state.unlocked[ORDER[n]]) { switchTo(ORDER[n]); return; } } }
 function setZoom(on) {
   const W = WEAPONS[state.cur]; if (on && !W.zoom) return;
@@ -1895,7 +1898,10 @@ function killCredit(pos, boss) {
   if (boss) { state.salvage += 5; floatText(pos.clone().setY(2.6), '+5 salvage', 'k'); } else if (Math.random() < 0.35) { state.salvage++; floatText(pos.clone().setY(1.8), '+1 salvage', 'k'); }
   updateHud();
 }
+const KR = { list: [] };
+function killRing(e, head) { try { const big = e.type === 'boss' ? 2.2 : e.elite ? 1.4 : 1; const col = head ? 0xffd23f : 0xffffff; const m = new THREE.Mesh(new THREE.RingGeometry(0.85, 1, 28), new THREE.MeshBasicMaterial({ color: col, transparent: true, opacity: 0.9, side: THREE.DoubleSide, blending: THREE.AdditiveBlending, depthWrite: false, fog: false })); m.position.copy(e.root.position); m.position.y += 0.9; m.lookAt(camera.getWorldPosition(new THREE.Vector3())); scene.add(m); KR.list.push({ m, t: 0, big }); } catch (er) {} }
 function onKill(e, head) {
+  killRing(e, head);
   if (e.bro && !isPvp()) { state.coins += 50; say('LITTLE BRO DOWN', 1.2, '+50 coins'); }
   if (e.type === 'boss') { ACHX.boss = 1; state.bossKills = (state.bossKills || 0) + 1; }
   if (e.type === 'stalker') { save.meta.stalkK = (save.meta.stalkK || 0) + 1; }
@@ -1971,6 +1977,7 @@ function airDash() { if (state.over || state.down || state.phase !== 'play' || p
 addEventListener('keydown', (e) => {
   if (e.code === 'Escape') { pauseGame(); return; }
   if (e.code === BINDS.jump && !e.repeat) airDash();
+  if (e.code === 'KeyX' && !e.repeat && state.prevW && state.unlocked[state.prevW]) { switchTo(state.prevW); return; }
   if (e.code === BINDS.ping) { doPing(); return; }
   keys[e.code] = true; if (!state.alive) return;
   if (e.code === BINDS.reload) reload();
@@ -2923,7 +2930,7 @@ $('shareBtn').addEventListener('click', () => {
   if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(t).then(done, () => { window.prompt('Copy your result:', t); });
   else window.prompt('Copy your result:', t);
 });
-window.__game = { SPORE, switchTo, showWeapon, fire, WEAPONS, state, scene, SNAP, POD, TH, assistDir, stepWeapon, ray, solids, enemyMeshes, AIMX, spreadMul, FROST, BRO3D, STORM, TIDE, VENT, BEACON, landSlam, makeBro, BRO_STYLE, makeEnemy, enemies, damageEnemy, airDash, player, spark, dropPickup, DR, ZG, ACID, goalKill, makeLurk, lurkSeen, FL, SW, SD, LG, colliders, spawnEnemy, MEV, mevStart, deployables, bots: BOTS, spawnBot, deploy, damageEnemy, pauseGame, hurt, shareText, pvpScore, pvpDamage, pvpShot, pvpDown, pvpEnd, isPvp, hostBreak, healPulse, useAbility, CLS, STATS, weapons, camera, net: NET, state, enemies, player, fire, barrels, switchTo, setZoom, keys, startWave, openShop, pickups, save, settings, endGame, pauseGame, spawnEnemy,
+window.__game = { sfx, KR, SPORE, switchTo, showWeapon, fire, WEAPONS, state, scene, SNAP, POD, TH, assistDir, stepWeapon, ray, solids, enemyMeshes, AIMX, spreadMul, FROST, BRO3D, STORM, TIDE, VENT, BEACON, landSlam, makeBro, BRO_STYLE, makeEnemy, enemies, damageEnemy, airDash, player, spark, dropPickup, DR, ZG, ACID, goalKill, makeLurk, lurkSeen, FL, SW, SD, LG, colliders, spawnEnemy, MEV, mevStart, deployables, bots: BOTS, spawnBot, deploy, damageEnemy, pauseGame, hurt, shareText, pvpScore, pvpDamage, pvpShot, pvpDown, pvpEnd, isPvp, hostBreak, healPulse, useAbility, CLS, STATS, weapons, camera, net: NET, state, enemies, player, fire, barrels, switchTo, setZoom, keys, startWave, openShop, pickups, save, settings, endGame, pauseGame, spawnEnemy,
   hurt, skipToWave(n) { enemies.splice(0).forEach((e) => { scene.remove(e.root); if (e.laser) scene.remove(e.laser); }); enemyMeshes.length = 0; state.wave = n - 1; state.toSpawn = 0; state.bossPending = false; state.waveClear = false; startWave(); },
   killAll() { enemies.filter((e) => !e.dead).forEach((e) => damageEnemy(e, 99999, false, e.root.position.clone().setY(1.2))); }, ghost: () => GHOST };
 
