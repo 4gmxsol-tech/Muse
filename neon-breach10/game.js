@@ -1162,6 +1162,7 @@ const TYPES = {
   drone: { s: 0.62, body: 0x4a4a7a, visor: 0xff4fd8, hp: 45, hpw: 5, speed: 3.4, ranged: true, coin: 12, score: 150, label: 'Drone' },
   stalker: { s: 0.9, body: 0x23203a, visor: 0xd05aff, hp: 55, hpw: 5, speed: 4.6, ranged: false, coin: 12, score: 180, label: 'Stalker' },
   splitter: { s: 1.3, body: 0x2f5a3a, visor: 0xb6ff3d, hp: 95, hpw: 8, speed: 2.7, ranged: false, coin: 14, score: 200, label: 'Splitter' },
+  weaver: { s: 0.95, body: 0x3a2a5c, visor: 0xff6bd0, hp: 60, hpw: 5, speed: 4.4, ranged: true, coin: 14, score: 200, label: 'Weaver' },
   boss: { s: 2.4, body: 0x3a1f5c, visor: 0xff2bd6, hp: 1500, hpw: 0, speed: 2.3, ranged: true, coin: 300, score: 2500, label: 'Boss' }
 };
 const COVERS = colliders.filter((c) => (c.maxX - c.minX) >= 1.4 && (c.maxZ - c.minZ) >= 1.4 && c.h >= 1.5 && (c.maxX - c.minX) < 20 && (c.maxZ - c.minZ) < 20);
@@ -1172,7 +1173,7 @@ try {
   const gltf = await new GLTFLoader().loadAsync('./models/RobotExpressive.glb');
   const bb = new THREE.Box3().setFromObject(gltf.scene); ROBOT = { scene: gltf.scene, clips: gltf.animations, h: bb.max.y - bb.min.y, minY: bb.min.y };
 } catch (err) { console.warn('robot model failed, using blocky fallback', err); }
-const ROBOT_TINT = { p0: 0x4fd1ff, p1: 0xffd23f, p2: 0x7cff6b, p3: 0xff7ad9, p4: 0xff8a3d, p5: 0xa98bff, p6: 0xf2f2f2, p7: 0x3dffd0, grunt: 0x6f94ff, scout: 0x6bff8a, heavy: 0xff7a6a, boss: 0xc27bff, bomber: 0xff6a2a, sentinel: 0x40d0ff, guardian: 0xd8c040, stalker: 0xc05aff, splitter: 0x8cff4a };
+const ROBOT_TINT = { p0: 0x4fd1ff, p1: 0xffd23f, p2: 0x7cff6b, p3: 0xff7ad9, p4: 0xff8a3d, p5: 0xa98bff, p6: 0xf2f2f2, p7: 0x3dffd0, grunt: 0x6f94ff, scout: 0x6bff8a, heavy: 0xff7a6a, boss: 0xc27bff, bomber: 0xff6a2a, sentinel: 0x40d0ff, guardian: 0xd8c040, stalker: 0xc05aff, splitter: 0x8cff4a, weaver: 0xff6bd0 };
 function buildRobot(e, type, T, s) {
   const model = SkeletonUtils.clone(ROBOT.scene); const k = (2.05 * s) / ROBOT.h; model.scale.setScalar(k); model.position.y = -ROBOT.minY * k;
   const main = new THREE.MeshStandardMaterial({ color: ROBOT_TINT[type], roughness: 0.45, metalness: 0.5, emissive: 0x000000 });
@@ -1318,6 +1319,7 @@ function makeEnemy(type, x, z, wave) {
   box(0.3 * s, 0.3 * s, 0.05 * s, vm, 0, 1.3 * s, 0.22 * s, root);
   if (type === 'heavy' || type === 'boss') box(0.85 * s, 0.2 * s, 0.5 * s, dm, 0, 1.62 * s, 0, root);
   if (type === 'scout') { box(0.05 * s, 0.05 * s, 0.7 * s, vm, -0.5 * s, 1.0 * s, 0.35 * s, root); }
+  if (type === 'weaver') { box(0.34 * s, 0.06 * s, 0.5 * s, vm, -0.42 * s, 1.72 * s, -0.05 * s, root); box(0.34 * s, 0.06 * s, 0.5 * s, vm, 0.42 * s, 1.72 * s, -0.05 * s, root); }
   const head = box(0.4 * s, 0.34 * s, 0.38 * s, bm, 0, 1.9 * s, 0, root); head.userData.head = true;
   box(0.32 * s, 0.1 * s, 0.05 * s, vm, 0, 1.93 * s, 0.2 * s, root);
   box(0.04 * s, 0.25 * s, 0.04 * s, dm, 0.15 * s, 2.15 * s, 0, root);
@@ -1496,6 +1498,16 @@ function stepEnemies(dt) {
         e.chargeT -= dt; if (e.chargeT <= 0 && dist < 26) { e.charging = true; e.chargeDur = 1.2; e.chargeHit = false; say('CHARGE!', 1, ''); }
         if ((e.summoned === 0 && hpf < 0.66) || (e.summoned === 1 && hpf < 0.33)) { e.summoned++; say('REINFORCEMENTS', 2, 'Rushers incoming'); for (let k = 0; k < 3; k++) spawnEnemy('scout'); sfx('boss', 0.6); }
       }
+    } else if (e.type === 'weaver') {
+      // skirmisher: never stops, weaves side to side and fires snapshots on the move
+      if (!state._weavW) { state._weavW = 1; say('WEAVER', 1.2, 'Fast skirmishers - they shoot on the move'); }
+      const want = 11 + Math.sin(e.t * 0.8) * 3;
+      let mx = 0, mz = 0;
+      if (dist > want) { mx = fxn; mz = fzn; } else if (dist < want - 3) { mx = -fxn * 0.8; mz = -fzn * 0.8; }
+      e.strafeT -= dt; if (e.strafeT < 0) { e.strafe = -e.strafe; e.strafeT = 0.7 + Math.random() * 0.7; }
+      mx += -fzn * 1.15 * e.strafe; mz += fxn * 1.15 * e.strafe;
+      const ml = Math.hypot(mx, mz); if (ml > 0.05) { p.x += (mx / ml) * e.speed * dt; p.z += (mz / ml) * e.speed * dt; collide(p, e.radius, 0); moving = true; }
+      e.shootT -= dt; if (e.shootT <= 0 && dist < 30) { enemyShoot(e, 0, 21, 0.08); e.shootT = 1.1 + Math.random() * 0.7; }
     } else {
       // ranged gunners and heavies: take cover, peek, shoot a burst, return, relocate
       const ranged = true;
@@ -1734,6 +1746,7 @@ function fire() { recEv('s', 0, 0);
   if (!(state.surgeT > 0)) a.mag--; if (W.kind === 'blade') a.mag++; state.shots++; state.fireT = W.rate / ((1 + 0.1 * state.rateLvl) * (state.hasteT > 0 ? 1.6 : 1)); const _fl = W.kind === 'flame'; state.flameN = (state.flameN || 0) + 1; const _snd = !_fl || state.flameN % 3 === 1; if (_snd) { sfx(state.cur); if (NET.mode === 'client') netSend({ t: 'fire', cur: state.cur }); else if (NET.mode === 'host') netBroadcast({ t: 'fire', pid: 0, cur: state.cur }); } player.kick += W.recoil; { const rp = W.recoil * 0.18; player.pitch += rp; player.rcl = Math.min(0.5, (player.rcl || 0) + rp); } AIMX.bloom = Math.min(1.6, AIMX.bloom + (W.pellets > 1 ? 0.05 : 0.16)); AIMX.last = performance.now(); weaponKick = 1;
   const wp = weapons[state.cur]; flashT = DEMO ? 0.3 : 0.06;
   const fl = wp.userData.flash; fl.visible = true; fl.userData.light.intensity = 9;
+  fl.userData.light.color.setHex({ xbow: 0xffb040, bow: 0x40e8ff, arc: 0xb05aff, rail: 0xff3a8a, flame: 0xff7a2a, gl: 0xff7a2a, shotgun: 0xffe060, magnum: 0xffe060, sniper: 0xffffff, minigun: 0xff9a40, smg: 0xa0e0ff }[state.cur] || 0xffb060);
   fl.userData.tex.offset.set(Math.floor(Math.random() * 4) / 4, 0); fl.rotation.z = Math.random() * 6;
   if (state.cur !== 'shotgun' && !W.kind) ejectCasing();
   camera.updateMatrixWorld(true); const origin = new THREE.Vector3(); camera.getWorldPosition(origin);
@@ -2003,7 +2016,7 @@ function startWave() {
 function pickType(w) {
   if (WEV.ambush && rnd() < 0.5) return 'stalker';
   if (NET.mode === 'solo' && w >= 3 && rnd() < 0.12) return 'drone';
-  { const q = rnd(); if (w >= 3 && q >= 0.93) return 'splitter'; if (w >= 5 && q < 0.07) return 'stalker'; if (w >= 6 && q >= 0.07 && q < 0.14) return 'guardian'; if (w >= 4 && q >= 0.14 && q < 0.26) return 'sentinel'; if (w >= 2 && q < 0.26 + Math.min(0.1 + w * 0.015, 0.22) * 0.8 && q >= 0.26) return 'bomber'; }
+  { const q = rnd(); if (w >= 3 && q >= 0.93) return 'splitter'; if (w >= 5 && q < 0.07) return 'stalker'; if (w >= 6 && q >= 0.07 && q < 0.14) return 'guardian'; if (w >= 4 && q >= 0.14 && q < 0.26) return 'sentinel'; if (w >= 2 && q < 0.26 + Math.min(0.1 + w * 0.015, 0.22) * 0.8 && q >= 0.26) return 'bomber'; if (w >= 4 && q >= 0.44 && q < 0.52) return 'weaver'; }
   const r = rnd(); const heavyP = w >= 3 ? Math.min(0.12 + (w - 3) * 0.025, 0.28) : 0; const scoutP = Math.min(0.28 + w * 0.02, 0.42);
   if (r < heavyP) return 'heavy'; if (r < heavyP + scoutP) return 'scout'; return 'grunt';
 }
@@ -2433,7 +2446,7 @@ PADS.forEach((pd, i) => { pd.ring.material.opacity = 0.55 + Math.sin(t * 3 + i) 
 // =====================================================================
 // CO-OP MULTIPLAYER (WebRTC via PeerJS, host-authoritative)
 // =====================================================================
-const KINDS = ['health', 'armor', 'ammo', 'coin', 'rage', 'haste', 'orb', 'nuke', 'magnet', 'surge'], TYPE_NAMES = ['grunt', 'scout', 'heavy', 'boss', 'bomber', 'sentinel', 'guardian', 'drone', 'stalker', 'splitter'], ANIMS = ['Idle', 'Walking', 'Running', 'Punch', 'Death'];
+const KINDS = ['health', 'armor', 'ammo', 'coin', 'rage', 'haste', 'orb', 'nuke', 'magnet', 'surge'], TYPE_NAMES = ['grunt', 'scout', 'heavy', 'boss', 'bomber', 'sentinel', 'guardian', 'drone', 'stalker', 'splitter', 'weaver'], ANIMS = ['Idle', 'Walking', 'Running', 'Punch', 'Death'];
 const r2 = (v) => Math.round(v * 100) / 100;
 function netSend(m) { if (NET.hostConn && NET.hostConn.open) { try { NET.hostConn.send(m); } catch (e) {} } }
 function netBroadcast(m) { if (NET.mode !== 'host') return; for (const c of NET.conns.values()) if (c.open) { try { c.send(m); } catch (e) {} } }
