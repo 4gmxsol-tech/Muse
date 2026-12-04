@@ -1187,6 +1187,7 @@ const TYPES = {
   stalker: { s: 0.9, body: 0x23203a, visor: 0xd05aff, hp: 55, hpw: 5, speed: 4.6, ranged: false, coin: 12, score: 180, label: 'Stalker' },
   splitter: { s: 1.3, body: 0x2f5a3a, visor: 0xb6ff3d, hp: 95, hpw: 8, speed: 2.7, ranged: false, coin: 14, score: 200, label: 'Splitter' },
   weaver: { s: 0.95, body: 0x3a2a5c, visor: 0xff6bd0, hp: 60, hpw: 5, speed: 4.4, ranged: true, coin: 14, score: 200, label: 'Weaver' },
+  bulwark: { s: 1.35, body: 0x2a4a6a, visor: 0x5ad8ff, hp: 130, hpw: 11, speed: 2.0, ranged: true, coin: 22, score: 260, label: 'Bulwark' },
   boss: { s: 2.4, body: 0x3a1f5c, visor: 0xff2bd6, hp: 1500, hpw: 0, speed: 2.3, ranged: true, coin: 300, score: 2500, label: 'Boss' }
 };
 const COVERS = colliders.filter((c) => (c.maxX - c.minX) >= 1.4 && (c.maxZ - c.minZ) >= 1.4 && c.h >= 1.5 && (c.maxX - c.minX) < 20 && (c.maxZ - c.minZ) < 20);
@@ -1197,7 +1198,7 @@ try {
   const gltf = await new GLTFLoader().loadAsync('./models/RobotExpressive.glb');
   const bb = new THREE.Box3().setFromObject(gltf.scene); ROBOT = { scene: gltf.scene, clips: gltf.animations, h: bb.max.y - bb.min.y, minY: bb.min.y };
 } catch (err) { console.warn('robot model failed, using blocky fallback', err); }
-const ROBOT_TINT = { p0: 0x4fd1ff, p1: 0xffd23f, p2: 0x7cff6b, p3: 0xff7ad9, p4: 0xff8a3d, p5: 0xa98bff, p6: 0xf2f2f2, p7: 0x3dffd0, grunt: 0x6f94ff, scout: 0x6bff8a, heavy: 0xff7a6a, boss: 0xc27bff, bomber: 0xff6a2a, sentinel: 0x40d0ff, guardian: 0xd8c040, stalker: 0xc05aff, splitter: 0x8cff4a, weaver: 0xff6bd0 };
+const ROBOT_TINT = { p0: 0x4fd1ff, p1: 0xffd23f, p2: 0x7cff6b, p3: 0xff7ad9, p4: 0xff8a3d, p5: 0xa98bff, p6: 0xf2f2f2, p7: 0x3dffd0, grunt: 0x6f94ff, scout: 0x6bff8a, heavy: 0xff7a6a, boss: 0xc27bff, bomber: 0xff6a2a, sentinel: 0x40d0ff, guardian: 0xd8c040, stalker: 0xc05aff, splitter: 0x8cff4a, weaver: 0xff6bd0, bulwark: 0x5aa8ff };
 function buildRobot(e, type, T, s) {
   const model = SkeletonUtils.clone(ROBOT.scene); const k = (2.05 * s) / ROBOT.h; model.scale.setScalar(k); model.position.y = -ROBOT.minY * k;
   const main = new THREE.MeshStandardMaterial({ color: ROBOT_TINT[type], roughness: 0.45, metalness: 0.5, emissive: 0x000000 });
@@ -1357,6 +1358,17 @@ const hpv = type === 'boss' ? (isRush() ? 1100 + wave * 320 : wave >= 15 ? 6500 
   const e = { anim: protoE.anim, model: protoE.model, root, type, T, hp: maxHp, maxHp, legL, legR, armL, armR, speed: Math.min(T.speed + wave * 0.07, T.speed * 1.5) * (diff().spd || 1) * WEV.spd, t: Math.random() * 6, shootT: 1.5 + Math.random() * 2, dead: false, deadT: 0, flash: 0, flinch: 0, strafe: Math.random() < 0.5 ? 1 : -1, strafeT: 0, mat: bm, radius: 0.5 * s, scale: s,
     sub: 'move', subT: 0, cover: null, coverCycles: 0, peekSide: 1, burst: 0, burstT: 0, flankSide: Math.random() < 0.5 ? 1 : -1, flankT: 0, flankPt: null, atkT: 0.4, volleyT: 2.2, chargeT: 9, chargeDur: 0, summoned: 0, ringT: 6, charging: false, chargeHit: false };
   if (T.shield) { e.shield = T.shield * diff().hp; e.shieldMax = e.shield; const sm = new THREE.Mesh(new THREE.SphereGeometry(1.0 * s, 16, 12), new THREE.MeshBasicMaterial({ color: 0x4fd8ff, transparent: true, opacity: 0.2, depthWrite: false, blending: THREE.AdditiveBlending, fog: false })); sm.position.y = 1.05 * s; root.add(sm); e.shieldMesh = sm; }
+  if (type === 'bulwark') {
+    e.plate = Math.round(70 * diff().hp); e.plateMax = e.plate; e.plateFlash = 0;
+    const pg = new THREE.Group(); pg.position.set(0, 1.02 * s, 0.52 * s);
+    const pm = new THREE.Mesh(new THREE.BoxGeometry(1.15 * s, 1.35 * s, 0.07), new THREE.MeshStandardMaterial({ color: 0x1c2838, metalness: 0.85, roughness: 0.35, emissive: 0x0a2038 }));
+    pm.castShadow = true; pg.add(pm);
+    const pe = new THREE.Mesh(new THREE.BoxGeometry(1.25 * s, 1.45 * s, 0.04), new THREE.MeshBasicMaterial({ color: 0x5ad8ff, transparent: true, opacity: 0.55, blending: THREE.AdditiveBlending, depthWrite: false, fog: false }));
+    pe.position.z = -0.03; pg.add(pe);
+    const pk = new THREE.Mesh(new THREE.PlaneGeometry(0.95 * s, 0.95 * s), new THREE.MeshBasicMaterial({ color: 0xbfe8ff, transparent: true, opacity: 0, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide, fog: false }));
+    pk.position.z = 0.05; pk.rotation.z = Math.PI / 4; pk.visible = false; pg.add(pk);
+    root.add(pg); e.plateMesh = pg; e.plateCore = pm; e.plateEdge = pe; e.plateCrack = pk;
+  }
   root.traverse((o) => { if (o.isMesh && o !== e.shieldMesh) { o.userData.enemy = e; o.castShadow = true; enemyMeshes.push(o); } });
   const bw = Math.max(1, s * 0.85);
   const bar = new THREE.Group(); bar.position.set(0, 2.55 * s + 0.2, 0);
@@ -1447,7 +1459,7 @@ function stepEnemies(dt) {
     const __tg = pickTarget(e.root.position); const __sv = player.pos.clone(); player.pos.copy(__tg.pos); CUR.t = __tg;
     if (e.lurker) { if (e.baseSpd == null) e.baseSpd = e.speed; const sn = lurkSeen(e); e.lurkSeen = sn; e.speed = e.baseSpd * (sn ? 0 : 1.6); if (e.lurkGl) e.lurkGl.material.opacity = sn ? 0.25 : 0.7; }
     e.t += dt; const p = e.root.position; const dx = player.pos.x - p.x, dz = player.pos.z - p.z, dist = Math.hypot(dx, dz) || 0.001;
-    e.root.rotation.y = Math.atan2(dx, dz); const fxn = dx / dist, fzn = dz / dist;
+    { const _ty = Math.atan2(dx, dz); if (e.type === 'bulwark') { let _da = _ty - e.root.rotation.y; _da = Math.atan2(Math.sin(_da), Math.cos(_da)); e.root.rotation.y += _da * Math.min(1, dt * 1.8); } else e.root.rotation.y = _ty; } const fxn = dx / dist, fzn = dz / dist;
     let moving = false;
     if (e.type === 'scout') {
       // flanker: circle to the side, then rush and hit in melee
@@ -1593,6 +1605,7 @@ function stepEnemies(dt) {
     separate(e);
     if (e.burn > 0) { e.burn -= dt; e.burnAcc = (e.burnAcc || 0) + dt; if (e.burnAcc >= 0.4) { e.burnAcc = 0; damageEnemy(e, 5, false, p.clone().setY(1.2 * e.scale), true); if (Math.random() < 0.5) spark(p.clone().setY(1.4 * e.scale), 0xff7a20, 2, 2); } }
     if (e.shieldMesh) { e.shieldFlash = Math.max(0, (e.shieldFlash || 0) - dt); e.shieldMesh.visible = e.shield > 0; e.shieldMesh.material.opacity = 0.18 + (e.shieldFlash > 0 ? 0.45 : 0) + Math.sin(e.t * 4) * 0.04; }
+    if (e.plateMesh) { e.plateFlash = Math.max(0, (e.plateFlash || 0) - dt); const _pf = e.plateMax ? Math.max(0, e.plate / e.plateMax) : 0; e.plateEdge.material.opacity = 0.4 + (e.plateFlash > 0 ? 0.5 : 0) + Math.sin(e.t * 3) * 0.08; e.plateCore.material.emissive.setHex(e.plateFlash > 0 ? 0x2a6a9a : 0x0a2038); if (e.plateCrack) { e.plateCrack.visible = e.plate > 0 && _pf < 0.55; e.plateCrack.material.opacity = Math.max(0, (0.55 - _pf)) * 1.5; } }
     if (e.type === 'sentinel') updateLaser(e, e.aiming, e.lock || tgtEye());
     if (e.anim) {
       const A = e.anim; const fast = e.speed > 3.4 || e.charging;
@@ -2026,11 +2039,22 @@ function damageEnemy(e, dmg, head, point, quiet) {
   if (TH.high && dmg < 9000 && player.pos.y > 4.6 && (NET.mode === 'solo' || CURSRC === 0)) { dmg *= 1.25; }
   let _crit = false; if (dmg < 9000 && (NET.mode === 'solo' || CURSRC === 0) && Math.random() < 0.04 * (save.meta.perm.crit || 0)) { dmg *= 1.6; _crit = true; }
   if (e.shield > 0) { e.shield -= dmg; e.shieldFlash = 0.15; spark(point, 0x66e0ff, 5, 4); if (!quiet) { hitMarker(false); sfx('shield', 0.5); } if (e.shield <= 0) { e.shield = 0; spark(e.root.position.clone().setY(1.2), 0x66e0ff, 24, 7); sfx('shieldbreak', 0.7); floatText(point, 'SHIELD DOWN', 'h'); } return; }
+  if (e.plate > 0) {
+    const _ry = e.root.rotation.y, _dx = player.pos.x - e.root.position.x, _dz = player.pos.z - e.root.position.z, _dl = Math.hypot(_dx, _dz) || 1;
+    const _face = (Math.sin(_ry) * _dx + Math.cos(_ry) * _dz) / _dl;
+    if (_face > 0.3) {
+      e.plate -= dmg; e.plateFlash = 0.2; spark(point, 0x5ad8ff, 6, 4);
+      if (!quiet) { hitMarker(false); sfx('shield', 0.55); if (dmg < 9000) floatText(point, 'BLOCKED', ''); }
+      if (e.plate <= 0) { e.plate = 0; if (e.plateMesh) e.plateMesh.visible = false; spark(e.root.position.clone().setY(1.2), 0x5ad8ff, 26, 8); sfx('shieldbreak', 0.8); floatText(point, 'PLATE DOWN', 'h'); }
+      return;
+    }
+    if (dmg < 9000) { dmg *= 1.25; if (!quiet) floatText(point, 'BACKSTAB', 'h'); }
+  }
   if (NET.mode === 'host') stat(CURSRC).d += Math.round(Math.min(dmg, Math.max(e.hp, 0)));
   e.hp -= dmg; e.flash = 0.12; e.flashHead = !!head; e.hitK = Math.min(1, (e.hitK || 0) + Math.min(0.9, dmg / (e.type === 'boss' ? 160 : 45))); e.hitSide = Math.random() < 0.5 ? 1 : -1; { const dx = e.root.position.x - player.pos.x, dz = e.root.position.z - player.pos.z, dl = Math.hypot(dx, dz) || 1; e.hitDir = { x: dx / dl, z: dz / dl }; } if (e.anim && dmg < 9000) { e.anim.hurtSpark = 0.12; } e.flinch = e.type === 'boss' ? 0.04 : 0.18; spark(point, 0xff7a3d, head ? 9 : 5, 4); if (!quiet) { hitMarker(head); sfx(head ? 'headshot' : 'hit', 0.6); }
   if (dmg < 9000 && !quiet) floatText(point, (_crit ? 'CRIT ' : '') + Math.round(dmg) + (head ? '!' : ''), _crit || head ? 'h' : '');
   if (e.hp <= 0) {
-    e.dead = true; e.deadT = 0; if (e.laser) e.laser.visible = false; if (e.blinkRing) { scene.remove(e.blinkRing); e.blinkRing = null; } if (e.blinkDisc) { scene.remove(e.blinkDisc); e.blinkDisc = null; } e.blinkT = 0; if (e.type === 'bomber') bombBlast(e); if (e.anim) { animPlay(e, 'Death', 0.08, 1.2); playSheet(boomSheet, e.root.position.clone().setY(1.1 * e.scale), 2.6 * e.scale, 22, THREE.AdditiveBlending); } sfx('die', 0.8); spark(e.root.position.clone().setY(1.2), 0xffa14a, e.type === 'boss' ? 50 : 18, 6); e.bar.visible = false;
+    e.dead = true; e.deadT = 0; if (e.laser) e.laser.visible = false; if (e.blinkRing) { scene.remove(e.blinkRing); e.blinkRing = null; } if (e.blinkDisc) { scene.remove(e.blinkDisc); e.blinkDisc = null; } e.blinkT = 0; if (e.plateMesh) e.plateMesh.visible = false; if (e.type === 'bomber') bombBlast(e); if (e.anim) { animPlay(e, 'Death', 0.08, 1.2); playSheet(boomSheet, e.root.position.clone().setY(1.1 * e.scale), 2.6 * e.scale, 22, THREE.AdditiveBlending); } sfx('die', 0.8); spark(e.root.position.clone().setY(1.2), 0xffa14a, e.type === 'boss' ? 50 : 18, 6); e.bar.visible = false;
     e.root.traverse((o) => { if (o.isMesh) { const k = enemyMeshes.indexOf(o); if (k >= 0) enemyMeshes.splice(k, 1); } });
     if (NET.mode === 'host') stat(CURSRC).k++; onKill(e, head); updateHud();
   }
@@ -2091,14 +2115,14 @@ function startWave() {
 function pickType(w) {
   if (WEV.ambush && rnd() < 0.5) return 'stalker';
   if (NET.mode === 'solo' && w >= 3 && rnd() < 0.12) return 'drone';
-  { const q = rnd(); if (w >= 3 && q >= 0.93) return 'splitter'; if (w >= 5 && q < 0.07) return 'stalker'; if (w >= 6 && q >= 0.07 && q < 0.14) return 'guardian'; if (w >= 4 && q >= 0.14 && q < 0.26) return 'sentinel'; if (w >= 2 && q < 0.26 + Math.min(0.1 + w * 0.015, 0.22) * 0.8 && q >= 0.26) return 'bomber'; if (w >= 4 && q >= 0.44 && q < 0.52) return 'weaver'; }
+  { const q = rnd(); if (w >= 3 && q >= 0.93) return 'splitter'; if (w >= 5 && q < 0.07) return 'stalker'; if (w >= 6 && q >= 0.07 && q < 0.14) return 'guardian'; if (w >= 4 && q >= 0.14 && q < 0.26) return 'sentinel'; if (w >= 2 && q < 0.26 + Math.min(0.1 + w * 0.015, 0.22) * 0.8 && q >= 0.26) return 'bomber'; if (w >= 4 && q >= 0.44 && q < 0.52) return 'weaver'; if (w >= 5 && q >= 0.52 && q < 0.6) return 'bulwark'; }
   const r = rnd(); const heavyP = w >= 3 ? Math.min(0.12 + (w - 3) * 0.025, 0.28) : 0; const scoutP = Math.min(0.28 + w * 0.02, 0.42);
   if (r < heavyP) return 'heavy'; if (r < heavyP + scoutP) return 'scout'; return 'grunt';
 }
 function spawnEnemy(type) {
   let x, z, tries = 0;
   do { const a = Math.random() * 6.283; const sR = (TH.R || 30) - 5; x = Math.max(-sR - 2, Math.min(sR + 2, Math.cos(a) * sR)); z = Math.max(-sR - 2, Math.min(sR + 2, Math.sin(a) * sR)); tries++; } while (Math.hypot(x - player.pos.x, z - player.pos.z) < 15 && tries < 24);
-  return makeEnemy(type || pickType(state.wave), x, z, state.wave);
+  { const _t = type || pickType(state.wave); if (_t === 'bulwark' && !state._bulwW) { state._bulwW = 1; say('BULWARK', 1.6, 'Front plate eats bullets - flank it or break the plate'); } return makeEnemy(_t, x, z, state.wave); }
 }
 function killCredit(pos, boss) {
   state.hp = Math.min(state.maxHp, state.hp + state.maxHp * 0.02); const _a = state.ammo[state.cur]; if (_a) _a.res += 4;
@@ -2522,7 +2546,7 @@ PADS.forEach((pd, i) => { pd.ring.material.opacity = 0.55 + Math.sin(t * 3 + i) 
 // =====================================================================
 // CO-OP MULTIPLAYER (WebRTC via PeerJS, host-authoritative)
 // =====================================================================
-const KINDS = ['health', 'armor', 'ammo', 'coin', 'rage', 'haste', 'orb', 'nuke', 'magnet', 'surge'], TYPE_NAMES = ['grunt', 'scout', 'heavy', 'boss', 'bomber', 'sentinel', 'guardian', 'drone', 'stalker', 'splitter', 'weaver'], ANIMS = ['Idle', 'Walking', 'Running', 'Punch', 'Death'];
+const KINDS = ['health', 'armor', 'ammo', 'coin', 'rage', 'haste', 'orb', 'nuke', 'magnet', 'surge'], TYPE_NAMES = ['grunt', 'scout', 'heavy', 'boss', 'bomber', 'sentinel', 'guardian', 'drone', 'stalker', 'splitter', 'weaver', 'bulwark'], ANIMS = ['Idle', 'Walking', 'Running', 'Punch', 'Death'];
 const r2 = (v) => Math.round(v * 100) / 100;
 function netSend(m) { if (NET.hostConn && NET.hostConn.open) { try { NET.hostConn.send(m); } catch (e) {} } }
 function netBroadcast(m) { if (NET.mode !== 'host') return; for (const c of NET.conns.values()) if (c.open) { try { c.send(m); } catch (e) {} } }
@@ -2871,7 +2895,7 @@ function pickTarget(ref) {
 function hurtT(n, src) { if (!CUR.t || CUR.t.local) hurt(n, src); else if (CUR.t.core) hurtCore(n, src); else if (CUR.t.bot) hurtBot(CUR.t.bot, n); else netTo(CUR.t.pid, { t: 'hurt', n, x: src.x, z: src.z }); }
 function tgtEye() { return (CUR.t && !CUR.t.local) ? CUR.t.pos.clone() : camera.position.clone(); }
 function hostSnapshot() {
-  const en = enemies.filter((e) => e.id != null).map((e) => [e.id, TYPE_NAMES.indexOf(e.type), r2(e.root.position.x), r2(e.root.position.z), r2(e.root.rotation.y), e.anim ? Math.max(0, ANIMS.indexOf(e.anim.cur)) : 0, Math.max(0, r2(e.hp / e.maxHp)), e.dead ? 1 : 0, (e.flash > 0 ? 1 : 0) | (e.anim && e.anim.flashT > 0 ? 2 : 0) | (e.shield > 0 ? 4 : 0) | (e.aiming ? 8 : 0) | (e.cloaked ? 16 : 0) | (e.elite ? 32 : 0) | (e.lurker ? 64 : 0) | (e.bro ? 128 : 0) | (e.bigBro ? 256 : 0), r2(e.root.position.y)]);
+  const en = enemies.filter((e) => e.id != null).map((e) => [e.id, TYPE_NAMES.indexOf(e.type), r2(e.root.position.x), r2(e.root.position.z), r2(e.root.rotation.y), e.anim ? Math.max(0, ANIMS.indexOf(e.anim.cur)) : 0, Math.max(0, r2(e.hp / e.maxHp)), e.dead ? 1 : 0, (e.flash > 0 ? 1 : 0) | (e.anim && e.anim.flashT > 0 ? 2 : 0) | (e.shield > 0 ? 4 : 0) | (e.aiming ? 8 : 0) | (e.cloaked ? 16 : 0) | (e.elite ? 32 : 0) | (e.lurker ? 64 : 0) | (e.bro ? 128 : 0) | (e.bigBro ? 256 : 0) | (e.plate > 0 ? 512 : 0), r2(e.root.position.y)]);
   const bo = bolts.map((b) => [b.id, r2(b.m.position.x), r2(b.m.position.y), r2(b.m.position.z), r2(b.v.x), r2(b.v.y), r2(b.v.z), b.k || 0]);
   const pk = pickups.map((p) => [p.id, KINDS.indexOf(p.kind), r2(p.m.position.x), r2(p.m.position.z), Math.round(p.life), p.val]);
   const mv = Math.hypot(player.vel.x, player.vel.z) > 0.5 ? 1 : 0;
@@ -2954,7 +2978,7 @@ function clientMsg(m) {
   }
 }
 function clientKill(e) {
-  e.dead = true; e.deadT = 0; if (e.laser) e.laser.visible = false; if (e.blinkRing) { scene.remove(e.blinkRing); e.blinkRing = null; } if (e.blinkDisc) { scene.remove(e.blinkDisc); e.blinkDisc = null; } e.blinkT = 0; if (e.shieldMesh) e.shieldMesh.visible = false; if (e.type === 'bomber') { playSheet(boomSheet, e.root.position.clone().setY(1), 4.2, 22, THREE.NormalBlending); sfx('boom', 0.6); } if (e.anim) { animPlay(e, 'Death', 0.08, 1.2); playSheet(boomSheet, e.root.position.clone().setY(1.1 * e.scale), 2.6 * e.scale, 22, THREE.AdditiveBlending); } sfx('die', 0.5); e.bar.visible = false;
+  e.dead = true; e.deadT = 0; if (e.laser) e.laser.visible = false; if (e.blinkRing) { scene.remove(e.blinkRing); e.blinkRing = null; } if (e.blinkDisc) { scene.remove(e.blinkDisc); e.blinkDisc = null; } e.blinkT = 0; if (e.shieldMesh) e.shieldMesh.visible = false; if (e.plateMesh) e.plateMesh.visible = false; if (e.type === 'bomber') { playSheet(boomSheet, e.root.position.clone().setY(1), 4.2, 22, THREE.NormalBlending); sfx('boom', 0.6); } if (e.anim) { animPlay(e, 'Death', 0.08, 1.2); playSheet(boomSheet, e.root.position.clone().setY(1.1 * e.scale), 2.6 * e.scale, 22, THREE.AdditiveBlending); } sfx('die', 0.5); e.bar.visible = false;
   e.root.traverse((o) => { if (o.isMesh) { const k = enemyMeshes.indexOf(o); if (k >= 0) enemyMeshes.splice(k, 1); } });
 }
 function removeEnemy(e) { scene.remove(e.root); if (e.laser) scene.remove(e.laser); e.root.traverse((o) => { if (o.isMesh) { const k = enemyMeshes.indexOf(o); if (k >= 0) enemyMeshes.splice(k, 1); } }); const k = enemies.indexOf(e); if (k >= 0) enemies.splice(k, 1); NET.emap.delete(e.id); }
@@ -3009,7 +3033,7 @@ function clientStep(dt) {
       if (e.anim.flashT > 0) { e.anim.flashT -= dt; e.anim.flash.intensity = e.anim.flashT > 0 ? 6 : 0; e.anim.glow.scale.setScalar(e.anim.flashT > 0 ? 2.2 : 1); }
       e.anim.mixer.update(dt);
     }
-    if (e.shieldMesh) { e.shieldMesh.visible = !!(n.fl & 4); e.shieldMesh.material.opacity = 0.2 + Math.sin(performance.now() / 250) * 0.04; }
+    if (e.shieldMesh) { e.shieldMesh.visible = !!(n.fl & 4); e.shieldMesh.material.opacity = 0.2 + Math.sin(performance.now() / 250) * 0.04; } if (e.plateMesh) e.plateMesh.visible = !!(n.fl & 512);
     if (e.type === 'sentinel') updateLaser(e, !!(n.fl & 8), tgtEye());
     if ((n.fl & 32) && !e.elite) makeElite(e);
     if ((n.fl & 64) && !e.lurker) makeLurk(e);
