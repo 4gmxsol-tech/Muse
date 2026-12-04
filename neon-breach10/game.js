@@ -1408,7 +1408,7 @@ function classPreview() {
 }
 
 // ---- "Little Bro": cartoon caricature head on a grunt. Restyle by editing BRO_STYLE only (never a real photo). ----
-const BRO_STYLE = { model: true, name: 'LITTLE BRO', skin: '#7a4526', hair: '#0e0805', hairStyle: 'curly', glasses: false, glassesColor: '#222', eyeColor: '#3a2212', brows: 'thick', mouth: 'smirk', sleepy: true, shirt: '#0d1936', shirtDots: '#e8eef8', freckles: false, cheeks: '#d86a5a', ears: true, extra: null };
+const BRO_STYLE = { model: false, name: 'LITTLE BRO', skin: '#7a4526', hair: '#0e0805', hairStyle: 'curly', glasses: false, glassesColor: '#222', eyeColor: '#3a2212', brows: 'thick', mouth: 'smirk', sleepy: true, shirt: '#0d1936', shirtDots: '#e8eef8', freckles: false, cheeks: '#d86a5a', ears: true, extra: null };
 let _broTex = null;
 function broTex() { if (_broTex) return _broTex; const B = BRO_STYLE, c = document.createElement('canvas'); c.width = c.height = 256; const g = c.getContext('2d'); const ell = (x, y, rx, ry, f, st) => { g.beginPath(); g.ellipse(x, y, rx, ry, 0, 0, 7); if (f) { g.fillStyle = f; g.fill(); } if (st) { g.lineWidth = 6; g.strokeStyle = st; g.stroke(); } };
   if (B.ears) { ell(32, 140, 20, 28, B.skin, '#3a2416'); ell(224, 140, 20, 28, B.skin, '#3a2416'); }
