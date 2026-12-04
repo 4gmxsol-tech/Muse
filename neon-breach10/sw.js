@@ -1,4 +1,4 @@
-const CACHE = 'neon-breach10-v117';
+const CACHE = 'neon-breach10-v118';
 const FILES = ['./', 'index.html', 'game.js', 'ui10.js', 'shell.js', 'manifest.webmanifest', 'icon-192.png', 'icon-512.png', 'models/RobotExpressive.glb', 'models/littlebro.bin', 'lib/three.module.js', 'lib/three.core.js', 'lib/GLTFLoader.js', 'lib/SkeletonUtils.js', 'lib/BufferGeometryUtils.js', 'lib/peerjs.min.js', 'lib/mqttlite.js'];
 self.addEventListener('install', (e) => { e.waitUntil(caches.open(CACHE).then((c) => Promise.all(FILES.map((f) => c.add(f).catch(() => {})))).then(() => self.skipWaiting())); });
 self.addEventListener('activate', (e) => { e.waitUntil(caches.keys().then((ks) => Promise.all(ks.filter((k) => k !== CACHE && k.startsWith('neon-breach10')).map((k) => caches.delete(k)))).then(() => self.clients.claim())); });
