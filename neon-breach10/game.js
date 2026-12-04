@@ -101,6 +101,7 @@ const CLS = {
   ghost: { n: 'Ghost', d: 'Fast and fragile, +10% damage, starts with the Plasma Blade. Ability CLOAK: 5s where enemy shots mostly miss.', ab: 'CLOAK', hp: -20, dmg: 1.1, spd: 1.12, kit: ['blade'] },
   pyro: { n: 'Pyro', d: 'Starts with the Flamethrower, +10 health. Ability INFERNO: burns every enemy within 9m.', ab: 'INFERNO', hp: 10, dmg: 1, spd: 1, kit: ['flame'] },
   volt: { n: 'Volt', d: 'Starts with the Arc Caster, +10% damage, -10 health, a bit faster. Ability CHAIN: lightning leaps between up to 6 enemies within 16m for 45 each and stuns them for 1.2s.', ab: 'CHAIN', hp: -10, dmg: 1.1, spd: 1.05, kit: ['arc'] },
+  warden: { n: 'Warden', d: 'Armored crowd breaker: +30 health, 30 armor, a little slower. Ability NOVA: a shockwave hurls every enemy within 11m back 7m, stuns them 1s and deals 25 damage.', ab: 'NOVA', hp: 30, dmg: 1, spd: 0.97, armor: 30 },
   tank: { n: 'Tank', d: 'Starts with 50 armor, +60 health, slower. Ability BULWARK: 6s taking 70% less damage.', ab: 'BULWARK', hp: 60, dmg: 1, spd: 0.92, armor: 50 }
 };
 const PERMS = [
@@ -223,6 +224,11 @@ const MAPS = {
     walls: [[-28, -4, 1.4, 12, 2.8], [28, 4, 1.4, 12, 2.8], [0, 20, 12, 1.4, 2.8], [0, -22, 12, 1.4, 2.8], [-46, -24, 10, 1.4, 2.8], [46, 24, 10, 1.4, 2.8], [-20, 46, 10, 1.4, 2.8], [20, -46, 10, 1.4, 2.8]], pillars: [[-34, -18, 7], [34, 18, 7], [-12, 40, 7], [12, -42, 7], [-50, 20, 7], [50, -20, 7], [0, 0, 7]],
     bags: [[-14, 48, 6, 0.1], [14, -50, 6, 0.1], [-52, -8, 6, 1.5], [52, 8, 6, 1.5]], lamps: [[-40, -40], [40, -40], [-40, 40], [40, 40], [0, 0]], barrels: [[-18, 26], [18, -28], [-40, 10], [40, -10], [6, 44], [-6, -44]], pits: [],
     plats: [[-34, 28, 10, 10, 1.2], [-34, 28, 6, 6, 2.4], [34, -28, 10, 10, 1.2], [34, -28, 6, 6, 2.4], [-30, -34, 8, 8, 1.2], [30, 34, 8, 8, 1.2], [0, 0, 9, 9, 1.2]], pads: [[-28, 22], [28, -22], [-24, -28], [24, 28], [0, 10]] },
+  crystal: { name: 'Crystal Expanse', desc: 'Vast violet crystal desert, even wider than Mirage Plains. Glowing crystal spires for cover, three stepped mesas and 6 jump pads. +25% damage on high ground. Long sight lines: bring a rifle.', R: 62, high: true, stars: true, floorBase: '#4a3a6a', floorTint: [0.95, 0.85, 1.2], wallTint: [1.0, 0.85, 1.4], cloudRGB: '30,14,60', cloudLit: '200,140,255', fog: [0x1c1030, 36, 165], sky: [[0, '#0a0620'], [0.45, '#2a1458'], [0.62, '#6a3aa8'], [0.74, '#ff9ae0'], [0.78, '#1c1030'], [1, '#0a0618']], sunXY: [560, 330], sunRGB: '255,160,230', hemi: [0xc0a0ff, 0x1c1030, 0.95], sunL: [0xffc0f0, 2.2, [38, 42, -30]], lamp: 0xd890ff, neon: [0xb070ff, 0x60f0ff, 0xb070ff, 0x60f0ff], dustCol: 0xe0c0ff, dustSize: 0.11,
+    crates: [[-16, -14, 2.6], [18, -16, 2.6], [-24, 16, 2.4], [26, 18, 2.6], [0, 32, 2.6], [0, -36, 2.6], [-46, 6, 2.4], [46, 8, 2.4], [-40, -36, 2.4], [42, -38, 2.4], [-42, 38, 2.4], [44, 36, 2.4]],
+    walls: [[-30, -6, 1.4, 12, 2.8], [30, 6, 1.4, 12, 2.8], [0, 22, 12, 1.4, 2.8], [0, -24, 12, 1.4, 2.8], [-50, -26, 10, 1.4, 2.8], [50, 26, 10, 1.4, 2.8], [-22, 50, 10, 1.4, 2.8], [22, -50, 10, 1.4, 2.8]], pillars: [[-36, -20, 9], [36, 20, 9], [-14, 42, 9], [14, -44, 9], [-52, 22, 9], [52, -22, 9], [-8, -10, 8], [8, 10, 8], [0, 0, 11]],
+    bags: [[-16, 52, 6, 0.1], [16, -54, 6, 0.1], [-56, -8, 6, 1.5], [56, 8, 6, 1.5]], lamps: [[-44, -44], [44, -44], [-44, 44], [44, 44], [0, 0]], barrels: [[-20, 28, 0], [20, -30], [-42, 12], [42, -12], [8, 46], [-8, -46]], pits: [],
+    plats: [[-36, 30, 11, 11, 1.2], [-36, 30, 6.5, 6.5, 2.4], [36, -30, 11, 11, 1.2], [36, -30, 6.5, 6.5, 2.4], [-34, -36, 9, 9, 1.2], [34, 36, 9, 9, 1.2], [0, 0, 14, 14, 1.2], [0, 0, 8, 8, 2.4]], pads: [[-30, 24], [30, -24], [-26, -30], [26, 30], [0, 12], [0, -12]] },
   wells: { name: 'Gravity Wells', desc: 'Derelict lab around three gravity wells. Wells pull you and enemies in for 6 s, then push everything away for 6 s. The core burns: stay out of the dark centre. Use pulls to gather enemies, pushes to escape.', R: 42, high: true, stars: true, wells: [[-18, -10], [18, -10], [0, 20]], floorBase: '#2a2438', floorTint: [0.9, 0.85, 1.15], wallTint: [0.9, 0.85, 1.2], cloudRGB: '20,10,40', cloudLit: '200,90,255', fog: [0x0a0614, 28, 120], sky: [[0, '#04020c'], [0.45, '#140a30'], [0.62, '#3a1a6a'], [0.74, '#c05aff'], [0.78, '#0a0614'], [1, '#05030a']], sunXY: [600, 320], sunRGB: '200,110,255', hemi: [0xb090ff, 0x180c2a, 0.85], sunL: [0xd0b0ff, 1.8, [20, 30, -26]], lamp: 0xc080ff, neon: [0xb05aff, 0x40e8ff, 0xb05aff, 0x40e8ff], dustCol: 0xd8b8ff, dustSize: 0.09,
     crates: [[-8, -2, 2.4], [8, -2, 2.4], [0, -26, 2.4], [-34, 10, 2.2], [34, 10, 2.2], [-8, 28, 2.2], [8, 28, 2.2]],
     walls: [[-30, -20, 1.4, 7, 2.6], [30, -20, 1.4, 7, 2.6]], pillars: [[-34, -30, 7], [34, -30, 7], [-34, 32, 7], [34, 32, 7]],
@@ -1783,7 +1789,7 @@ function dropLoot(e) {
 let msgT = 0, hitT = 0, vigT = 0, dirT = 0;
 function say(t, sec = 2, sub = '') { const m = $('msg'); m.textContent = t; m.classList.remove('pop'); void m.offsetWidth; m.classList.add('pop'); m.style.opacity = 1; const s = $('sub'); s.textContent = sub; s.style.opacity = sub ? 1 : 0; msgT = sec; }
 function comboMult() { return 1 + Math.min(4, Math.floor(state.combo / 3)); }
-const CLSICON = { assault: 'gun', medic: 'plus', sniper: 'target', tank: 'shield', engineer: 'turret', ghost: 'eye', volt: 'bolt', pyro: 'flame' };
+const CLSICON = { assault: 'gun', medic: 'plus', sniper: 'target', tank: 'shield', engineer: 'turret', ghost: 'eye', volt: 'bolt', warden: 'shield', pyro: 'flame' };
 const WICON = { horn: 'bolt', rico: 'gun', xbow: 'bow', baton: 'blade', burst: 'rifle', minigun: 'smg', magnum: 'gun', rail: 'sniper', bow: 'bow', blade: 'blade', turret: 'turret', mine: 'mine', pistol: 'gun', smg: 'smg', rifle: 'rifle', shotgun: 'shotgun', sniper: 'sniper', gl: 'bomb', flame: 'flame', arc: 'bow' };
 const SICON = { 'Medkit': 'medkit', 'Armor plating': 'shield', 'Ammo crate': 'ammo', 'Damage +15%': 'dmg', 'Max health +20': 'heart', 'Fire rate +10%': 'rate', 'Extended mags': 'ammo', 'Match barrel': 'dmg', 'Stabilizer': 'target', 'Combat bot': 'turret' };
 const SHORT = { horn: 'Hornet', rico: 'Rico', xbow: 'Xbow', baton: 'Baton', burst: 'Burst', minigun: 'Minigun', magnum: 'Magnum', rail: 'Rail', bow: 'Bow', blade: 'Blade', turret: 'Turret', mine: 'Mine', pistol: 'Pistol', smg: 'SMG', rifle: 'Rifle', shotgun: 'Shotgun', sniper: 'Sniper', gl: 'Grenade', flame: 'Flame', arc: 'Arc' };
@@ -2760,6 +2766,18 @@ async function voiceJoin() {
 // =====================================================================
 let revHold = false;
 function healPulse(x, z, a) { spark(new THREE.Vector3(x, 1, z), 0x5dff9a, 30, 7); if (state.down || state.hp <= 0 || state.over) return; if (Math.hypot(player.pos.x - x, player.pos.z - z) < 13) { state.hp = Math.min(state.maxHp, state.hp + a); floatText(player.pos.clone().setY(1.2), '+' + a, 'k'); updateHud(); } }
+function wardenNova() {
+  const px = player.pos.x, pz = player.pos.z, RR = (TH.R || 38) - 2;
+  for (const e of enemies) {
+    if (e.dead || e.type === 'boss') continue; const dx = e.root.position.x - px, dz = e.root.position.z - pz, dist = Math.hypot(dx, dz); if (dist > 11) continue;
+    const nx = dist > 0.1 ? dx / dist : 1, nz = dist > 0.1 ? dz / dist : 0; e.stunT = Math.max(e.stunT || 0, 1);
+    let n = 0; const push = () => { if (e.dead || n++ >= 7) return; const x = e.root.position.x + nx, z = e.root.position.z + nz; if (Math.hypot(x, z) < RR) { e.root.position.x = x; e.root.position.z = z; } setTimeout(push, 35); }; push();
+    damageEnemy(e, 25 * dmgMul(), false, e.root.position.clone().setY(1.1), true);
+  }
+  const ring = new THREE.Mesh(new THREE.RingGeometry(0.9, 1, 48), new THREE.MeshBasicMaterial({ color: 0x66e8ff, transparent: true, opacity: 0.9, side: THREE.DoubleSide, blending: THREE.AdditiveBlending, depthWrite: false, fog: false })); ring.rotation.x = -Math.PI / 2; ring.position.set(px, 0.15, pz); scene.add(ring);
+  let k = 0; const grow = () => { k += 1; ring.scale.setScalar(1 + k * 0.85); ring.material.opacity = Math.max(0, 0.9 - k * 0.07); if (k > 13) { scene.remove(ring); ring.geometry.dispose(); ring.material.dispose(); } else setTimeout(grow, 30); }; grow();
+  sfx('boom', 0.7); player.shake = Math.max(player.shake || 0, 0.4);
+}
 function voltChain() {
   const pool = enemies.filter((e) => !e.dead && Math.hypot(e.root.position.x - player.pos.x, e.root.position.z - player.pos.z) < 16).sort((a, b) => Math.hypot(a.root.position.x - player.pos.x, a.root.position.z - player.pos.z) - Math.hypot(b.root.position.x - player.pos.x, b.root.position.z - player.pos.z)).slice(0, 6);
   let prev = new THREE.Vector3(player.pos.x, player.pos.y - 0.5, player.pos.z);
@@ -2777,6 +2795,7 @@ function useAbility() {
   const c = state.cls || 'assault'; state.abT = 25;
   if (c === 'engineer') { if (NET.mode === 'client') { camera.getWorldDirection(_pd); let t2 = 7; if (_pd.y < -0.01) t2 = Math.max(2, Math.min(14, -camera.position.y / _pd.y)); netSend({ t: 'deploy', k: 'turret', x: Math.max(-R + 1, Math.min(R - 1, camera.position.x + _pd.x * t2)), z: Math.max(-R + 1, Math.min(R - 1, camera.position.z + _pd.z * t2)) }); say('Turret requested', 1.2); return; } camera.getWorldDirection(_pd); let t = 7; if (_pd.y < -0.01) t = Math.max(2, Math.min(14, -camera.position.y / _pd.y)); deploy('turret', Math.max(-R + 1, Math.min(R - 1, camera.position.x + _pd.x * t)), Math.max(-R + 1, Math.min(R - 1, camera.position.z + _pd.z * t))); }
   else if (c === 'volt') { voltChain(); }
+  else if (c === 'warden') { wardenNova(); }
   else if (c === 'ghost') state.cloakT = 5;
   else if (c === 'pyro') { for (const e of enemies) { if (e.dead) continue; if (Math.hypot(e.root.position.x - player.pos.x, e.root.position.z - player.pos.z) < 9) { e.burn = 4; damageEnemy(e, 30 * dmgMul(), false, e.root.position.clone().setY(1.2 * e.scale), true); } } for (let k = 0; k < 24; k++) { const a = k / 24 * 6.283; spark(new THREE.Vector3(player.pos.x + Math.cos(a) * 8, 0.4, player.pos.z + Math.sin(a) * 8), 0xff7a20, 3, 3); } }
   else if (c === 'assault') state.hasteT = 6; else if (c === 'sniper') state.rageT = 6; else if (c === 'tank') state.drT = 6;
@@ -2880,7 +2899,7 @@ function renderMeta() {
   q('permGrid').querySelectorAll('.perm').forEach((b) => b.addEventListener('click', () => { const p = PERMS.find((x) => x.k === b.dataset.p), l = save.meta.perm[p.k] || 0, cost = p.cost(l); if (l >= p.max || save.meta.cores < cost || (p.req && !(save.meta.perm[p.req] > 0))) return; save.meta.cores -= cost; save.meta.perm[p.k]++; persist(); sfx('powerup', 0.5); renderMeta(); }));
   document.querySelectorAll('#clsRow .chip').forEach((b) => b.classList.toggle('on', b.dataset.c === settings.cls));
   { const dc = dailyCh(), ch = (save.meta.ch && save.meta.ch.day === dayKey()) ? save.meta.ch : { prog: {}, done: {} }; q('chBox').innerHTML = dc.map((c) => { const dn = ch.done[c.id], p = Math.min(c.t, ch.prog[c.id] || 0); return '<div class="chal' + (dn ? ' chdone' : '') + '"><b>' + (dn ? '\u2713 ' : '') + c.n + '</b><small>' + (dn ? 'done' : p + '/' + c.t) + ' · +' + c.rw + ' cores</small></div>'; }).join(''); }
-  q('clsDesc').textContent = (CLS[settings.cls] || CLS.assault).d;
+  { const _c = CLS[settings.cls] || CLS.assault; const _b = (l, v, col) => '<div class="cbar"><span>' + l + '</span><i><u style="width:' + Math.round(Math.max(8, Math.min(100, v * 100))) + '%;background:' + col + '"></u></i></div>'; q('clsDesc').innerHTML = '<div>' + _c.d + '</div><div class="cbars">' + _b('HEALTH', (100 + _c.hp + (_c.armor || 0) * 0.5) / 160, '#6bff8a') + _b('DAMAGE', (_c.dmg || 1) / 1.25, '#ff7a6a') + _b('SPEED', ((_c.spd || 1) - 0.8) / 0.4, '#6bc8ff') + '</div>'; }
   classPreview();
   document.querySelectorAll('#modeRow .chip').forEach((b) => b.classList.toggle('on', b.dataset.mo === settings.mode));
   q('boardBox').innerHTML = save.meta.board.length ? '<table class="sb"><tr><th>#</th><th>Score</th><th>Wave</th><th>Mode</th><th>Class</th><th>Arena</th><th>Diff</th><th>Team</th></tr>' + save.meta.board.map((r, i) => '<tr><td>' + (i + 1) + '</td><td>' + r.s + '</td><td>' + r.w + '</td><td>' + (MODE_N[r.m] || 'Campaign') + '</td><td>' + ((CLS[r.c] || CLS.assault).n) + '</td><td>' + ((MAPS[r.map] || {}).name || r.map) + '</td><td>' + r.d + '</td><td>' + r.n + '</td></tr>').join('') + '</table>' : 'No runs yet. Finish a run to enter the table (kept on this device).';
@@ -3277,6 +3296,7 @@ function addClassGear(av, cls) {
     case 'ghost': { const hood = new THREE.Mesh(new THREE.ConeGeometry(0.62, 0.62, 8), S(0x14161d)); hood.position.set(0, 2.08, 0); g.add(hood); const cloak = new THREE.Mesh(new THREE.PlaneGeometry(0.95, 1.05), new THREE.MeshStandardMaterial({ color: 0x14161d, transparent: true, opacity: 0.8, side: THREE.DoubleSide })); cloak.position.set(0, 0.62, -0.36); g.add(cloak); bx(0.5, 0.07, 0.05, B(0x3dffd0), 0, 1.62, 0.6); break; }
     case 'pyro': { const tk = new THREE.Mesh(new THREE.CylinderGeometry(0.2, 0.2, 0.62, 10), S(0xd8542a)); tk.position.set(0, 0.8, -0.4); g.add(tk); const cap = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.08, 0.14, 8), S(0x2a2e38)); cap.position.set(0, 1.16, -0.4); g.add(cap); bx(0.66, 0.13, 0.06, B(0xff3b3b), 0, 1.66, 0.6); break; }
     case 'volt': { for (const sx of [-0.28, 0.28]) { bx(0.05, 0.55, 0.05, S(0x2a2e38), sx, 2.2, 0); const tp = new THREE.Mesh(new THREE.SphereGeometry(0.1, 8, 6), B(0xffe040)); tp.position.set(sx, 2.52, 0); g.add(tp); } bx(0.62, 0.1, 0.06, B(0xffe040), 0, 1.64, 0.6); bx(0.5, 0.55, 0.26, S(0x2a2e38), 0, 0.78, -0.36); bx(0.34, 0.08, 0.04, B(0xffe040), 0, 0.9, -0.5); bx(0.34, 0.08, 0.04, B(0x66e8ff), 0, 0.7, -0.5); break; }
+    case 'warden': { bx(0.5, 0.26, 0.5, S(0x3a8aa8), -0.64, 1.16, 0); bx(0.5, 0.26, 0.5, S(0x3a8aa8), 0.64, 1.16, 0); bx(0.7, 0.14, 0.7, S(0x2a5a78), 0, 2.02, 0); bx(0.1, 0.4, 0.1, B(0x66e8ff), 0, 2.32, 0.1); bx(0.6, 0.6, 0.12, S(0x2a5a78), 0, 0.82, 0.3); bx(0.3, 0.3, 0.04, B(0x66e8ff), 0, 0.84, 0.37); bx(0.7, 0.09, 0.06, B(0x66e8ff), 0, 1.64, 0.6); break; }
     case 'tank': { bx(0.45, 0.2, 0.45, S(0x3a3f4c), -0.62, 1.14, 0); bx(0.45, 0.2, 0.45, S(0x3a3f4c), 0.62, 1.14, 0); bx(0.7, 0.5, 0.12, S(0x3a3f4c), 0, 0.85, 0.28); bx(0.75, 0.1, 0.75, S(0x3a3f4c), 0, 2.0, 0); bx(0.55, 0.2, 0.55, S(0x3a3f4c), 0, 2.12, 0); break; }
     default: { bx(0.72, 0.12, 0.32, S(0x8a6a3c), 0, 0.85, 0.05, 0, 0, 0.5); bx(0.14, 0.16, 0.12, S(0x6b5335), -0.18, 0.35, 0.18); bx(0.14, 0.16, 0.12, S(0x6b5335), 0.18, 0.35, 0.18); break; }
   }
