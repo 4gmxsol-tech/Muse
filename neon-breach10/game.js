@@ -808,7 +808,7 @@ function supplyTick(dt, t) {
   if (!live) { SD.grp.visible = false; return; }
   if (SD.wave !== state.wave) { SD.wave = state.wave; SD.t = state.wave >= 2 ? 20 : -1; SD.grp.visible = false; SD.fall = 0; }
   if (SD.t > 0) { SD.t -= dt; if (SD.t <= 0) {
-    let x = 0, z = 0; for (let k = 0; k < 30; k++) { x = (Math.random() - 0.5) * 40; z = (Math.random() - 0.5) * 40; if (!colliders.some((c) => c.maxX > x - 1.5 && c.minX < x + 1.5 && c.maxZ > z - 1.5 && c.minZ < z + 1.5) && Math.hypot(x - player.pos.x, z - player.pos.z) > 6) break; }
+    let x = 0, z = 0; let sd = (state.wave * 7919 + 104729) % 2147483647; const sr = () => { sd = (sd * 48271) % 2147483647; return sd / 2147483647; }; for (let k = 0; k < 40; k++) { x = (sr() - 0.5) * 40; z = (sr() - 0.5) * 40; if (!colliders.some((c) => c.maxX > x - 1.5 && c.minX < x + 1.5 && c.maxZ > z - 1.5 && c.minZ < z + 1.5)) break; }
     SD.x = x; SD.z = z; SD.fall = 1; SD.grp.position.set(x, 0, z); SD.grp.visible = true; toast('SUPPLY DROP - green beam on the map'); sfx('ui', 0.7); } }
   if (!SD.grp.visible) return;
   if (SD.fall > 0) { SD.fall = Math.max(0, SD.fall - dt * 0.5); SD.crate.position.y = 0.35 + SD.fall * 25; }
@@ -1305,6 +1305,7 @@ function drawRadar() {
   [[-R, -R], [R, -R], [R, R], [-R, R]].forEach(([x, z], i) => { const [a, b] = tr(x, z); i ? rg.lineTo(a, b) : rg.moveTo(a, b); }); rg.closePath(); rg.stroke();
   rg.fillStyle = 'rgba(190,190,210,.38)'; COVERS.forEach((cv) => { const [a, b] = tr((cv.minX + cv.maxX) / 2, (cv.minZ + cv.maxZ) / 2); rg.fillRect(a - 2.5, b - 2.5, 5, 5); });
   pickups.forEach((p) => { const [a, b] = tr(p.m.position.x, p.m.position.z); rg.fillStyle = '#' + PK[p.kind].col.toString(16).padStart(6, '0'); const _ps = p.kind === 'ammo' ? 2.5 + Math.sin(p.t * 6) : 1.5; rg.fillRect(a - _ps, b - _ps, _ps * 2, _ps * 2); });
+  if (SD.grp.visible) { let [a, b] = tr(SD.x, SD.z); const d = Math.hypot(a - c, b - c), lim = c - 7; if (d > lim) { a = c + (a - c) / d * lim; b = c + (b - c) / d * lim; } rg.fillStyle = '#39ff7a'; rg.strokeStyle = '#ffffff'; rg.lineWidth = 1; rg.beginPath(); rg.rect(a - 4, b - 4, 8, 8); rg.fill(); rg.stroke(); }
   enemies.forEach((e) => {
     if (e.dead) return; if (e.type === 'stalker' && e.cloaked !== false) return; let [a, b] = tr(e.root.position.x, e.root.position.z); const d = Math.hypot(a - c, b - c), lim = c - 7; if (d > lim) { a = c + (a - c) / d * lim; b = c + (b - c) / d * lim; }
     rg.fillStyle = e.type === 'boss' ? '#ff4fd8' : e.type === 'heavy' ? '#ff3d3d' : e.type === 'scout' ? '#7cff6b' : e.type === 'drone' ? '#b69cff' : '#ff9a4a'; rg.beginPath(); rg.arc(a, b, e.type === 'boss' ? 5 : 3.2, 0, 7); rg.fill();
