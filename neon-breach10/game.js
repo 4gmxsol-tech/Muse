@@ -160,6 +160,11 @@ const MAPS = {
     bags: [[-10, 36, 6, 0.1], [10, -38, 6, 0.1], [-40, -6, 6, 1.5], [40, 6, 6, 1.5]], lamps: [[-30, -30], [30, -30], [-30, 30], [30, 30], [0, 0]], barrels: [[-14, 18], [14, -20], [-30, 8], [30, -8], [4, 36], [-4, -36]], pits: [],
     plats: [[0, 0, 20, 20, 1.0], [0, 0, 13, 13, 2.0], [0, 0, 6.5, 6.5, 3.0], [-30, -30, 9, 9, 1.0], [-30, -30, 5.5, 5.5, 2.0], [30, -30, 9, 9, 1.0], [30, -30, 5.5, 5.5, 2.0], [-30, 30, 9, 9, 1.0], [-30, 30, 5.5, 5.5, 2.0], [30, 30, 9, 9, 1.0], [30, 30, 5.5, 5.5, 2.0], [-38, 0, 5, 14, 1.0], [38, 0, 5, 14, 1.0]],
     pads: [[0, 13], [0, -13], [13, 0], [-13, 0], [-23, -23], [23, -23], [-23, 23], [23, 23]] },
+  tide: { name: 'Sunken Temple', desc: 'Flooded jungle ruin. The tide rises and falls: knee-deep water slows you by 40%. Climb the stepped temple and stone islands to stay dry.', R: 38, tide: true, floorBase: '#35453f', floorTint: [0.9, 1.05, 1], wallTint: [0.7, 1.0, 0.9], fog: [0x1f4a46, 22, 105], sky: [[0, '#06202a'], [0.4, '#0f4a52'], [0.62, '#2a8f86'], [0.74, '#ffd9a0'], [0.78, '#10302e'], [1, '#081c1c']], sunXY: [380, 345], sunRGB: '255,230,170', hemi: [0x80e0d0, 0x1a3a30, 0.9], sunL: [0xffe0b0, 2.0, [-24, 32, -28]], lamp: 0x80ffd8, neon: [0x50ffd0, 0xffd060, 0x50ffd0, 0xffd060], dustCol: 0xc8ffe8, dustSize: 0.07,
+    crates: [[-10, -10, 2.2], [10, -12, 2.2], [-14, 10, 2.4], [14, 12, 2.2], [0, 24, 2.4], [0, -26, 2.4], [-30, 0, 2.2], [30, 2, 2.2]],
+    walls: [[-18, -2, 1.4, 9, 2.8], [18, 2, 1.4, 9, 2.8], [0, 15, 9, 1.4, 2.8], [0, -17, 9, 1.4, 2.8]], pillars: [[-24, -10, 7], [24, 10, 7], [-8, 28, 7], [8, -30, 7], [-32, 18, 7], [32, -18, 7]],
+    bags: [[-8, 31, 6, 0.1], [8, -32, 6, 0.1]], lamps: [[-26, -26], [26, -26], [-26, 26], [26, 26]], barrels: [[-12, 18], [12, -20], [-24, 6], [24, -6]], pits: [],
+    plats: [[0, 0, 16, 16, 0.8], [0, 0, 10, 10, 1.6], [0, 0, 5, 5, 2.4], [-24, -22, 8, 8, 1.2], [24, -22, 8, 8, 1.2], [-24, 22, 8, 8, 1.2], [24, 22, 8, 8, 1.2], [-24, -22, 4, 4, 2.0], [24, 22, 4, 4, 2.0]], pads: [[0, 14], [0, -14]] },
 };
 const MAP = (() => { const q = new URLSearchParams(location.search).get('map'); if (q && MAPS[q]) return q; return MAPS[save.map] ? save.map : 'depot'; })();
 const TH = MAPS[MAP];
@@ -254,6 +259,10 @@ if (MAP === 'dunes') {
   const g = floorCanvas.getContext('2d');
   for (let i = 0; i < 34; i++) { g.strokeStyle = `rgba(${Math.random() < 0.5 ? '255,255,255' : '120,160,200'},0.18)`; g.lineWidth = 1 + Math.random() * 3; g.beginPath(); const x = Math.random() * 512, y = Math.random() * 512; g.moveTo(x, y); g.lineTo(x + (Math.random() - 0.5) * 220, y + (Math.random() - 0.5) * 220); g.stroke(); }
   for (let i = 0; i < 16; i++) { g.fillStyle = 'rgba(255,255,255,.16)'; g.beginPath(); g.ellipse(Math.random() * 512, Math.random() * 512, 22 + Math.random() * 44, 10 + Math.random() * 20, 0, 0, 7); g.fill(); }
+} else if (MAP === 'tide') {
+  const g = floorCanvas.getContext('2d'); g.strokeStyle = 'rgba(10,30,24,.7)'; g.lineWidth = 3;
+  for (let i = 0; i <= 4; i++) { g.beginPath(); g.moveTo(i * 128, 0); g.lineTo(i * 128, 512); g.stroke(); g.beginPath(); g.moveTo(0, i * 128); g.lineTo(512, i * 128); g.stroke(); }
+  for (let i = 0; i < 40; i++) { g.fillStyle = Math.random() < 0.6 ? 'rgba(60,140,80,.16)' : 'rgba(20,90,90,.14)'; g.beginPath(); g.ellipse(Math.random() * 512, Math.random() * 512, 14 + Math.random() * 34, 8 + Math.random() * 16, Math.random() * 3, 0, 7); g.fill(); }
 } else if (MAP === 'skyline') {
   const g = floorCanvas.getContext('2d'); g.strokeStyle = 'rgba(255,138,208,.28)'; g.lineWidth = 2;
   for (let i = 0; i <= 4; i++) { g.beginPath(); g.moveTo(i * 128, 0); g.lineTo(i * 128, 512); g.stroke(); g.beginPath(); g.moveTo(0, i * 128); g.lineTo(512, i * 128); g.stroke(); }
@@ -505,7 +514,7 @@ TH.pits.forEach(([x, z, w, d]) => {
 const PADS = [];
 (TH.plats || []).forEach(([x, z, w, d, h]) => {
   addBox(x, z, w, d, h, metalMat); colliders[colliders.length - 1].plat = true;
-  const band = new THREE.Mesh(new THREE.BoxGeometry(w + 0.12, 0.1, d + 0.12), new THREE.MeshBasicMaterial({ color: TH.neon[h > 1.5 ? 1 : 0] })); band.position.set(x, h - 0.12, z); scene.add(band);
+  const band = new THREE.Mesh(new THREE.BoxGeometry(w + 0.12, 0.1, d + 0.12), new THREE.MeshBasicMaterial({ color: new THREE.Color(TH.neon[h > 1.5 ? 1 : 0]).multiplyScalar(0.55) })); band.position.set(x, h - 0.12, z); scene.add(band);
 });
 (TH.pads || []).forEach(([x, z]) => {
   const disc = new THREE.Mesh(new THREE.CylinderGeometry(1.1, 1.1, 0.12, 20), new THREE.MeshStandardMaterial({ color: 0x0a2a3a, emissive: 0x30e8ff, emissiveIntensity: 1.2 })); disc.position.set(x, 0.06, z); scene.add(disc);
@@ -513,6 +522,8 @@ const PADS = [];
   const beam = new THREE.Mesh(new THREE.CylinderGeometry(0.9, 0.9, 6, 12, 1, true), new THREE.MeshBasicMaterial({ color: 0x40e8ff, transparent: true, opacity: 0.12, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.FrontSide, fog: false })); beam.position.set(x, 3, z); scene.add(beam);
   PADS.push({ x, z, ring, beam });
 });
+const TIDE = { wl: 0, inW: false, last: 0, mesh: null };
+if (TH.tide) { const wm = new THREE.Mesh(new THREE.PlaneGeometry(R * 2, R * 2), new THREE.MeshStandardMaterial({ color: 0x2aa8a0, emissive: 0x0a4a48, emissiveIntensity: 0.5, transparent: true, opacity: 0.55, roughness: 0.15, metalness: 0.3, depthWrite: false })); wm.rotation.x = -Math.PI / 2; wm.position.y = 0.02; wm.renderOrder = 1; wm.visible = false; scene.add(wm); TIDE.mesh = wm; }
 const platTop = (x, z, feet) => { let top = 0; for (const c of colliders) if (c.plat && c.h > top && c.h <= feet + 0.4 && x > c.minX - 0.25 && x < c.maxX + 0.25 && z > c.minZ - 0.25 && z < c.maxZ + 0.25) top = c.h; return top; };
 // ---------- audio (all synthesized) ----------
 let AC = null, master = null, musicGain = null, rev = null, revIn = null;
@@ -653,6 +664,7 @@ function cyl(r, l, m, x, y, z, parent, seg = 10) { const c = new THREE.Mesh(new 
 const muzzleLight = new THREE.PointLight(0xffb060, 0, 10, 1.8); muzzleLight.position.set(0.22, -0.1, -0.9); camera.add(muzzleLight);
 const boomLight = new THREE.PointLight(0xff9040, 0, 22, 1.6); scene.add(boomLight); let boomT = 0;
 const glowTex = (() => { const c = document.createElement('canvas'); c.width = c.height = 64; const g = c.getContext('2d'); const r = g.createRadialGradient(32, 32, 2, 32, 32, 31); r.addColorStop(0, 'rgba(255,255,255,1)'); r.addColorStop(0.35, 'rgba(255,255,255,.35)'); r.addColorStop(1, 'rgba(255,255,255,0)'); g.fillStyle = r; g.fillRect(0, 0, 64, 64); return new THREE.CanvasTexture(c); })();
+const CACHE = TH.high ? (() => { const m = new THREE.Mesh(new THREE.OctahedronGeometry(0.42, 0), new THREE.MeshStandardMaterial({ color: 0xffc94a, emissive: 0xffb020, emissiveIntensity: 1.0, flatShading: true })); m.position.set(0, 3.75, 0); const gl = new THREE.Sprite(new THREE.SpriteMaterial({ map: glowTex, color: 0xffc94a, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, opacity: 0.8 })); gl.scale.set(2.2, 2.2, 1); m.add(gl); scene.add(m); return m; })() : null;
 function addFlash(g, s, x, y, z) {
   const tex = flashSheet.tex.clone(); tex.needsUpdate = true;
   tex.repeat.set(1 / flashSheet.cols, 1);
@@ -1952,7 +1964,7 @@ const clock = new THREE.Clock(); let t = 0;
 function stepPlayer(dt) {
   let f = (keys[BINDS.fwd] ? 1 : 0) - (keys[BINDS.back] ? 1 : 0), s = (keys[BINDS.right] ? 1 : 0) - (keys[BINDS.left] ? 1 : 0);
   if (tc.joyId !== null) { f = -tc.mz; s = tc.mx; }
-  const sprint = ((keys[BINDS.sprint] && f > 0) || Math.hypot(tc.mx, tc.mz) > 0.92) ? 1.55 : 1, sp = 6.2 * (1 + 0.03 * save.meta.perm.spd) * (CLS[state.cls] || CLS.assault).spd * sprint * (state.zoomed ? 0.55 : 1) * (state.hasteT > 0 ? 1.25 : 1);
+  const sprint = ((keys[BINDS.sprint] && f > 0) || Math.hypot(tc.mx, tc.mz) > 0.92) ? 1.55 : 1, sp = 6.2 * (1 + 0.03 * save.meta.perm.spd) * (CLS[state.cls] || CLS.assault).spd * sprint * (state.zoomed ? 0.55 : 1) * (state.hasteT > 0 ? 1.25 : 1) * (TIDE.inW ? 0.6 : 1);
   player.sprint = sprint > 1 && (f !== 0 || s !== 0);
   const sin = Math.sin(player.yaw), cos = Math.cos(player.yaw);
   const wish = new THREE.Vector3(-sin * f + cos * s, 0, -cos * f - sin * s); if (wish.lengthSq() > 0) wish.normalize().multiplyScalar(sp);
@@ -2085,7 +2097,9 @@ function frame() {
   { const sp = Math.hypot(player.vel.x, player.vel.z); const k = 1 + Math.min(0.6, sp * 0.045) + weaponKick * 0.35; $('cross').style.transform = 'scale(' + k.toFixed(2) + ')'; }
   hudT -= dt; if (hudT <= 0) { updateHud(); hudT = 0.2; }
   if (CORE.grp && CORE.grp.visible) { CORE.inner.rotation.y += dt * 0.8; CORE.flash = Math.max(0, CORE.flash - dt); CORE.mat.emissiveIntensity = 0.8 + Math.sin(t * 3) * 0.25 + CORE.flash * 4; }
-  laserTick(dt, t); swTick(dt, t); FL.tick(dt); ACID.upd(dt, t); ZG.upd(t); BRO3D.tick(t, dt); for (const e of enemies) if (e.bro && e.broHead && !e.dead) { e.broHead.material.rotation = Math.sin(t * 7 + (e.id || 0)) * 0.07; const bb = 1 + Math.abs(Math.sin(t * 7 + (e.id || 0))) * 0.05; e.broHead.scale.set(1.5 * e.broK, 2.63 * e.broK * bb, 1); if (e.flash > 0) e.broHead.material.color.setRGB(1, 0.45, 0.45); else e.broHead.material.color.setRGB(1, 1, 1); e.tauntT = (e.tauntT == null ? 3 : e.tauntT) - dt; if (e.tauntT <= 0 && NET.mode !== 'client') { e.tauntT = 7 + Math.random() * 5; toast((e.bigBro ? 'Big Bro: ' : 'Little Bro: ') + BRO_LINES[(Math.random() * BRO_LINES.length) | 0]); } } DR.upd(dt, t); LAMPGLOW.forEach((g, i) => { g.material.opacity = 0.62 + Math.sin(t * 1.7 + i * 2.1) * 0.12; }); PADS.forEach((pd, i) => { pd.ring.material.opacity = 0.55 + Math.sin(t * 3 + i) * 0.25; pd.ring.scale.setScalar(1 + Math.sin(t * 3 + i) * 0.06); pd.beam.material.opacity = 0.1 + Math.sin(t * 2 + i) * 0.04; }); if (RAYS) RAYS.ms.forEach((m, i) => { m.material.opacity = 0.08 + i * 0.02 + Math.sin(t * 0.7 + i * 1.9) * 0.03; }); if (globalThis._nbSky) globalThis._nbSky.rotation.y += dt * 0.006; if (FOGS) { FOGS[0].material.map.offset.x += dt * 0.004; FOGS[1].material.map.offset.y -= dt * 0.003; }
+  laserTick(dt, t); swTick(dt, t); FL.tick(dt); ACID.upd(dt, t); ZG.upd(t); BRO3D.tick(t, dt); for (const e of enemies) if (e.bro && e.broHead && !e.dead) { e.broHead.material.rotation = Math.sin(t * 7 + (e.id || 0)) * 0.07; const bb = 1 + Math.abs(Math.sin(t * 7 + (e.id || 0))) * 0.05; e.broHead.scale.set(1.5 * e.broK, 2.63 * e.broK * bb, 1); if (e.flash > 0) e.broHead.material.color.setRGB(1, 0.45, 0.45); else e.broHead.material.color.setRGB(1, 1, 1); e.tauntT = (e.tauntT == null ? 3 : e.tauntT) - dt; if (e.tauntT <= 0 && NET.mode !== 'client') { e.tauntT = 7 + Math.random() * 5; toast((e.bigBro ? 'Big Bro: ' : 'Little Bro: ') + BRO_LINES[(Math.random() * BRO_LINES.length) | 0]); } } DR.upd(dt, t); LAMPGLOW.forEach((g, i) => { g.material.opacity = 0.62 + Math.sin(t * 1.7 + i * 2.1) * 0.12; }); if (TIDE.mesh) { const wl = 0.5 + 0.5 * Math.sin(state.time * 0.2 - 1); TIDE.wl = wl; TIDE.mesh.visible = wl > 0.04; TIDE.mesh.position.y = Math.max(0.02, wl); TIDE.mesh.material.opacity = 0.5 + Math.sin(t * 1.3) * 0.05; TIDE.inW = state.phase === 'play' && wl > 0.2 && player.pos.y - 1.7 < wl - 0.12; const hi = wl > 0.6; if (hi !== TIDE.hi && state.phase === 'play') { TIDE.hi = hi; toast(hi ? 'HIGH TIDE: water slows you. Climb the stone.' : 'Tide is falling'); } }
+if (CACHE) { CACHE.rotation.y = t * 1.5; CACHE.position.y = 3.75 + Math.sin(t * 2) * 0.12; CACHE.visible = state.cacheW !== state.wave; if (CACHE.visible && state.alive && player.pos.y > 4.5 && Math.hypot(player.pos.x, player.pos.z) < 2.4) { state.cacheW = state.wave; const bp = new THREE.Vector3(0, 4.2, 0); applyPickup('armor', 0, bp); applyPickup('ammo', 0, bp); applyPickup('coin', 80, bp); say('SKY CACHE', 1.6, 'armor, ammo and coins from the top tier'); updateHud(); } }
+PADS.forEach((pd, i) => { pd.ring.material.opacity = 0.55 + Math.sin(t * 3 + i) * 0.25; pd.ring.scale.setScalar(1 + Math.sin(t * 3 + i) * 0.06); pd.beam.material.opacity = 0.1 + Math.sin(t * 2 + i) * 0.04; }); if (RAYS) RAYS.ms.forEach((m, i) => { m.material.opacity = 0.08 + i * 0.02 + Math.sin(t * 0.7 + i * 1.9) * 0.03; }); if (globalThis._nbSky) globalThis._nbSky.rotation.y += dt * 0.006; if (FOGS) { FOGS[0].material.map.offset.x += dt * 0.004; FOGS[1].material.map.offset.y -= dt * 0.003; }
   { if (state.heatLock > 0) { state.heatLock -= dt; if (state.heatLock <= 0) { state.heatLock = 0; state.heat = 0.3; } } else if (state.heat > 0 && state.fireT <= 0) state.heat = Math.max(0, state.heat - 0.35 * dt);
     const hb = document.getElementById('heatBar'); if (hb) { const on = state.cur !== undefined && WEAPONS[state.cur] && WEAPONS[state.cur].kind === 'arc' && (state.heat > 0 || state.heatLock > 0); hb.style.display = on ? 'block' : 'none'; if (on) { const h = state.heatLock > 0 ? 1 : state.heat; const f = hb.firstChild; f.style.width = (h * 100) + '%'; f.style.background = 'hsl(' + Math.round(275 - 275 * h) + ',90%,60%)'; } } }
   supplyTick(dt, t);
