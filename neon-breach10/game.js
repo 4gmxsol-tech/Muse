@@ -175,6 +175,11 @@ const MAPS = {
     walls: [[-16, -16, 8, 1.4, 2.6], [16, -18, 1.4, 8, 2.6], [0, 22, 8, 1.4, 2.6]], pillars: [[-24, -22, 8], [24, -22, 8], [-30, 10, 8], [30, 10, 8], [0, -30, 8]],
     bags: [[-6, 16, 5, 0.1], [8, -14, 5, 0.2]], lamps: [[-24, -24], [24, -24], [-24, 24], [24, 24]], barrels: [[-12, 16], [14, 14], [-18, -8], [18, -10]], pits: [[-6, 0, 6, 5], [8, 4, 5, 5], [0, -12, 7, 4]],
     plats: [[-30, -2, 6, 10, 1.4], [30, -2, 6, 10, 1.4], [0, 30, 12, 5, 1.4], [-30, -2, 3, 6, 2.2], [30, -2, 3, 6, 2.2]] },
+  relay: { name: 'Relay Station', desc: 'Dark signal compound with three relay beacons. Stand in a ring for 3 s to light it (armor and ammo). Light all three in one wave for +20% damage until the wave ends.', R: 36, beacons: [[0, -18], [-20, 12], [20, 12]], floorBase: '#1c2830', floorTint: [0.85, 1.05, 1.1], wallTint: [0.7, 0.95, 1.1], cloudRGB: '10,26,34', cloudLit: '60,200,190', fog: [0x08161c, 22, 100], sky: [[0, '#030a10'], [0.45, '#0a2430'], [0.62, '#14505a'], [0.74, '#58f0d0'], [0.78, '#08181e'], [1, '#040c10']], sunXY: [420, 335], sunRGB: '120,255,220', hemi: [0x70e0d0, 0x102028, 0.85], sunL: [0x90ffe0, 1.7, [-22, 30, -26]], lamp: 0x50ffd0, neon: [0x30ffd0, 0xff40c0, 0x30ffd0, 0xff40c0], dustCol: 0x90ffe8, dustSize: 0.06,
+    crates: [[-8, -6, 2.4], [8, -6, 2.4], [-12, 20, 2.2], [12, 20, 2.2], [0, 6, 2.6], [-26, -8, 2.2], [26, -8, 2.2], [0, -28, 2.4]],
+    walls: [[-10, -14, 1.4, 8, 2.8], [10, -14, 1.4, 8, 2.8], [-10, 8, 8, 1.4, 2.8], [10, 8, 8, 1.4, 2.8], [0, 26, 10, 1.4, 2.8]], pillars: [[-24, -22, 8], [24, -22, 8], [-30, 22, 8], [30, 22, 8], [0, -4, 7]],
+    bags: [[-6, 18, 5, 0.1], [6, 18, 5, -0.1], [0, -24, 6, 0]], lamps: [[-26, -26], [26, -26], [-26, 26], [26, 26]], barrels: [[-14, 2], [14, 2], [-4, 14], [4, 14], [-22, -14], [22, -14]], pits: [],
+    plats: [[0, -18, 8, 8, 0.8], [-20, 12, 8, 8, 0.8], [20, 12, 8, 8, 0.8]] },
 };
 const MAP = (() => { const q = new URLSearchParams(location.search).get('map'); if (q && MAPS[q]) return q; return MAPS[save.map] ? save.map : 'depot'; })();
 const TH = MAPS[MAP];
@@ -534,6 +539,15 @@ const PADS = [];
 });
 const TIDE = { wl: 0, inW: false, last: 0, mesh: null };
 if (TH.tide) { const wm = new THREE.Mesh(new THREE.PlaneGeometry(R * 2, R * 2), new THREE.MeshStandardMaterial({ color: 0x2aa8a0, emissive: 0x0a4a48, emissiveIntensity: 0.5, transparent: true, opacity: 0.55, roughness: 0.15, metalness: 0.3, depthWrite: false })); wm.rotation.x = -Math.PI / 2; wm.position.y = 0.02; wm.renderOrder = 1; wm.visible = false; scene.add(wm); TIDE.mesh = wm; }
+const BEACON = { list: [], all: -1, said: false };
+if (TH.beacons) for (const [bx, bz] of TH.beacons) {
+  const base = new THREE.Mesh(new THREE.CylinderGeometry(0.55, 0.8, 3.2, 10), new THREE.MeshStandardMaterial({ color: 0x14242c, emissive: 0x20d0c0, emissiveIntensity: 0.9 })); base.position.set(bx, 0.8 + 1.6, bz); scene.add(base);
+  const orb = new THREE.Mesh(new THREE.OctahedronGeometry(0.5, 0), new THREE.MeshBasicMaterial({ color: 0x40ffe0 })); orb.position.set(bx, 4.4, bz); scene.add(orb);
+  const ring = new THREE.Mesh(new THREE.RingGeometry(2.7, 3.0, 36), new THREE.MeshBasicMaterial({ color: 0x40ffe0, transparent: true, opacity: 0.7, side: THREE.DoubleSide, blending: THREE.AdditiveBlending, depthWrite: false, fog: false })); ring.rotation.x = -Math.PI / 2; ring.position.set(bx, 0.95, bz); scene.add(ring);
+  const fill = new THREE.Mesh(new THREE.CircleGeometry(2.7, 36), new THREE.MeshBasicMaterial({ color: 0x40ffe0, transparent: true, opacity: 0.12, side: THREE.DoubleSide, blending: THREE.AdditiveBlending, depthWrite: false, fog: false })); fill.rotation.x = -Math.PI / 2; fill.position.set(bx, 0.93, bz); scene.add(fill);
+  const beam = new THREE.Mesh(new THREE.CylinderGeometry(0.25, 0.25, 22, 8, 1, true), new THREE.MeshBasicMaterial({ color: 0x40ffe0, transparent: true, opacity: 0.25, blending: THREE.AdditiveBlending, depthWrite: false, fog: false })); beam.position.set(bx, 11, bz); scene.add(beam);
+  BEACON.list.push({ x: bx, z: bz, c: 0, w: -1, lit: false, orb, ring, fill, beam, base });
+}
 const VENT = { list: [] };
 if (TH.vents) for (const [vx, vz] of TH.vents) {
   const disc = new THREE.Mesh(new THREE.CylinderGeometry(1.5, 1.7, 0.18, 18), new THREE.MeshStandardMaterial({ color: 0x1a0c08, emissive: 0xff4a10, emissiveIntensity: 0.8 })); disc.position.set(vx, 0.09, vz); scene.add(disc);
@@ -1534,7 +1548,7 @@ function coreShopTxt() { const el = $('coreShop'); if (el) el.textContent = isDe
 $('nextWave').addEventListener('click', () => { audioInit(); if (AC && AC.state === 'suspended') AC.resume(); $('shop').style.display = 'none'; state.alive = !state.down; state.phase = 'play'; if (!IS_TOUCH && renderer.domElement.requestPointerLock) renderer.domElement.requestPointerLock(); if (NET.mode === 'solo') startWave(); else if (NET.mode === 'client') netSend({ t: 'ready' }); else NET.hostReady = true; });
 
 // ---------- shooting ----------
-function dmgMul() { return (state.mods && state.mods.barrel ? 1.15 : 1) * (1 + 0.15 * state.dmgLvl) * (state.rageT > 0 ? 2 : 1) * (state.perfT > 0 ? 1.1 : 1) * (1 + 0.04 * save.meta.perm.dmg) * (CLS[state.cls] || CLS.assault).dmg; }
+function dmgMul() { return (BEACON.all === state.wave && state.wave > 0 ? 1.2 : 1) * (state.mods && state.mods.barrel ? 1.15 : 1) * (1 + 0.15 * state.dmgLvl) * (state.rageT > 0 ? 2 : 1) * (state.perfT > 0 ? 1.1 : 1) * (1 + 0.04 * save.meta.perm.dmg) * (CLS[state.cls] || CLS.assault).dmg; }
 const ray = new THREE.Raycaster();
 let pendingWeapon = null, weaponKick = 0, flashT = 0;
 function fire() { recEv('s', 0, 0);
@@ -2122,7 +2136,14 @@ function frame() {
   hudT -= dt; if (hudT <= 0) { updateHud(); hudT = 0.2; }
   if (CORE.grp && CORE.grp.visible) { CORE.inner.rotation.y += dt * 0.8; CORE.flash = Math.max(0, CORE.flash - dt); CORE.mat.emissiveIntensity = 0.8 + Math.sin(t * 3) * 0.25 + CORE.flash * 4; }
   laserTick(dt, t); swTick(dt, t); FL.tick(dt); ACID.upd(dt, t); ZG.upd(t); BRO3D.tick(t, dt); for (const e of enemies) if (e.bro && e.broHead && !e.dead) { e.broHead.material.rotation = Math.sin(t * 7 + (e.id || 0)) * 0.07; const bb = 1 + Math.abs(Math.sin(t * 7 + (e.id || 0))) * 0.05; e.broHead.scale.set(1.5 * e.broK, 2.63 * e.broK * bb, 1); if (e.flash > 0) e.broHead.material.color.setRGB(1, 0.45, 0.45); else e.broHead.material.color.setRGB(1, 1, 1); e.tauntT = (e.tauntT == null ? 3 : e.tauntT) - dt; if (e.tauntT <= 0 && NET.mode !== 'client') { e.tauntT = 7 + Math.random() * 5; toast((e.bigBro ? 'Big Bro: ' : 'Little Bro: ') + BRO_LINES[(Math.random() * BRO_LINES.length) | 0]); } } DR.upd(dt, t); LAMPGLOW.forEach((g, i) => { g.material.opacity = 0.62 + Math.sin(t * 1.7 + i * 2.1) * 0.12; }); if (TIDE.mesh) { const wl = 0.5 + 0.5 * Math.sin(state.time * 0.2 - 1); TIDE.wl = wl; TIDE.mesh.visible = wl > 0.04; TIDE.mesh.position.y = Math.max(0.02, wl); TIDE.mesh.material.opacity = 0.5 + Math.sin(t * 1.3) * 0.05; TIDE.inW = state.phase === 'play' && wl > 0.2 && player.pos.y - 1.7 < wl - 0.12; const hi = wl > 0.6; if (hi !== TIDE.hi && state.phase === 'play') { TIDE.hi = hi; toast(hi ? 'HIGH TIDE: water slows you. Climb the stone.' : 'Tide is falling'); } }
-if (VENT.list.length) for (const v of VENT.list) {
+if (BEACON.list.length) { let n = 0; for (const b of BEACON.list) {
+    if (b.w !== state.wave) { b.w = state.wave; b.lit = false; b.c = 0; }
+    if (!b.lit && state.phase === 'play' && state.alive && !state.over && Math.hypot(player.pos.x - b.x, player.pos.z - b.z) < 2.9 && player.pos.y < 3.2) { b.c += dt / 3; if (b.c >= 1) { b.c = 1; b.lit = true; const bp = new THREE.Vector3(b.x, 1.2, b.z); applyPickup('armor', 0, bp); applyPickup('ammo', 0, bp); spark(bp, 0xffd860, 14, 5); sfx('powerup', 0.6); say('RELAY LIT', 1.4, 'armor and ammo'); updateHud(); } }
+    else if (!b.lit && b.c > 0) b.c = Math.max(0, b.c - dt * 0.5);
+    const col = b.lit ? 0xffd860 : 0x40ffe0; b.orb.material.color.setHex(col); b.ring.material.color.setHex(col); b.fill.material.color.setHex(col); b.beam.material.color.setHex(col); b.base.material.emissive.setHex(b.lit ? 0xffa820 : 0x20d0c0);
+    b.orb.rotation.y = t * 2; b.orb.position.y = 4.4 + Math.sin(t * 2 + b.x) * 0.15; b.fill.material.opacity = 0.1 + b.c * 0.5; b.ring.scale.setScalar(1 + (b.lit ? 0 : Math.sin(t * 4) * 0.02)); b.beam.material.opacity = b.lit ? 0.5 : 0.15 + b.c * 0.3; if (b.lit) n++; }
+  const was = BEACON.all === state.wave; const now = n === BEACON.list.length && state.phase === 'play'; if (now && !was) { BEACON.all = state.wave; toast('All relays lit: +20% damage this wave'); sfx('combo', 0.6); } else if (!now && was && n === 0) BEACON.all = -1; }
+  if (VENT.list.length) for (const v of VENT.list) {
     if (state.phase === 'play' && !state.over) v.t -= dt;
     if (v.ph === 0) { v.disc.material.emissiveIntensity = 0.8; v.col.material.opacity = 0; if (v.t <= 0) { v.ph = 1; v.t = 1.1; } }
     else if (v.ph === 1) { v.disc.material.emissiveIntensity = 1.2 + Math.abs(Math.sin(t * 14)) * 2.2; v.col.material.opacity = 0.08 + Math.abs(Math.sin(t * 14)) * 0.08; if (v.t <= 0) { v.ph = 2; v.t = 0.6; sfx('boom', 0.5); spark(new THREE.Vector3(v.x, 0.6, v.z), 0xff9a40, 16, 6); if (state.phase === 'play' && state.alive && !state.over && player.pos.y < 2.6 && Math.hypot(player.pos.x - v.x, player.pos.z - v.z) < 1.9) { player.vel.y = 15; player.onGround = false; hurt(12, new THREE.Vector3(v.x, 0, v.z)); toast('Geyser launch'); } } }
@@ -2819,7 +2840,7 @@ $('shareBtn').addEventListener('click', () => {
   if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(t).then(done, () => { window.prompt('Copy your result:', t); });
   else window.prompt('Copy your result:', t);
 });
-window.__game = { scene, BRO3D, STORM, TIDE, VENT, landSlam, makeBro, BRO_STYLE, makeEnemy, enemies, damageEnemy, airDash, player, spark, dropPickup, DR, ZG, ACID, goalKill, makeLurk, lurkSeen, FL, SW, SD, LG, colliders, spawnEnemy, MEV, mevStart, deployables, bots: BOTS, spawnBot, deploy, damageEnemy, pauseGame, hurt, shareText, pvpScore, pvpDamage, pvpShot, pvpDown, pvpEnd, isPvp, hostBreak, healPulse, useAbility, CLS, STATS, weapons, camera, net: NET, state, enemies, player, fire, barrels, switchTo, setZoom, keys, startWave, openShop, pickups, save, settings, endGame, pauseGame, spawnEnemy,
+window.__game = { scene, BRO3D, STORM, TIDE, VENT, BEACON, landSlam, makeBro, BRO_STYLE, makeEnemy, enemies, damageEnemy, airDash, player, spark, dropPickup, DR, ZG, ACID, goalKill, makeLurk, lurkSeen, FL, SW, SD, LG, colliders, spawnEnemy, MEV, mevStart, deployables, bots: BOTS, spawnBot, deploy, damageEnemy, pauseGame, hurt, shareText, pvpScore, pvpDamage, pvpShot, pvpDown, pvpEnd, isPvp, hostBreak, healPulse, useAbility, CLS, STATS, weapons, camera, net: NET, state, enemies, player, fire, barrels, switchTo, setZoom, keys, startWave, openShop, pickups, save, settings, endGame, pauseGame, spawnEnemy,
   hurt, skipToWave(n) { enemies.splice(0).forEach((e) => { scene.remove(e.root); if (e.laser) scene.remove(e.laser); }); enemyMeshes.length = 0; state.wave = n - 1; state.toSpawn = 0; state.bossPending = false; state.waveClear = false; startWave(); },
   killAll() { enemies.filter((e) => !e.dead).forEach((e) => damageEnemy(e, 99999, false, e.root.position.clone().setY(1.2))); }, ghost: () => GHOST };
 
