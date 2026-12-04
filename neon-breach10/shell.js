@@ -66,6 +66,9 @@ details.panel>*:not(summary){display:revert}
 #shellNav #play:active{transform:translateY(4px);box-shadow:0 1px 0 #a8501a,0 4px 12px rgba(255,120,50,.35)}
 @media (max-width:420px){#shellNav .nv{font-size:9px;letter-spacing:.04em}#menu .logo h1{font-size:28px}}
 body.menuopen #verTag{display:none!important}
+body.menuopen #toast{display:none!important}
+@media (max-width:340px){#menu .logo h1{font-size:23px!important;letter-spacing:-.5px}}
+@media (max-width:420px){#menu .logo{padding-left:44px;padding-right:44px}}
 #shellNav #play .ic{display:block}
 @media (prefers-reduced-motion:reduce){*{animation-duration:.01ms!important;transition-duration:.01ms!important}}
 `;
