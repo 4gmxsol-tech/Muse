@@ -64,7 +64,7 @@ details.panel>*:not(summary){display:revert}
 #shellNav #play .t{display:block!important;font-size:12px!important;margin:0;letter-spacing:.1em}
 #shellNav #play .ic{font-size:26px;display:block;margin:0 auto -2px}
 #shellNav #play:active{transform:translateY(4px);box-shadow:0 1px 0 #a8501a,0 4px 12px rgba(255,120,50,.35)}
-@media (max-width:420px){#shellNav .nv{font-size:9px;letter-spacing:.04em}#menu .logo h1{font-size:28px}}
+@media (max-width:420px){#shellNav .nv{font-size:9px;letter-spacing:.04em}#shellNav #play{width:64px;height:64px;margin:-22px 2px 0}#menu .logo h1{font-size:28px}}
 body.menuopen #verTag{display:none!important}
 body.menuopen #toast{display:none!important}
 @media (max-width:340px){#menu .logo h1{font-size:23px!important;letter-spacing:-.5px}}
@@ -119,9 +119,9 @@ html body.touch #wl:empty{display:none!important}
 /* top row: wave left, minimap next to it, score right */
 html body.touch .tl,html body.touch .tr{top:8px!important;padding:5px 9px}
 html body.touch .tl .big,html body.touch .tr .big{font-size:24px}
-html body.touch #radar{position:fixed!important;left:148px!important;top:0!important;width:calc(var(--u)*56px)!important;height:calc(var(--u)*56px)!important;margin:0!important}
+html body.touch #radar{position:fixed!important;left:162px!important;top:0!important;width:calc(var(--u)*56px)!important;height:calc(var(--u)*56px)!important;margin:0!important}
 html body.touch #verTag{display:none!important}
-@media (max-width:360px){html body.touch #radar{left:48px!important;top:98px!important;width:50px!important;height:50px!important}}
+@media (max-width:430px) and (orientation:portrait){html body.touch #radar{left:auto!important;right:14px!important;top:160px!important;width:46px!important;height:46px!important}}
 /* stick bottom-left */
 html body.touch #joy{left:calc(var(--u)*20px)!important;bottom:calc(var(--bp) + 84px)!important;width:calc(var(--u)*116px)!important;height:calc(var(--u)*116px)!important}
 html body.touch #knob{left:calc(var(--u)*33px)!important;top:calc(var(--u)*33px)!important;width:calc(var(--u)*50px)!important;height:calc(var(--u)*50px)!important}
@@ -162,6 +162,9 @@ body.touch #menuBtn{display:grid}body.menuopen #menuBtn,body.touch.ed #menuBtn{d
 body:not(.touch) #menuBtn,body:not(.touch) #menuPop{display:none}
 `;
   document.head.appendChild(st);
+  // radar sits inside .tl whose backdrop-filter traps fixed positioning; move it to #hud on touch so the rules above are viewport-relative
+  const _mvRadar = () => { const rd = document.getElementById('radar'), hd = document.getElementById('hud'); if (rd && hd && document.body.classList.contains('touch') && rd.parentElement !== hd) hd.appendChild(rd); };
+  _mvRadar(); new MutationObserver(_mvRadar).observe(document.body, { attributes: true, attributeFilter: ['class'] });
   const ico = (p) => '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">' + p + '</svg>';
   const mb = document.createElement('button'); mb.id = 'menuBtn'; mb.type = 'button'; mb.setAttribute('aria-label', 'Menu'); mb.innerHTML = ico('<path d="M4 7h16M4 12h16M4 17h16"/>');
   const mp = document.createElement('div'); mp.id = 'menuPop';
