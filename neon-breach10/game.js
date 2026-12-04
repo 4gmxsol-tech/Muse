@@ -1596,6 +1596,9 @@ function setZoom(on) {
 let spawnT = 0;
 const isBossWave = (w) => w > 0 && (isRush() || (isStory() ? w % 3 === 0 : w % 5 === 0));
 const waveTotal = (w) => { if (isRush()) return 2 + Math.min(w, 8); const c = Math.min(w, 24); return isBossWave(w) ? 4 + c : 5 + c * 2; };
+const MTIERS = [[500, 'Gold', '#ffd23f'], [200, 'Silver', '#d0d8e4'], [50, 'Bronze', '#d08a4a']];
+function mTier(n) { for (let i = 0; i < MTIERS.length; i++) if (n >= MTIERS[i][0]) return MTIERS[i]; return null; }
+function masteryKill() { const k = state.cur; if (!k || !WEAPONS[k]) return; const m = save.meta; m.wkills = m.wkills || {}; m.wtier = m.wtier || {}; const n = m.wkills[k] = (m.wkills[k] || 0) + 1; const t = mTier(n); if (t && m.wtier[k] !== t[1]) { m.wtier[k] = t[1]; toast(WEAPONS[k].name + ' mastery: ' + t[1].toUpperCase()); } if (n % 10 === 0) persist(); }
 function goalUi() { const g = state.goal, on = g && !isPvp(); for (const id of ['goalL', 'goalP']) { const el = document.getElementById(id); if (!el) continue; if (!on) { el.style.display = 'none'; el.classList.remove('on'); continue; } el.classList.add('on'); el.style.display = id === 'goalL' ? 'inline-block' : ''; el.textContent = (g.done ? '\u2713 ' : '\u25ce ') + g.n + ' ' + Math.min(g.v, g.t) + '/' + g.t; el.style.color = g.done ? '#7dffa0' : '#ffd27a'; } }
 function goalStart(w) { state.goal = null; if (NET.mode === 'client' || isPvp()) { goalUi(); return; } const gs = [{ k: 'head', n: 'Heads', t: 4 }, { k: 'combo', n: 'Combo', t: 5 }]; const g = Object.assign({ v: 0, done: false }, gs[Math.floor(Math.random() * gs.length)]); if (g.k === 'head') g.t = 3 + Math.min(4, Math.floor(w / 3)); state.goal = g; goalUi(); }
 function goalKill(head) { const g = state.goal; if (!g || g.done) return; if (g.k === 'head' && head) g.v++; else if (g.k === 'combo') g.v = Math.max(g.v, state.combo); if (g.v >= g.t) { g.done = true; state.coins += 25; state.goals = (state.goals || 0) + 1; toast('SIDE GOAL done: +25 coins'); sfx('coin', 0.9); updateHud(); } goalUi(); }
@@ -1628,7 +1631,7 @@ function onKill(e, head) {
   if (e.type === 'boss') { ACHX.boss = 1; state.bossKills = (state.bossKills || 0) + 1; }
   if (e.type === 'stalker') { save.meta.stalkK = (save.meta.stalkK || 0) + 1; }
   if (e.type === 'splitter' && NET.mode !== 'client' && !state.over) { const px = e.root.position.x, pz = e.root.position.z; for (let k = 0; k < 2; k++) { try { const m = makeEnemy('scout', Math.max(-27, Math.min(27, px + (k ? 1.3 : -1.3))), pz, state.wave); if (m && m.root) { m.root.scale.multiplyScalar(0.8); } } catch (er) {} } floatText(e.root.position.clone().setY(2.2), 'SPLIT!', 'k'); }
-  state.kills++; state.combo++; state.comboT = 4; state.bestCombo = Math.max(state.bestCombo, state.combo); if (head) state.headshots++; goalKill(head);
+  state.kills++; state.combo++; state.comboT = 4; state.bestCombo = Math.max(state.bestCombo, state.combo); if (head) state.headshots++; goalKill(head); masteryKill();
   if (!isPvp() && !isTeams()) { if (NET.mode === 'host' && CURSRC) netTo(CURSRC, { t: 'killcred', b: e.type === 'boss' ? 1 : 0, x: r2(e.root.position.x), z: r2(e.root.position.z) }); else killCredit(e.root.position, e.type === 'boss'); }
   recEv('k', e.root.position.x * 10, e.root.position.z * 10); const pts = Math.round(e.T.score * (e.elite ? 3 : 1) * (head ? 1.5 : 1) * comboMult()); if (e.lurker) state.lurkers = (state.lurkers || 0) + 1; if (e.elite) { state.elites = (state.elites || 0) + 1; floatText(e.root.position.clone().setY(2.8 * e.scale), 'ELITE x3', 'k'); } state.score += pts;
   floatText(e.root.position.clone().setY(2.2 * e.scale), '+' + pts + (comboMult() > 1 ? ' x' + comboMult() : ''), 'k'); if (state.combo > 1 && state.combo % 3 === 0) sfx('combo');
@@ -2111,7 +2114,7 @@ function awardCores(win, wave, score) {
 }
 function renderMeta() {
   const q = (id) => document.getElementById(id); if (!q('permGrid')) return;
-  renderCosmetics();
+  renderCosmetics(); { const mb = q('masteryBox'); if (mb) { const wk = save.meta.wkills || {}; const ids = Object.keys(WEAPONS).filter((k) => wk[k] > 0 || WEAPONS[k].kind !== 'turret'); mb.innerHTML = ids.map((k) => { const n = wk[k] || 0, t = mTier(n), nx = MTIERS.slice().reverse().find((x) => n < x[0]); return '<div class="mr"><span>' + WEAPONS[k].name + '</span><i style="background:' + (t ? t[2] : '#555') + '"></i><b>' + n + (nx ? ' / ' + nx[0] : ' MAX') + '</b><em>' + (t ? t[1] : '') + '</em></div>'; }).join(''); } }
   q('coresN').textContent = save.meta.cores + ' cores';
   q('permGrid').innerHTML = ['OFFENSE', 'DEFENSE', 'UTILITY'].map((br) => '<div class="permBr">' + br + ' TREE</div>' + PERMS.filter((x) => x.br === br).map((p) => { const l = save.meta.perm[p.k] || 0, mx = l >= p.max, cost = p.cost(l), locked = p.req && !(save.meta.perm[p.req] > 0); return '<button class="chip perm" data-p="' + p.k + '"' + (mx || locked || save.meta.cores < cost ? ' disabled' : '') + '><b>' + p.n + '</b> ' + l + '/' + p.max + '<small>' + p.d + (locked ? ' (needs ' + PERMS.find((x) => x.k === p.req).n + ')' : mx ? ' (max)' : ' - ' + cost + ' cores') + '</small></button>'; }).join('')).join('');
   q('permGrid').querySelectorAll('.perm').forEach((b) => b.addEventListener('click', () => { const p = PERMS.find((x) => x.k === b.dataset.p), l = save.meta.perm[p.k] || 0, cost = p.cost(l); if (l >= p.max || save.meta.cores < cost || (p.req && !(save.meta.perm[p.req] > 0))) return; save.meta.cores -= cost; save.meta.perm[p.k]++; persist(); sfx('powerup', 0.5); renderMeta(); }));
