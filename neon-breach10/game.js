@@ -205,7 +205,7 @@ addEventListener('resize', () => { camera.aspect = innerWidth / innerHeight; cam
   }
   const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace;
   const sky = new THREE.Mesh(new THREE.SphereGeometry(220, 32, 20), new THREE.MeshBasicMaterial({ map: t, side: THREE.BackSide, fog: false }));
-  scene.add(sky);
+  scene.add(sky); globalThis._nbSky = sky;
   try { const pm = new THREE.PMREMGenerator(renderer); scene.environment = pm.fromEquirectangular(t).texture; scene.environmentIntensity = 0.55; pm.dispose(); } catch (e) {}
 }
 const hemiL = new THREE.HemisphereLight(TH.hemi[0], TH.hemi[1], TH.hemi[2]); scene.add(hemiL);
@@ -1210,7 +1210,7 @@ function stepEnemies(dt) {
     const sw = moving ? Math.sin(e.t * Math.max(2, e.speed) * 2.3) * 0.7 : 0; e.legL.rotation.x = sw; e.legR.rotation.x = -sw; e.armL.rotation.x = -sw * 0.6;
     if ((e.type === 'scout' || e.type === 'stalker') && e.sub === 'rush') e.armR.rotation.x += (-1.0 - e.armR.rotation.x) * Math.min(1, dt * 10); else e.armR.rotation.x = -1.35 + Math.sin(e.t * 3) * 0.04;
     if (e.rotor) e.rotor.rotation.z += dt * 18; if (e.flinch > 0) { e.flinch -= dt; e.root.position.y = e.fly ? e.hoverY : (e.anim ? 0 : Math.sin(e.flinch * 40) * 0.03); } else e.root.position.y = e.fly ? e.hoverY + Math.sin(e.t * 2.2) * 0.25 : 0;
-    if (e.flash > 0) { e.flash -= dt; e.mat.emissive.setHex(e.flashHead ? 0xffffff : 0xff2a14); e.mat.emissiveIntensity = e.flashHead ? 0.9 : 0.75; } else if (!e.charging && e.type !== 'bomber') e.mat.emissive.setHex(0x000000);
+    if (e.flash > 0) { e.flash -= dt; e.mat.emissive.setHex(e.flashHead ? 0xffffff : 0xff2a14); e.mat.emissiveIntensity = e.flashHead ? 0.9 : 0.75; } else if (!e.charging && e.type !== 'bomber') { if (MEV.dark > 0) { e.mat.emissive.setHex(0xff3a1a); e.mat.emissiveIntensity = 0.45; } else e.mat.emissive.setHex(0x000000); }
     // health bar faces the camera
     if (e.hp < e.maxHp && e.type !== 'boss') { e.bar.visible = true; e.bar.quaternion.copy(e.root.quaternion).invert().multiply(camera.quaternion); const f = Math.max(0.001, e.hp / e.maxHp); e.barFg.scale.x = f; e.barFg.position.x = -(1 - f) * e.barW / 2; }
     player.pos.copy(__sv); CUR.t = null;
@@ -1457,7 +1457,7 @@ function mevBlast(s) {
 }
 function mevTick(dt) {
   for (let i = MEV.strikes.length - 1; i >= 0; i--) { const s = MEV.strikes[i]; s.t -= dt; s.ring.material.opacity = 0.5 + 0.4 * Math.sin(s.t * 14); if (s.t <= 0) { mevBlast(s); scene.remove(s.ring); scene.remove(s.disk); MEV.strikes.splice(i, 1); } }
-  if (MEV.dark > 0) { MEV.dark -= dt; const k = Math.min(1, MEV.dark / 2, (MEV.dl - MEV.dark) / 1.5); const f = 1 - 0.85 * k; hemiL.intensity = MEV.base.hi * f; sun.intensity = MEV.base.si * f; scene.fog.color.copy(MEV.base.fog).multiplyScalar(f); scene.fog.far = MEV.base.fi * (1 - 0.5 * k); if (MEV.dark <= 0) { hemiL.intensity = MEV.base.hi; sun.intensity = MEV.base.si; scene.fog.color.copy(MEV.base.fog); scene.fog.far = MEV.base.fi; } }
+  if (MEV.dark > 0) { MEV.dark -= dt; const k = Math.min(1, MEV.dark / 2, (MEV.dl - MEV.dark) / 1.5); const f = 1 - 0.85 * k; hemiL.intensity = MEV.base.hi * f; sun.intensity = MEV.base.si * f; scene.fog.color.copy(MEV.base.fog).multiplyScalar(f); scene.fog.far = MEV.base.fi * (1 - 0.5 * k); if (globalThis._nbSky) globalThis._nbSky.material.color.setScalar(1 - 0.9 * k); if (MEV.dark <= 0) { if (globalThis._nbSky) globalThis._nbSky.material.color.setScalar(1); hemiL.intensity = MEV.base.hi; sun.intensity = MEV.base.si; scene.fog.color.copy(MEV.base.fog); scene.fog.far = MEV.base.fi; } }
   if (MEV.storm > 0) { MEV.storm -= dt; if (Math.random() < dt * 0.35) { const hi = hemiL.intensity; hemiL.intensity = hi * 4; sun.intensity += 2; setTimeout(() => { hemiL.intensity = hi; sun.intensity -= 2; }, 90); setTimeout(() => sfx('boom', 0.3), 400 + Math.random() * 600); } }
   if (NET.mode === 'client' || state.phase !== 'play' || !state.alive || state.wave < 2 || state.over) return;
   MEV.next -= dt; if (MEV.next > 0) return; MEV.next = 28 + Math.random() * 22;
