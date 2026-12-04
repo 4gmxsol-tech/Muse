@@ -988,6 +988,30 @@ function classPreview() {
   PV.grp = root; PV.sc.add(root);
 }
 
+// ---- "Little Bro": cartoon caricature head on a grunt. Restyle by editing BRO_STYLE only (never a real photo). ----
+const BRO_STYLE = { name: 'LITTLE BRO', skin: '#a56f45', hair: '#1c120c', hairStyle: 'curly', glasses: false, glassesColor: '#222', eyeColor: '#3a2212', brows: 'thick', mouth: 'smirk', sleepy: true, shirt: '#16264a', shirtDots: '#e8eef8', freckles: false, cheeks: '#ff8f8f', ears: true, extra: null };
+let _broTex = null;
+function broTex() { if (_broTex) return _broTex; const B = BRO_STYLE, c = document.createElement('canvas'); c.width = c.height = 256; const g = c.getContext('2d'); const ell = (x, y, rx, ry, f, st) => { g.beginPath(); g.ellipse(x, y, rx, ry, 0, 0, 7); if (f) { g.fillStyle = f; g.fill(); } if (st) { g.lineWidth = 6; g.strokeStyle = st; g.stroke(); } };
+  if (B.ears) { ell(32, 140, 20, 28, B.skin, '#3a2416'); ell(224, 140, 20, 28, B.skin, '#3a2416'); }
+  g.fillStyle = B.hair; g.strokeStyle = '#3a2416'; g.lineWidth = 6;
+  if (B.hairStyle === 'spiky') { g.beginPath(); g.moveTo(40, 110); for (let i = 0; i <= 8; i++) { g.lineTo(40 + i * 22, i % 2 ? 40 : 4 + (i % 4) * 6); } g.lineTo(216, 110); g.closePath(); g.fill(); g.stroke(); }
+  else if (B.hairStyle === 'curly') { for (let i = 0; i < 8; i++) ell(48 + i * 23, 70 - Math.sin(i / 7 * 3.14) * 40, 27, 27, B.hair, '#3a2416'); for (let i = 0; i < 6; i++) ell(72 + i * 22, 38 - Math.sin(i / 5 * 3.14) * 14, 25, 25, B.hair, '#3a2416'); }
+  else if (B.hairStyle === 'short') { ell(128, 80, 92, 56, B.hair, '#3a2416'); }
+  ell(128, 138, 92, 104, B.skin, '#3a2416');
+  if (B.hairStyle !== 'bald') { g.fillStyle = B.hair; g.beginPath(); g.moveTo(40, 112); g.quadraticCurveTo(128, 30, 216, 112); g.quadraticCurveTo(190, 84, 128, 78); g.quadraticCurveTo(66, 84, 40, 112); g.fill(); }
+  for (const x of [88, 168]) { ell(x, 128, 27, 31, '#fff', '#3a2416'); ell(x + (x < 128 ? 5 : -5), 134, 12, 14, B.eyeColor); ell(x + (x < 128 ? 8 : -2), 128, 4, 4, '#fff'); }
+  if (B.sleepy) { g.fillStyle = B.skin; for (const x of [88, 168]) { g.beginPath(); g.ellipse(x, 128, 29, 33, 0, Math.PI, 0); g.lineTo(x + 29, 124); g.lineTo(x - 29, 124); g.fill(); g.lineWidth = 5; g.strokeStyle = '#3a2416'; g.beginPath(); g.moveTo(x - 28, 124); g.lineTo(x + 28, 124); g.stroke(); } }
+  g.lineWidth = B.brows === 'thick' ? 15 : 9; g.strokeStyle = B.hair; g.lineCap = 'round'; g.beginPath(); if (B.brows === 'thick') { g.moveTo(56, 92); g.quadraticCurveTo(86, 76, 116, 90); g.moveTo(200, 92); g.quadraticCurveTo(170, 76, 140, 90); } else if (B.brows === 'angry') { g.moveTo(60, 84); g.lineTo(108, 102); g.moveTo(196, 84); g.lineTo(148, 102); } else { g.moveTo(62, 96); g.quadraticCurveTo(88, 80, 112, 94); g.moveTo(194, 96); g.quadraticCurveTo(168, 80, 144, 94); } g.stroke();
+  if (B.glasses) { g.lineWidth = 7; g.strokeStyle = B.glassesColor; g.beginPath(); g.arc(88, 130, 36, 0, 7); g.moveTo(160 + 0, 130); g.arc(168, 130, 36, 0, 7); g.moveTo(124, 126); g.lineTo(132, 126); g.stroke(); }
+  ell(128, 160, 10, 14, B.skin, '#a8744c'); if (B.freckles) { g.fillStyle = '#b8643c'; for (let i = 0; i < 10; i++) ell(84 + (i % 5) * 22, 168 + ((i * 7) % 3) * 6, 2.5, 2.5, '#b8643c'); }
+  ell(66, 176, 16, 10, B.cheeks + '99'); ell(190, 176, 16, 10, B.cheeks + '99');
+  g.beginPath(); if (B.mouth === 'grin') { g.moveTo(66, 196); g.quadraticCurveTo(128, 262, 190, 196); g.closePath(); g.fillStyle = '#4a1218'; g.fill(); g.lineWidth = 6; g.strokeStyle = '#3a2416'; g.stroke(); g.fillStyle = '#fff'; g.fillRect(84, 200, 88, 16); ell(128, 226, 24, 14, '#ff6f86'); } else if (B.mouth === 'smirk') { g.moveTo(98, 206); g.quadraticCurveTo(136, 214, 168, 194); g.lineWidth = 8; g.strokeStyle = '#3a2416'; g.stroke(); g.beginPath(); g.moveTo(168, 194); g.lineTo(176, 190); g.stroke(); } else { g.arc(128, 208, 34, 0.1, 3.0); g.lineWidth = 8; g.strokeStyle = '#3a2416'; g.stroke(); }
+  const t = new THREE.CanvasTexture(c); t.anisotropy = 4; return (_broTex = t); }
+function makeBro(e) { if (e.bro) return; e.bro = true; const s = e.scale || 1; const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: broTex(), transparent: true, depthWrite: false })); sp.scale.set(1.9 * Math.max(s, 0.9), 1.9 * Math.max(s, 0.9), 1); sp.position.y = 2.2 * Math.max(s, 0.9); sp.renderOrder = 4; e.root.add(sp); e.broHead = sp;
+  { const sc = document.createElement('canvas'); sc.width = sc.height = 128; const g = sc.getContext('2d'); g.fillStyle = BRO_STYLE.shirt; g.beginPath(); g.moveTo(20, 128); g.quadraticCurveTo(14, 40, 44, 16); g.quadraticCurveTo(64, 28, 84, 16); g.quadraticCurveTo(114, 40, 108, 128); g.closePath(); g.fill(); g.strokeStyle = '#0a1226'; g.lineWidth = 4; g.stroke(); g.fillStyle = BRO_STYLE.shirtDots; for (let y = 30; y < 128; y += 16) for (let x = 28 + ((y / 16) % 2) * 8; x < 104; x += 16) { if (Math.abs(x - 64) < 7) continue; g.save(); g.translate(x, y); g.rotate(0.785); g.fillRect(-3, -3, 6, 6); g.restore(); } g.fillRect(60, 20, 8, 108);
+    const sh = new THREE.Sprite(new THREE.SpriteMaterial({ map: new THREE.CanvasTexture(sc), transparent: true, depthWrite: false })); const k = Math.max(s, 0.9); sh.scale.set(1.2 * k, 1.2 * k, 1); sh.position.y = 1.35 * k; sh.renderOrder = 3; e.root.add(sh); e.broShirt = sh; }
+  const cv = document.createElement('canvas'); cv.width = 256; cv.height = 48; const g = cv.getContext('2d'); g.font = 'bold 34px sans-serif'; g.textAlign = 'center'; g.lineWidth = 6; g.strokeStyle = '#000'; g.strokeText(BRO_STYLE.name, 128, 36); g.fillStyle = '#ffd23f'; g.fillText(BRO_STYLE.name, 128, 36);
+  const nm = new THREE.Sprite(new THREE.SpriteMaterial({ map: new THREE.CanvasTexture(cv), transparent: true, depthWrite: false })); nm.scale.set(1.6 * s, 0.3 * s, 1); nm.position.y = 3.4 * Math.max(s, 0.9); e.root.add(nm); e.broName = nm; }
 function makeLurk(e) { if (e.lurkGl) return; e.lurker = true; const s = e.scale || 1; const gl = new THREE.Sprite(new THREE.SpriteMaterial({ map: glowTex, color: 0xb050ff, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, opacity: 0.5, depthTest: false })); gl.scale.set(2.4 * s, 3.2 * s, 1); gl.position.y = 1.2 * s; gl.renderOrder = 5; e.root.add(gl); e.lurkGl = gl; }
 const _lkF = new THREE.Vector3();
 function lurkSeen(e) { const p = e.root.position; camera.getWorldDirection(_lkF); let dx = p.x - camera.position.x, dz = p.z - camera.position.z, d = Math.hypot(dx, dz) || 1; if (state.alive && (_lkF.x * dx + _lkF.z * dz) / (Math.hypot(_lkF.x, _lkF.z) || 1) / d > 0.72) { const o = camera.position, tv = new THREE.Vector3(p.x - o.x, 1.2 - o.y, p.z - o.z), td = tv.length(); ray.set(o, tv.normalize()); ray.far = td; const hs = ray.intersectObjects(solids, false); if (!hs.length || hs[0].distance > td - 0.6) return true; }
@@ -1030,6 +1054,7 @@ const hpv = type === 'boss' ? (isRush() ? 1100 + wave * 320 : wave >= 15 ? 6500 
     const th = new THREE.Sprite(new THREE.SpriteMaterial({ map: glowTex, color: 0x66e0ff, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, opacity: 0.9 })); th.scale.set(1.3, 1.3, 1); th.position.y = 0.1; root.add(th); }
   if (NET.mode !== 'client' && type !== 'boss' && wave >= 6 && !isPvp() && Math.random() < 0.08) { e.hp *= 2.2; e.maxHp *= 2.2; makeElite(e); }
   if (NET.mode !== 'client' && type === 'grunt' && wave >= 5 && !isPvp() && Math.random() < 0.12) makeLurk(e);
+  if (NET.mode !== 'client' && type === 'grunt' && wave >= 2 && !isPvp() && !state.broW && Math.random() < 0.18) { state.broW = true; makeBro(e); }
   e.id = NET.nextId++; scene.add(root); enemies.push(e); if (NET.mode !== 'client' && state.alive) { e.spawnT = 0.5; root.scale.setScalar(0.05); spark(new THREE.Vector3(x, 0.4, z), type === 'boss' ? 0xff4fd8 : 0x66e0ff, 12, 5); } return e;
 }
 const _fw = new THREE.Vector3();
@@ -1654,7 +1679,7 @@ function goalKill(head) { const g = state.goal; if (!g || g.done) return; if (g.
 function wavePreview(w) { const p = []; if (w >= 3 && w % 4 === 3 && !isPvp()) p.push('blackout'); if (w >= 3) p.push('laser gates'); if (w >= 5) p.push('lurkers'); if (w >= 6) p.push('elites');  return p.length ? ' \u00b7 Watch for: ' + p.join(', ') : ''; }
 function startWave() {
   if (isPvp()) { state.wave = 1; state.toSpawn = 0; state.bossPending = false; updateHud(); return; }
-  state.wave++; const w = state.wave; const ev = evFor(w) || {}; WEV.cnt = ev.cnt || 1; WEV.hp = ev.hp || 1; WEV.spd = ev.spd || 1; WEV.name = ev.n || ''; WEV.ambush = ev.ambush || 0; if (isDaily()) { const mu = dailyCfg().mut; WEV.cnt *= mu.cnt || 1; WEV.hp *= mu.hp || 1; WEV.spd *= mu.spd || 1; } state.toSpawn = Math.round(waveTotal(w) * (diff().cnt || 1) * WEV.cnt * (1 + 0.6 * (Math.min(NET.count(), 8) - 1))); state.bossPending = isBossWave(w); state.betweenT = 0; state.waveClear = false;
+  state.broW = false; state.wave++; const w = state.wave; const ev = evFor(w) || {}; WEV.cnt = ev.cnt || 1; WEV.hp = ev.hp || 1; WEV.spd = ev.spd || 1; WEV.name = ev.n || ''; WEV.ambush = ev.ambush || 0; if (isDaily()) { const mu = dailyCfg().mut; WEV.cnt *= mu.cnt || 1; WEV.hp *= mu.hp || 1; WEV.spd *= mu.spd || 1; } state.toSpawn = Math.round(waveTotal(w) * (diff().cnt || 1) * WEV.cnt * (1 + 0.6 * (Math.min(NET.count(), 8) - 1))); state.bossPending = isBossWave(w); state.betweenT = 0; state.waveClear = false;
   const stg = isStory() ? STAGES[stageOf(w)] : null; const stageStart = isStory() && w % 3 === 1;
   if (stageStart) say(stg.n, 4, stg.story); else say(isBossWave(w) ? 'BOSS WAVE ' + w : 'WAVE ' + w + (ev.n ? ': ' + ev.n : ''), 2.4, isBossWave(w) ? bossSub(w) : (ev.sub || 'Eliminate all drones') + wavePreview(w));
   recEv('w', w, 0); sfx('wave'); updateHud(); spawnT = 0.6; state.nightW = false; state.hurtW = false; goalStart(w); if (NET.mode !== 'client') { if (w >= 4 && !isPvp()) ACID.roll(w); else ACID.set([]); if (w >= 3 && w % 3 === 0 && !isPvp()) { DR.give(3); toast('SHIELD ORBS x3: each absorbs one hit'); } if (w >= 2 && !isPvp()) { ZG.roll(w); toast('LOW GRAVITY zone: jump high, clear laser gates'); } else ZG.set([]); } if (NET.mode !== 'client' && w >= 3 && w % 4 === 3 && !isBossWave(w) && !isPvp()) { state.nightW = true; mevStart('dark', null, 75); if (NET.mode === 'host') netBroadcast({ t: 'mev', k: 'dark', len: 75 }); } netBroadcast({ t: 'wv', w, boss: isBossWave(w), ev: ev.n || '', evs: ev.sub || '', st: stageStart ? stg.n : '', ss: stageStart ? stg.story : '' });
@@ -1677,6 +1702,7 @@ function killCredit(pos, boss) {
   updateHud();
 }
 function onKill(e, head) {
+  if (e.bro && !isPvp()) { state.coins += 50; say('LITTLE BRO DOWN', 1.2, '+50 coins'); }
   if (e.type === 'boss') { ACHX.boss = 1; state.bossKills = (state.bossKills || 0) + 1; }
   if (e.type === 'stalker') { save.meta.stalkK = (save.meta.stalkK || 0) + 1; }
   if (e.type === 'splitter' && NET.mode !== 'client' && !state.over) { const px = e.root.position.x, pz = e.root.position.z; for (let k = 0; k < 2; k++) { try { const m = makeEnemy('scout', Math.max(-27, Math.min(27, px + (k ? 1.3 : -1.3))), pz, state.wave); if (m && m.root) { m.root.scale.multiplyScalar(0.8); } } catch (er) {} } floatText(e.root.position.clone().setY(2.2), 'SPLIT!', 'k'); }
@@ -2337,7 +2363,7 @@ function pickTarget(ref) {
 function hurtT(n, src) { if (!CUR.t || CUR.t.local) hurt(n, src); else if (CUR.t.core) hurtCore(n, src); else if (CUR.t.bot) hurtBot(CUR.t.bot, n); else netTo(CUR.t.pid, { t: 'hurt', n, x: src.x, z: src.z }); }
 function tgtEye() { return (CUR.t && !CUR.t.local) ? CUR.t.pos.clone() : camera.position.clone(); }
 function hostSnapshot() {
-  const en = enemies.filter((e) => e.id != null).map((e) => [e.id, TYPE_NAMES.indexOf(e.type), r2(e.root.position.x), r2(e.root.position.z), r2(e.root.rotation.y), e.anim ? Math.max(0, ANIMS.indexOf(e.anim.cur)) : 0, Math.max(0, r2(e.hp / e.maxHp)), e.dead ? 1 : 0, (e.flash > 0 ? 1 : 0) | (e.anim && e.anim.flashT > 0 ? 2 : 0) | (e.shield > 0 ? 4 : 0) | (e.aiming ? 8 : 0) | (e.cloaked ? 16 : 0) | (e.elite ? 32 : 0) | (e.lurker ? 64 : 0), r2(e.root.position.y)]);
+  const en = enemies.filter((e) => e.id != null).map((e) => [e.id, TYPE_NAMES.indexOf(e.type), r2(e.root.position.x), r2(e.root.position.z), r2(e.root.rotation.y), e.anim ? Math.max(0, ANIMS.indexOf(e.anim.cur)) : 0, Math.max(0, r2(e.hp / e.maxHp)), e.dead ? 1 : 0, (e.flash > 0 ? 1 : 0) | (e.anim && e.anim.flashT > 0 ? 2 : 0) | (e.shield > 0 ? 4 : 0) | (e.aiming ? 8 : 0) | (e.cloaked ? 16 : 0) | (e.elite ? 32 : 0) | (e.lurker ? 64 : 0) | (e.bro ? 128 : 0), r2(e.root.position.y)]);
   const bo = bolts.map((b) => [b.id, r2(b.m.position.x), r2(b.m.position.y), r2(b.m.position.z), r2(b.v.x), r2(b.v.y), r2(b.v.z), b.k || 0]);
   const pk = pickups.map((p) => [p.id, KINDS.indexOf(p.kind), r2(p.m.position.x), r2(p.m.position.z), Math.round(p.life), p.val]);
   const mv = Math.hypot(player.vel.x, player.vel.z) > 0.5 ? 1 : 0;
@@ -2477,6 +2503,7 @@ function clientStep(dt) {
     if (e.type === 'sentinel') updateLaser(e, !!(n.fl & 8), tgtEye());
     if ((n.fl & 32) && !e.elite) makeElite(e);
     if ((n.fl & 64) && !e.lurker) makeLurk(e);
+    if ((n.fl & 128) && !e.bro) makeBro(e);
     if (e.type === 'stalker') { e.cloaked = !!(n.fl & 16); e.root.visible = e.cloaked ? Math.sin(performance.now() / 90) > 0.2 : true; }
     if (n.fl & 1) { e.mat.emissive.setHex(0xffffff); e.mat.emissiveIntensity = 0.8; } else e.mat.emissive.setHex(0x000000);
     if (e.hp < e.maxHp && e.type !== 'boss') { e.bar.visible = true; e.bar.quaternion.copy(e.root.quaternion).invert().multiply(camera.quaternion); const f = Math.max(0.001, e.hp / e.maxHp); e.barFg.scale.x = f; e.barFg.position.x = -(1 - f) * e.barW / 2; }
@@ -2653,7 +2680,7 @@ $('shareBtn').addEventListener('click', () => {
   if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(t).then(done, () => { window.prompt('Copy your result:', t); });
   else window.prompt('Copy your result:', t);
 });
-window.__game = { enemies, damageEnemy, airDash, player, spark, dropPickup, DR, ZG, ACID, goalKill, makeLurk, lurkSeen, FL, SW, SD, LG, colliders, spawnEnemy, MEV, mevStart, deployables, bots: BOTS, spawnBot, deploy, damageEnemy, pauseGame, hurt, shareText, pvpScore, pvpDamage, pvpShot, pvpDown, pvpEnd, isPvp, hostBreak, healPulse, useAbility, CLS, STATS, weapons, camera, net: NET, state, enemies, player, fire, barrels, switchTo, setZoom, keys, startWave, openShop, pickups, save, settings, endGame, pauseGame, spawnEnemy,
+window.__game = { makeBro, BRO_STYLE, makeEnemy, enemies, damageEnemy, airDash, player, spark, dropPickup, DR, ZG, ACID, goalKill, makeLurk, lurkSeen, FL, SW, SD, LG, colliders, spawnEnemy, MEV, mevStart, deployables, bots: BOTS, spawnBot, deploy, damageEnemy, pauseGame, hurt, shareText, pvpScore, pvpDamage, pvpShot, pvpDown, pvpEnd, isPvp, hostBreak, healPulse, useAbility, CLS, STATS, weapons, camera, net: NET, state, enemies, player, fire, barrels, switchTo, setZoom, keys, startWave, openShop, pickups, save, settings, endGame, pauseGame, spawnEnemy,
   hurt, skipToWave(n) { enemies.splice(0).forEach((e) => { scene.remove(e.root); if (e.laser) scene.remove(e.laser); }); enemyMeshes.length = 0; state.wave = n - 1; state.toSpawn = 0; state.bossPending = false; state.waveClear = false; startWave(); },
   killAll() { enemies.filter((e) => !e.dead).forEach((e) => damageEnemy(e, 99999, false, e.root.position.clone().setY(1.2))); }, ghost: () => GHOST };
 
