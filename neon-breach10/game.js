@@ -1493,7 +1493,30 @@ function stepEnemies(dt) {
         else if (dist < 10) { stepToward(e, p.x - fxn * 5, p.z - fzn * 5, e.speed, dt); moving = true; }
         else { stepToward(e, p.x - fzn * e.strafe * 4, p.z + fxn * e.strafe * 4, e.speed * 0.6, dt); moving = true; }
         e.strafeT -= dt; if (e.strafeT < 0) { e.strafe = -e.strafe; e.strafeT = 2 + Math.random() * 2; }
-        e.volleyT -= dt; if (e.volleyT <= 0) { for (let k = -2; k <= 2; k++) enemyShoot(e, k * 0.14, 14, 0.02); e.volleyT = hpf < 0.5 ? 1.8 : 2.5; }
+        if (!e.enraged && e.hp < e.maxHp * 0.3) { e.enraged = true; e.speed *= 1.3; e.volleyT = Math.min(e.volleyT, 0.8); say('BOSS ENRAGED', 1.3, 'It moves and shoots faster'); sfx('boss', 0.8); spark(p.clone().setY(2), 0xff3050, 26, 7); }
+        e.volleyT -= dt; if (e.volleyT <= 0) { for (let k = -2; k <= 2; k++) enemyShoot(e, k * 0.14, 14, 0.02); e.volleyT = e.enraged ? 1.3 : hpf < 0.5 ? 1.8 : 2.5; }
+        if (NET.mode !== 'client') {
+          e.mortarT = (e.mortarT === undefined ? 10 : e.mortarT) - dt;
+          if (e.mortarT <= 0 && dist < 42) {
+            e.mortarT = 11 + Math.random() * 4; e.mortars = e.mortars || [];
+            for (let k = 0; k < 3; k++) {
+              const _a2 = Math.random() * 6.283, _r2 = 1.5 + Math.random() * 6.5;
+              const _mx = Math.max(-R + 2, Math.min(R - 2, player.pos.x + Math.cos(_a2) * _r2)), _mz = Math.max(-R + 2, Math.min(R - 2, player.pos.z + Math.sin(_a2) * _r2));
+              const _ring = new THREE.Mesh(new THREE.RingGeometry(2.6, 3, 32), new THREE.MeshBasicMaterial({ color: 0xff7a30, transparent: true, opacity: 0.85, side: THREE.DoubleSide, blending: THREE.AdditiveBlending, depthWrite: false, fog: false })); _ring.rotation.x = -Math.PI / 2; _ring.position.set(_mx, 0.07, _mz); scene.add(_ring);
+              e.mortars.push({ ring: _ring, x: _mx, z: _mz, t: 1.3 });
+            }
+            say('MORTAR BARRAGE', 0.9, 'Move out of the marked rings!'); sfx('lock', 0.7);
+          }
+          if (e.mortars) for (let _mi = e.mortars.length - 1; _mi >= 0; _mi--) {
+            const mo = e.mortars[_mi]; mo.t -= dt; mo.ring.material.opacity = 0.4 + 0.5 * Math.abs(Math.sin(mo.t * 14)); mo.ring.scale.setScalar(1 + (1.3 - Math.max(0, mo.t)) * 0.15);
+            if (mo.t <= 0) {
+              scene.remove(mo.ring); mo.ring.material.dispose(); e.mortars.splice(_mi, 1);
+              const _ep = new THREE.Vector3(mo.x, 0.4, mo.z); spark(_ep, 0xff8a40, 26, 9); sfx('boom', 0.6); boomLight.position.copy(_ep); boomT = Math.max(boomT, 0.25); player.shake = Math.max(player.shake || 0, 0.25);
+              if (state.alive && !state.down && Math.hypot(player.pos.x - mo.x, player.pos.z - mo.z) < 3.4) hurt(20 * diff().dmg, _ep);
+              hazardHit(mo.x, mo.z, 3.4, 55);
+            }
+          }
+        }
         if (hpf < 0.5) { e.ringT -= dt; if (e.ringT <= 0) { for (let k = 0; k < 12; k++) enemyShoot(e, (k / 12) * 6.283, 11, 0); e.ringT = 7; } }
         e.chargeT -= dt; if (e.chargeT <= 0 && dist < 26) { e.charging = true; e.chargeDur = 1.2; e.chargeHit = false; say('CHARGE!', 1, ''); }
         if ((e.summoned === 0 && hpf < 0.66) || (e.summoned === 1 && hpf < 0.33)) { e.summoned++; say('REINFORCEMENTS', 2, 'Rushers incoming'); for (let k = 0; k < 3; k++) spawnEnemy('scout'); sfx('boss', 0.6); }
@@ -1558,7 +1581,7 @@ function stepEnemies(dt) {
     const sw = moving ? Math.sin(e.t * Math.max(2, e.speed) * 2.3) * 0.7 : 0; e.legL.rotation.x = sw; e.legR.rotation.x = -sw; e.armL.rotation.x = -sw * 0.6;
     if ((e.type === 'scout' || e.type === 'stalker') && e.sub === 'rush') e.armR.rotation.x += (-1.0 - e.armR.rotation.x) * Math.min(1, dt * 10); else e.armR.rotation.x = -1.35 + Math.sin(e.t * 3) * 0.04;
     if (e.rotor) e.rotor.rotation.z += dt * 18; if (e.flinch > 0) { e.flinch -= dt; e.root.position.y = e.fly ? e.hoverY : (e.anim ? 0 : Math.sin(e.flinch * 40) * 0.03); } else e.root.position.y = e.fly ? e.hoverY + Math.sin(e.t * 2.2) * 0.25 : 0;
-    if (e.flash > 0) { e.flash -= dt; e.mat.emissive.setHex(e.flashHead ? 0xffffff : 0xff2a14); e.mat.emissiveIntensity = e.flashHead ? 0.9 : 0.75; } else if (!e.charging && e.type !== 'bomber') { if (MEV.dark > 0) { e.mat.emissive.setHex({ boss: 0xff2020, bomber: 0xffa020, splitter: 0x40ff80, elite: 0xffd040, sniper: 0x40a0ff, runner: 0xff40d0 }[e.elite ? 'elite' : e.type] || 0xff3a1a); e.mat.emissiveIntensity = 0.45; } else e.mat.emissive.setHex(0x000000); }
+    if (e.flash > 0) { e.flash -= dt; e.mat.emissive.setHex(e.flashHead ? 0xffffff : 0xff2a14); e.mat.emissiveIntensity = e.flashHead ? 0.9 : 0.75; } else if (!e.charging && e.type !== 'bomber') { if (MEV.dark > 0) { e.mat.emissive.setHex({ boss: 0xff2020, bomber: 0xffa020, splitter: 0x40ff80, elite: 0xffd040, sniper: 0x40a0ff, runner: 0xff40d0 }[e.elite ? 'elite' : e.type] || 0xff3a1a); e.mat.emissiveIntensity = 0.45; } else if (e.enraged && e.type === 'boss') { e.mat.emissive.setHex(Math.floor(e.t * 6) % 2 ? 0x8a1030 : 0x1a0208); e.mat.emissiveIntensity = 0.7; } else e.mat.emissive.setHex(0x000000); }
     // health bar faces the camera
     if (e.hp < e.maxHp && e.type !== 'boss') { e.bar.visible = true; e.bar.quaternion.copy(e.root.quaternion).invert().multiply(camera.quaternion); const f = Math.max(0.001, e.hp / e.maxHp); e.barFg.scale.x = f; e.barFg.position.x = -(1 - f) * e.barW / 2; }
     player.pos.copy(__sv); CUR.t = null;
@@ -2039,6 +2062,7 @@ function onKill(e, head) {
   if (NET.mode !== 'client' && !isPvp()) { if (head) { state.hsRun = (state.hsRun || 0) + 1; if (state.hsRun === 3) { state.hsRun = 0; state.coins += 40; const a = state.ammo[state.cur]; if (a && WEAPONS[state.cur].mag < 900) a.mag = effMag(state.cur); say('HEAD HUNTER', 1.4, '+40 coins, mag refilled'); sfx('powerup', 0.6); updateHud(); } } else state.hsRun = 0; }
   if (head && NET.mode !== 'client' && !isPvp() && Math.random() < 0.25) { for (let i = 0; i < 3; i++) dropPickup(e.root.position, 'coin', 6); floatText(e.root.position.clone().setY(2.4), 'HEADSHOT BOUNTY', 'c'); }
   if (e.bro && !isPvp()) { state.coins += 50; say('LITTLE BRO DOWN', 1.2, '+50 coins'); }
+  if (e.type === 'boss' && e.mortars) { for (const mo of e.mortars) { scene.remove(mo.ring); mo.ring.material.dispose(); } e.mortars = null; }
   if (e.type === 'boss' && NET.mode !== 'client' && !isPvp()) { state.hp = Math.min(state.maxHp, state.hp + 40); const bp = e.root.position; dropPickup(bp, 'orb'); for (let i = 0; i < 6; i++) dropPickup(bp, 'coin', 20); spark(bp.clone().setY(1), 0xffd23f, 40, 9); toast('BOSS DOWN: +40 health, shield orb, coin shower'); }
   if (e.type === 'boss') { ACHX.boss = 1; state.bossKills = (state.bossKills || 0) + 1; }
   if (e.type === 'stalker') { save.meta.stalkK = (save.meta.stalkK || 0) + 1; }
