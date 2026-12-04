@@ -971,6 +971,10 @@ function classPreview() {
   PV.grp = root; PV.sc.add(root);
 }
 
+function makeLurk(e) { if (e.lurkGl) return; e.lurker = true; const s = e.scale || 1; const gl = new THREE.Sprite(new THREE.SpriteMaterial({ map: glowTex, color: 0xb050ff, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, opacity: 0.5, depthTest: false })); gl.scale.set(2.4 * s, 3.2 * s, 1); gl.position.y = 1.2 * s; gl.renderOrder = 5; e.root.add(gl); e.lurkGl = gl; }
+const _lkF = new THREE.Vector3();
+function lurkSeen(e) { const p = e.root.position; camera.getWorldDirection(_lkF); let dx = p.x - camera.position.x, dz = p.z - camera.position.z, d = Math.hypot(dx, dz) || 1; if (state.alive && (_lkF.x * dx + _lkF.z * dz) / (Math.hypot(_lkF.x, _lkF.z) || 1) / d > 0.72) return true;
+  for (const pl of NET.players.values()) { if (pl.pid === NET.pid || !pl.alive) continue; dx = p.x - pl.pos.x; dz = p.z - pl.pos.z; d = Math.hypot(dx, dz) || 1; if ((-Math.sin(pl.yaw || 0) * dx - Math.cos(pl.yaw || 0) * dz) / d > 0.72) return true; } return false; }
 function makeElite(e) { if (e.eliteGl) return; e.elite = true; if (e.barFg) e.barFg.material.color.set(0xffd23f); const s = e.scale || 1; const gl = new THREE.Sprite(new THREE.SpriteMaterial({ map: glowTex, color: 0xffc94a, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, opacity: 0.55, depthTest: false })); gl.scale.set(2.6 * s, 3.4 * s, 1); gl.position.y = 1.2 * s; gl.renderOrder = 5; e.root.add(gl); e.eliteGl = gl; }
 function makeEnemy(type, x, z, wave) {
   const T = TYPES[type], s = T.s;
@@ -1008,6 +1012,7 @@ const hpv = type === 'boss' ? (isRush() ? 1100 + wave * 320 : wave >= 15 ? 6500 
     const rot = new THREE.Mesh(new THREE.TorusGeometry(0.75, 0.05, 6, 24), new THREE.MeshBasicMaterial({ color: 0xff4fd8 })); rot.rotation.x = Math.PI / 2; rot.position.y = 1.9; root.add(rot); e.rotor = rot;
     const th = new THREE.Sprite(new THREE.SpriteMaterial({ map: glowTex, color: 0x66e0ff, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, opacity: 0.9 })); th.scale.set(1.3, 1.3, 1); th.position.y = 0.1; root.add(th); }
   if (NET.mode !== 'client' && type !== 'boss' && wave >= 6 && !isPvp() && Math.random() < 0.08) { e.hp *= 2.2; e.maxHp *= 2.2; makeElite(e); }
+  if (NET.mode !== 'client' && type === 'grunt' && wave >= 5 && !isPvp() && Math.random() < 0.12) makeLurk(e);
   e.id = NET.nextId++; scene.add(root); enemies.push(e); if (NET.mode !== 'client' && state.alive) { e.spawnT = 0.5; root.scale.setScalar(0.05); spark(new THREE.Vector3(x, 0.4, z), type === 'boss' ? 0xff4fd8 : 0x66e0ff, 12, 5); } return e;
 }
 const _fw = new THREE.Vector3();
@@ -1084,6 +1089,7 @@ function stepEnemies(dt) {
     if (e.type === 'boss') boss = e;
     if (e.spawnT > 0) { e.spawnT -= dt; e.root.scale.setScalar(Math.max(0.05, 1 - e.spawnT / 0.5)); if (e.spawnT <= 0) e.root.scale.setScalar(1); }
     const __tg = pickTarget(e.root.position); const __sv = player.pos.clone(); player.pos.copy(__tg.pos); CUR.t = __tg;
+    if (e.lurker) { if (e.baseSpd == null) e.baseSpd = e.speed; const sn = lurkSeen(e); e.lurkSeen = sn; e.speed = e.baseSpd * (sn ? 0 : 1.6); if (e.lurkGl) e.lurkGl.material.opacity = sn ? 0.25 : 0.7; }
     e.t += dt; const p = e.root.position; const dx = player.pos.x - p.x, dz = player.pos.z - p.z, dist = Math.hypot(dx, dz) || 0.001;
     e.root.rotation.y = Math.atan2(dx, dz); const fxn = dx / dist, fzn = dz / dist;
     let moving = false;
@@ -2266,7 +2272,7 @@ function pickTarget(ref) {
 function hurtT(n, src) { if (!CUR.t || CUR.t.local) hurt(n, src); else if (CUR.t.core) hurtCore(n, src); else if (CUR.t.bot) hurtBot(CUR.t.bot, n); else netTo(CUR.t.pid, { t: 'hurt', n, x: src.x, z: src.z }); }
 function tgtEye() { return (CUR.t && !CUR.t.local) ? CUR.t.pos.clone() : camera.position.clone(); }
 function hostSnapshot() {
-  const en = enemies.filter((e) => e.id != null).map((e) => [e.id, TYPE_NAMES.indexOf(e.type), r2(e.root.position.x), r2(e.root.position.z), r2(e.root.rotation.y), e.anim ? Math.max(0, ANIMS.indexOf(e.anim.cur)) : 0, Math.max(0, r2(e.hp / e.maxHp)), e.dead ? 1 : 0, (e.flash > 0 ? 1 : 0) | (e.anim && e.anim.flashT > 0 ? 2 : 0) | (e.shield > 0 ? 4 : 0) | (e.aiming ? 8 : 0) | (e.cloaked ? 16 : 0) | (e.elite ? 32 : 0), r2(e.root.position.y)]);
+  const en = enemies.filter((e) => e.id != null).map((e) => [e.id, TYPE_NAMES.indexOf(e.type), r2(e.root.position.x), r2(e.root.position.z), r2(e.root.rotation.y), e.anim ? Math.max(0, ANIMS.indexOf(e.anim.cur)) : 0, Math.max(0, r2(e.hp / e.maxHp)), e.dead ? 1 : 0, (e.flash > 0 ? 1 : 0) | (e.anim && e.anim.flashT > 0 ? 2 : 0) | (e.shield > 0 ? 4 : 0) | (e.aiming ? 8 : 0) | (e.cloaked ? 16 : 0) | (e.elite ? 32 : 0) | (e.lurker ? 64 : 0), r2(e.root.position.y)]);
   const bo = bolts.map((b) => [b.id, r2(b.m.position.x), r2(b.m.position.y), r2(b.m.position.z), r2(b.v.x), r2(b.v.y), r2(b.v.z), b.k || 0]);
   const pk = pickups.map((p) => [p.id, KINDS.indexOf(p.kind), r2(p.m.position.x), r2(p.m.position.z), Math.round(p.life), p.val]);
   const mv = Math.hypot(player.vel.x, player.vel.z) > 0.5 ? 1 : 0;
@@ -2402,6 +2408,7 @@ function clientStep(dt) {
     if (e.shieldMesh) { e.shieldMesh.visible = !!(n.fl & 4); e.shieldMesh.material.opacity = 0.2 + Math.sin(performance.now() / 250) * 0.04; }
     if (e.type === 'sentinel') updateLaser(e, !!(n.fl & 8), tgtEye());
     if ((n.fl & 32) && !e.elite) makeElite(e);
+    if ((n.fl & 64) && !e.lurker) makeLurk(e);
     if (e.type === 'stalker') { e.cloaked = !!(n.fl & 16); e.root.visible = e.cloaked ? Math.sin(performance.now() / 90) > 0.2 : true; }
     if (n.fl & 1) { e.mat.emissive.setHex(0xffffff); e.mat.emissiveIntensity = 0.8; } else e.mat.emissive.setHex(0x000000);
     if (e.hp < e.maxHp && e.type !== 'boss') { e.bar.visible = true; e.bar.quaternion.copy(e.root.quaternion).invert().multiply(camera.quaternion); const f = Math.max(0.001, e.hp / e.maxHp); e.barFg.scale.x = f; e.barFg.position.x = -(1 - f) * e.barW / 2; }
@@ -2578,7 +2585,7 @@ $('shareBtn').addEventListener('click', () => {
   if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(t).then(done, () => { window.prompt('Copy your result:', t); });
   else window.prompt('Copy your result:', t);
 });
-window.__game = { FL, SW, SD, LG, colliders, spawnEnemy, MEV, mevStart, deployables, bots: BOTS, spawnBot, deploy, damageEnemy, pauseGame, hurt, shareText, pvpScore, pvpDamage, pvpShot, pvpDown, pvpEnd, isPvp, hostBreak, healPulse, useAbility, CLS, STATS, weapons, camera, net: NET, state, enemies, player, fire, barrels, switchTo, setZoom, keys, startWave, openShop, pickups, save, settings, endGame, pauseGame, spawnEnemy,
+window.__game = { makeLurk, lurkSeen, FL, SW, SD, LG, colliders, spawnEnemy, MEV, mevStart, deployables, bots: BOTS, spawnBot, deploy, damageEnemy, pauseGame, hurt, shareText, pvpScore, pvpDamage, pvpShot, pvpDown, pvpEnd, isPvp, hostBreak, healPulse, useAbility, CLS, STATS, weapons, camera, net: NET, state, enemies, player, fire, barrels, switchTo, setZoom, keys, startWave, openShop, pickups, save, settings, endGame, pauseGame, spawnEnemy,
   hurt, skipToWave(n) { enemies.splice(0).forEach((e) => { scene.remove(e.root); if (e.laser) scene.remove(e.laser); }); enemyMeshes.length = 0; state.wave = n - 1; state.toSpawn = 0; state.bossPending = false; state.waveClear = false; startWave(); },
   killAll() { enemies.filter((e) => !e.dead).forEach((e) => damageEnemy(e, 99999, false, e.root.position.clone().setY(1.2))); }, ghost: () => GHOST };
 
