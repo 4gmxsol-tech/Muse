@@ -154,6 +154,12 @@ const MAPS = {
     crates: [[-9, -9, 2.8], [11, -8, 3], [-18, 8, 2.4], [16, 10, 2.8], [0, 4, 3.4], [-4, 18, 2.2], [24, -4, 2.6], [-24, -10, 2.8], [8, -22, 2.4]],
     walls: [[-14, -2, 9, 1.6, 2.6], [14, 0, 1.6, 9, 2.6], [0, -14, 7, 1.4, 2.4]], pillars: [[-8, 6, 5], [8, -4, 4.4], [-22, -22, 6], [22, 16, 6], [0, -8, 5.4]],
     bags: [[-20, 16, 6, 0.2], [20, -14, 5, 0.4], [2, 24, 6, 0]], lamps: [[-18, -18], [18, 18]], barrels: [[-12, 14], [14, 14], [22, -10], [-22, -2], [4, -4]], pits: [] },
+  skyline: { name: 'Skyfall Terraces', desc: 'Huge dawn-lit rooftop. Stepped towers, jump pads and a high ground bonus: +25% damage above 3 m.', R: 44, high: true, floorBase: '#3b3f55', floorTint: [0.95, 1, 1.18], wallTint: [1.1, 0.95, 1.35], fog: [0x6a4a88, 34, 150], sky: [[0, '#2a1d5e'], [0.4, '#7a4aa0'], [0.62, '#ff8aa8'], [0.74, '#ffd29a'], [0.78, '#4a3a66'], [1, '#2a2040']], sunXY: [520, 345], sunRGB: '255,214,170', hemi: [0xa0b0ff, 0x4a3a6a, 1.0], sunL: [0xffc2a0, 2.4, [34, 36, -30]], lamp: 0xff9ad0, neon: [0xff8ad0, 0x7affff, 0xff8ad0, 0x7affff], dustCol: 0xffd9ff, dustSize: 0.08,
+    crates: [[-12, -10, 2.4], [12, -12, 2.4], [-16, 10, 2.2], [16, 12, 2.4], [0, 22, 2.6], [0, -24, 2.6], [-34, 0, 2.4], [34, 2, 2.4], [-24, -30, 2.2], [26, -32, 2.2], [-26, 32, 2.2], [28, 30, 2.2]],
+    walls: [[-20, -2, 1.4, 10, 2.6], [20, 2, 1.4, 10, 2.6], [0, 14, 10, 1.4, 2.6], [0, -16, 10, 1.4, 2.6], [-36, -18, 8, 1.4, 2.6], [36, 18, 8, 1.4, 2.6]], pillars: [[-26, -12, 7], [26, 12, 7], [-8, 30, 7], [8, -34, 7], [-38, 20, 7], [38, -20, 7]],
+    bags: [[-10, 36, 6, 0.1], [10, -38, 6, 0.1], [-40, -6, 6, 1.5], [40, 6, 6, 1.5]], lamps: [[-30, -30], [30, -30], [-30, 30], [30, 30], [0, 0]], barrels: [[-14, 18], [14, -20], [-30, 8], [30, -8], [4, 36], [-4, -36]], pits: [],
+    plats: [[0, 0, 20, 20, 1.0], [0, 0, 13, 13, 2.0], [0, 0, 6.5, 6.5, 3.0], [-30, -30, 9, 9, 1.0], [-30, -30, 5.5, 5.5, 2.0], [30, -30, 9, 9, 1.0], [30, -30, 5.5, 5.5, 2.0], [-30, 30, 9, 9, 1.0], [-30, 30, 5.5, 5.5, 2.0], [30, 30, 9, 9, 1.0], [30, 30, 5.5, 5.5, 2.0], [-38, 0, 5, 14, 1.0], [38, 0, 5, 14, 1.0]],
+    pads: [[0, 13], [0, -13], [13, 0], [-13, 0], [-23, -23], [23, -23], [-23, 23], [23, 23]] },
 };
 const MAP = (() => { const q = new URLSearchParams(location.search).get('map'); if (q && MAPS[q]) return q; return MAPS[save.map] ? save.map : 'depot'; })();
 const TH = MAPS[MAP];
@@ -217,7 +223,7 @@ const hemiL = new THREE.HemisphereLight(TH.hemi[0], TH.hemi[1], TH.hemi[2]); sce
 const sun = new THREE.DirectionalLight(TH.sunL[0], TH.sunL[1]);
 sun.position.set(...TH.sunL[2]); sun.castShadow = true;
 sun.shadow.mapSize.set(IS_TOUCH ? 1024 : 2048, IS_TOUCH ? 1024 : 2048);
-Object.assign(sun.shadow.camera, { left: -36, right: 36, top: 36, bottom: -36, near: 1, far: 120 });
+{ const sr = (TH.R || 30) + 6; Object.assign(sun.shadow.camera, { left: -sr, right: sr, top: sr, bottom: -sr, near: 1, far: 140 }); }
 sun.shadow.bias = -0.0004;
 scene.add(sun);
 const fill = new THREE.DirectionalLight(0x8090c0, 0.35); fill.position.set(20, 30, 25); scene.add(fill);
@@ -248,6 +254,11 @@ if (MAP === 'dunes') {
   const g = floorCanvas.getContext('2d');
   for (let i = 0; i < 34; i++) { g.strokeStyle = `rgba(${Math.random() < 0.5 ? '255,255,255' : '120,160,200'},0.18)`; g.lineWidth = 1 + Math.random() * 3; g.beginPath(); const x = Math.random() * 512, y = Math.random() * 512; g.moveTo(x, y); g.lineTo(x + (Math.random() - 0.5) * 220, y + (Math.random() - 0.5) * 220); g.stroke(); }
   for (let i = 0; i < 16; i++) { g.fillStyle = 'rgba(255,255,255,.16)'; g.beginPath(); g.ellipse(Math.random() * 512, Math.random() * 512, 22 + Math.random() * 44, 10 + Math.random() * 20, 0, 0, 7); g.fill(); }
+} else if (MAP === 'skyline') {
+  const g = floorCanvas.getContext('2d'); g.strokeStyle = 'rgba(255,138,208,.28)'; g.lineWidth = 2;
+  for (let i = 0; i <= 4; i++) { g.beginPath(); g.moveTo(i * 128, 0); g.lineTo(i * 128, 512); g.stroke(); g.beginPath(); g.moveTo(0, i * 128); g.lineTo(512, i * 128); g.stroke(); }
+  g.strokeStyle = 'rgba(0,0,0,.35)'; g.lineWidth = 1; for (let i = 0; i <= 16; i++) { g.beginPath(); g.moveTo(i * 32, 0); g.lineTo(i * 32, 512); g.stroke(); g.beginPath(); g.moveTo(0, i * 32); g.lineTo(512, i * 32); g.stroke(); }
+  for (let i = 0; i < 10; i++) { g.fillStyle = 'rgba(255,200,230,.07)'; g.beginPath(); g.ellipse(Math.random() * 512, Math.random() * 512, 20 + Math.random() * 40, 10 + Math.random() * 20, 0, 0, 7); g.fill(); }
 } else if (MAP === 'foundry') {
   const g = floorCanvas.getContext('2d');
   g.strokeStyle = 'rgba(10,8,8,.75)'; g.lineWidth = 3;
@@ -270,7 +281,7 @@ if (MAP === 'dunes') {
   g.beginPath(); g.moveTo(0, 128); g.lineTo(w, 128); g.stroke();
   g.strokeStyle = 'rgba(220,220,220,.14)'; g.lineWidth = 5; g.strokeRect(2, 2, w - 4, h - 4);
 }
-const floorTex = new THREE.CanvasTexture(floorCanvas); floorTex.colorSpace = THREE.SRGBColorSpace; floorTex.wrapS = floorTex.wrapT = THREE.RepeatWrapping; floorTex.repeat.set(10, 10); floorTex.anisotropy = 8;
+const floorTex = new THREE.CanvasTexture(floorCanvas); floorTex.colorSpace = THREE.SRGBColorSpace; floorTex.wrapS = floorTex.wrapT = THREE.RepeatWrapping; floorTex.repeat.set(10 * (TH.R || 30) / 30, 10 * (TH.R || 30) / 30); floorTex.anisotropy = 8;
 const floorBump = new THREE.CanvasTexture(noiseCanvas(256, 256, '#808080', 0.5)); floorBump.wrapS = floorBump.wrapT = THREE.RepeatWrapping; floorBump.repeat.set(10, 10);
 // concrete wall panels
 const wallTex = canvasTex(512, 256, (g, w, h) => {
@@ -365,7 +376,7 @@ function stepSheets(dt) {
 }
 
 // ---------- arena ----------
-const R = 30;
+const R = TH.R || 30;
 const colliders = []; const solids = [];
 function addBox(x, z, w, d, h, mat) {
   const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), mat);
@@ -490,6 +501,19 @@ TH.pits.forEach(([x, z, w, d]) => {
   colliders.push({ minX: x - w / 2, maxX: x + w / 2, minZ: z - d / 2, maxZ: z + d / 2, h: 0.5 }); solids.push(m);
 });
 
+// skyline platforms (walkable tops) and jump pads
+const PADS = [];
+(TH.plats || []).forEach(([x, z, w, d, h]) => {
+  addBox(x, z, w, d, h, metalMat); colliders[colliders.length - 1].plat = true;
+  const band = new THREE.Mesh(new THREE.BoxGeometry(w + 0.12, 0.1, d + 0.12), new THREE.MeshBasicMaterial({ color: TH.neon[h > 1.5 ? 1 : 0] })); band.position.set(x, h - 0.12, z); scene.add(band);
+});
+(TH.pads || []).forEach(([x, z]) => {
+  const disc = new THREE.Mesh(new THREE.CylinderGeometry(1.1, 1.1, 0.12, 20), new THREE.MeshStandardMaterial({ color: 0x0a2a3a, emissive: 0x30e8ff, emissiveIntensity: 1.2 })); disc.position.set(x, 0.06, z); scene.add(disc);
+  const ring = new THREE.Mesh(new THREE.RingGeometry(1.15, 1.45, 24), new THREE.MeshBasicMaterial({ color: 0x7affff, transparent: true, opacity: 0.7, side: THREE.DoubleSide, blending: THREE.AdditiveBlending, depthWrite: false })); ring.rotation.x = -Math.PI / 2; ring.position.set(x, 0.14, z); scene.add(ring);
+  const beam = new THREE.Mesh(new THREE.CylinderGeometry(0.9, 0.9, 6, 12, 1, true), new THREE.MeshBasicMaterial({ color: 0x40e8ff, transparent: true, opacity: 0.12, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.FrontSide, fog: false })); beam.position.set(x, 3, z); scene.add(beam);
+  PADS.push({ x, z, ring, beam });
+});
+const platTop = (x, z, feet) => { let top = 0; for (const c of colliders) if (c.plat && c.h > top && c.h <= feet + 0.4 && x > c.minX - 0.25 && x < c.maxX + 0.25 && z > c.minZ - 0.25 && z < c.maxZ + 0.25) top = c.h; return top; };
 // ---------- audio (all synthesized) ----------
 let AC = null, master = null, musicGain = null, rev = null, revIn = null;
 function audioInit() {
@@ -1135,7 +1159,7 @@ function enemyShoot(e, ang = 0, spd = 17, spread = 0.06, aimAt = null, dmgBase =
 }
 function collide(p, r, y) {
   for (const c of colliders) {
-    if (y > c.h) continue;
+    if (y > c.h - 0.01) continue;
     const nx = Math.max(c.minX, Math.min(p.x, c.maxX)), nz = Math.max(c.minZ, Math.min(p.z, c.maxZ));
     const dx = p.x - nx, dz = p.z - nz; const d2 = dx * dx + dz * dz;
     if (d2 < r * r) {
@@ -1670,6 +1694,7 @@ function flameTick(origin, muzzle, W) {
 function damageEnemy(e, dmg, head, point, quiet) {
   if (e.dead) return;
   if (NET.mode === 'client') { e.flash = 0.12; spark(point, 0xff7a3d, head ? 9 : 5, 4); hitMarker(head); sfx(head ? 'headshot' : 'hit', 0.6); if (dmg < 9000) floatText(point, Math.round(dmg) + (head ? '!' : ''), head ? 'h' : ''); netSend({ t: 'hit', id: e.id, d: Math.round(dmg), h: head ? 1 : 0 }); return; }
+  if (TH.high && dmg < 9000 && player.pos.y > 4.6 && (NET.mode === 'solo' || CURSRC === 0)) { dmg *= 1.25; }
   let _crit = false; if (dmg < 9000 && (NET.mode === 'solo' || CURSRC === 0) && Math.random() < 0.04 * (save.meta.perm.crit || 0)) { dmg *= 1.6; _crit = true; }
   if (e.shield > 0) { e.shield -= dmg; e.shieldFlash = 0.15; spark(point, 0x66e0ff, 5, 4); if (!quiet) { hitMarker(false); sfx('shield', 0.5); } if (e.shield <= 0) { e.shield = 0; spark(e.root.position.clone().setY(1.2), 0x66e0ff, 24, 7); sfx('shieldbreak', 0.7); floatText(point, 'SHIELD DOWN', 'h'); } return; }
   if (NET.mode === 'host') stat(CURSRC).d += Math.round(Math.min(dmg, Math.max(e.hp, 0)));
@@ -1743,7 +1768,7 @@ function pickType(w) {
 }
 function spawnEnemy(type) {
   let x, z, tries = 0;
-  do { const a = Math.random() * 6.283; x = Math.max(-27, Math.min(27, Math.cos(a) * 25)); z = Math.max(-27, Math.min(27, Math.sin(a) * 25)); tries++; } while (Math.hypot(x - player.pos.x, z - player.pos.z) < 15 && tries < 24);
+  do { const a = Math.random() * 6.283; const sR = (TH.R || 30) - 5; x = Math.max(-sR - 2, Math.min(sR + 2, Math.cos(a) * sR)); z = Math.max(-sR - 2, Math.min(sR + 2, Math.sin(a) * sR)); tries++; } while (Math.hypot(x - player.pos.x, z - player.pos.z) < 15 && tries < 24);
   return makeEnemy(type || pickType(state.wave), x, z, state.wave);
 }
 function killCredit(pos, boss) {
@@ -1934,7 +1959,9 @@ function stepPlayer(dt) {
   player.vel.x += (wish.x - player.vel.x) * Math.min(1, dt * 11); player.vel.z += (wish.z - player.vel.z) * Math.min(1, dt * 11);
   if (keys[BINDS.jump] && player.onGround) { player.vel.y = 6.4; player.onGround = false; }
   player.vel.y -= (ZG.inZ(player.pos.x, player.pos.z) ? 6 : 18) * dt; player.pos.x += player.vel.x * dt; player.pos.z += player.vel.z * dt; player.pos.y += player.vel.y * dt;
-  if (player.pos.y <= 1.7) { if (player.dashed && !player.onGround) landSlam(); player.pos.y = 1.7; player.vel.y = 0; player.onGround = true; player.dashed = false; }
+  const _gy = 1.7 + (PADS.length || TH.plats ? platTop(player.pos.x, player.pos.z, player.pos.y - 1.7) : 0);
+  if (player.pos.y <= _gy && player.vel.y <= 0.001) { if (player.dashed && !player.onGround) landSlam(); player.pos.y = _gy; player.vel.y = 0; player.onGround = true; player.dashed = false; } else if (player.pos.y > _gy + 0.02) player.onGround = false;
+  if (PADS.length && player.onGround && state.alive) for (const pd of PADS) if (Math.hypot(player.pos.x - pd.x, player.pos.z - pd.z) < 1.2) { player.vel.y = 11.5; player.onGround = false; sfx('powerup', 0.5); spark(new THREE.Vector3(pd.x, 0.3, pd.z), 0x7affff, 10, 6); break; }
   collide(player.pos, 0.42, player.pos.y - 1.7);
   const spd = Math.hypot(player.vel.x, player.vel.z);
   if (player.onGround && spd > 1) { player.bob += dt * spd * 1.55; player.stepT -= dt * spd; if (player.stepT <= 0) { sfx('step', 0.5); player.stepT = 4.2; } }
@@ -2058,7 +2085,7 @@ function frame() {
   { const sp = Math.hypot(player.vel.x, player.vel.z); const k = 1 + Math.min(0.6, sp * 0.045) + weaponKick * 0.35; $('cross').style.transform = 'scale(' + k.toFixed(2) + ')'; }
   hudT -= dt; if (hudT <= 0) { updateHud(); hudT = 0.2; }
   if (CORE.grp && CORE.grp.visible) { CORE.inner.rotation.y += dt * 0.8; CORE.flash = Math.max(0, CORE.flash - dt); CORE.mat.emissiveIntensity = 0.8 + Math.sin(t * 3) * 0.25 + CORE.flash * 4; }
-  laserTick(dt, t); swTick(dt, t); FL.tick(dt); ACID.upd(dt, t); ZG.upd(t); BRO3D.tick(t, dt); for (const e of enemies) if (e.bro && e.broHead && !e.dead) { e.broHead.material.rotation = Math.sin(t * 7 + (e.id || 0)) * 0.07; const bb = 1 + Math.abs(Math.sin(t * 7 + (e.id || 0))) * 0.05; e.broHead.scale.set(1.5 * e.broK, 2.63 * e.broK * bb, 1); if (e.flash > 0) e.broHead.material.color.setRGB(1, 0.45, 0.45); else e.broHead.material.color.setRGB(1, 1, 1); e.tauntT = (e.tauntT == null ? 3 : e.tauntT) - dt; if (e.tauntT <= 0 && NET.mode !== 'client') { e.tauntT = 7 + Math.random() * 5; toast((e.bigBro ? 'Big Bro: ' : 'Little Bro: ') + BRO_LINES[(Math.random() * BRO_LINES.length) | 0]); } } DR.upd(dt, t); LAMPGLOW.forEach((g, i) => { g.material.opacity = 0.62 + Math.sin(t * 1.7 + i * 2.1) * 0.12; }); if (RAYS) RAYS.ms.forEach((m, i) => { m.material.opacity = 0.08 + i * 0.02 + Math.sin(t * 0.7 + i * 1.9) * 0.03; }); if (globalThis._nbSky) globalThis._nbSky.rotation.y += dt * 0.006; if (FOGS) { FOGS[0].material.map.offset.x += dt * 0.004; FOGS[1].material.map.offset.y -= dt * 0.003; }
+  laserTick(dt, t); swTick(dt, t); FL.tick(dt); ACID.upd(dt, t); ZG.upd(t); BRO3D.tick(t, dt); for (const e of enemies) if (e.bro && e.broHead && !e.dead) { e.broHead.material.rotation = Math.sin(t * 7 + (e.id || 0)) * 0.07; const bb = 1 + Math.abs(Math.sin(t * 7 + (e.id || 0))) * 0.05; e.broHead.scale.set(1.5 * e.broK, 2.63 * e.broK * bb, 1); if (e.flash > 0) e.broHead.material.color.setRGB(1, 0.45, 0.45); else e.broHead.material.color.setRGB(1, 1, 1); e.tauntT = (e.tauntT == null ? 3 : e.tauntT) - dt; if (e.tauntT <= 0 && NET.mode !== 'client') { e.tauntT = 7 + Math.random() * 5; toast((e.bigBro ? 'Big Bro: ' : 'Little Bro: ') + BRO_LINES[(Math.random() * BRO_LINES.length) | 0]); } } DR.upd(dt, t); LAMPGLOW.forEach((g, i) => { g.material.opacity = 0.62 + Math.sin(t * 1.7 + i * 2.1) * 0.12; }); PADS.forEach((pd, i) => { pd.ring.material.opacity = 0.55 + Math.sin(t * 3 + i) * 0.25; pd.ring.scale.setScalar(1 + Math.sin(t * 3 + i) * 0.06); pd.beam.material.opacity = 0.1 + Math.sin(t * 2 + i) * 0.04; }); if (RAYS) RAYS.ms.forEach((m, i) => { m.material.opacity = 0.08 + i * 0.02 + Math.sin(t * 0.7 + i * 1.9) * 0.03; }); if (globalThis._nbSky) globalThis._nbSky.rotation.y += dt * 0.006; if (FOGS) { FOGS[0].material.map.offset.x += dt * 0.004; FOGS[1].material.map.offset.y -= dt * 0.003; }
   { if (state.heatLock > 0) { state.heatLock -= dt; if (state.heatLock <= 0) { state.heatLock = 0; state.heat = 0.3; } } else if (state.heat > 0 && state.fireT <= 0) state.heat = Math.max(0, state.heat - 0.35 * dt);
     const hb = document.getElementById('heatBar'); if (hb) { const on = state.cur !== undefined && WEAPONS[state.cur] && WEAPONS[state.cur].kind === 'arc' && (state.heat > 0 || state.heatLock > 0); hb.style.display = on ? 'block' : 'none'; if (on) { const h = state.heatLock > 0 ? 1 : state.heat; const f = hb.firstChild; f.style.width = (h * 100) + '%'; f.style.background = 'hsl(' + Math.round(275 - 275 * h) + ',90%,60%)'; } } }
   supplyTick(dt, t);
