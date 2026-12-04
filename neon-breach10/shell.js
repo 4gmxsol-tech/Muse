@@ -116,7 +116,9 @@ html body.touch #wl:empty{display:none!important}
 /* top row: wave left, minimap next to it, score right */
 html body.touch .tl,html body.touch .tr{top:8px!important;padding:5px 9px}
 html body.touch .tl .big,html body.touch .tr .big{font-size:24px}
-html body.touch #radar{position:fixed!important;left:150px!important;top:0!important;width:calc(var(--u)*60px)!important;height:calc(var(--u)*60px)!important;margin:0!important}
+html body.touch #radar{position:fixed!important;left:148px!important;top:0!important;width:calc(var(--u)*56px)!important;height:calc(var(--u)*56px)!important;margin:0!important}
+html body.touch #verTag{display:none!important}
+@media (max-width:360px){html body.touch #radar{left:48px!important;top:98px!important;width:50px!important;height:50px!important}}
 /* stick bottom-left */
 html body.touch #joy{left:calc(var(--u)*20px)!important;bottom:calc(var(--bp) + 84px)!important;width:calc(var(--u)*116px)!important;height:calc(var(--u)*116px)!important}
 html body.touch #knob{left:calc(var(--u)*33px)!important;top:calc(var(--u)*33px)!important;width:calc(var(--u)*50px)!important;height:calc(var(--u)*50px)!important}
@@ -145,11 +147,11 @@ html body.touch #abBtn .ak{margin:0 0 1px}
 html body.touch #btnPause,html body.touch #hudGear,html body.touch #hudSet,html body.touch:not(.menuopen) #fsBtn,html body.touch #swapBtn{display:none!important}
 html body.touch #camBtn{right:14px!important;top:auto!important;bottom:calc(var(--u)*${FY + R + 100}px)!important;width:36px;height:36px}
 @media (orientation:landscape){html body.touch #camBtn{bottom:auto!important;top:150px!important}}
-#menuBtn{display:none;position:fixed;left:14px;top:96px;z-index:71;width:40px;height:40px;border-radius:13px;padding:0;color:#fff;place-items:center;cursor:pointer;background:var(--glass);border:1px solid var(--edge);backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);box-shadow:0 4px 16px rgba(0,0,0,.3);transition:transform .14s var(--ease),background .18s}
+#menuBtn{display:none;position:fixed;left:14px;top:106px;z-index:71;width:40px;height:40px;border-radius:13px;padding:0;color:#fff;place-items:center;cursor:pointer;background:var(--glass);border:1px solid var(--edge);backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);box-shadow:0 4px 16px rgba(0,0,0,.3);transition:transform .14s var(--ease),background .18s}
 #menuBtn:active{transform:scale(.9)}
 #menuBtn svg{width:22px;height:22px}
 body.touch #menuBtn{display:grid}body.menuopen #menuBtn,body.touch.ed #menuBtn{display:none}
-#menuPop{position:fixed;left:62px;top:96px;z-index:71;display:flex;gap:6px;padding:5px;border-radius:15px;background:var(--glass);border:1px solid var(--edge);backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px);opacity:0;pointer-events:none;transform:translateX(-8px) scale(.96);transform-origin:left center;transition:opacity .16s,transform .2s var(--ease)}
+#menuPop{position:fixed;left:62px;top:106px;z-index:71;display:flex;gap:6px;padding:5px;border-radius:15px;background:var(--glass);border:1px solid var(--edge);backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px);opacity:0;pointer-events:none;transform:translateX(-8px) scale(.96);transform-origin:left center;transition:opacity .16s,transform .2s var(--ease)}
 #menuPop.on{opacity:1;pointer-events:auto;transform:none}
 #menuPop button{width:40px;height:40px;border-radius:11px;border:1px solid var(--edge);background:var(--glass2);color:#fff;display:grid;place-items:center;padding:0;cursor:pointer;transition:transform .12s var(--ease),background .15s}
 #menuPop button:active{transform:scale(.88);background:rgba(255,138,61,.3)}
@@ -165,4 +167,19 @@ body:not(.touch) #menuBtn,body:not(.touch) #menuPop{display:none}
   document.body.appendChild(mb); document.body.appendChild(mp);
   mb.addEventListener('click', (e) => { e.stopPropagation(); mp.classList.toggle('on'); });
   document.addEventListener('pointerdown', (e) => { if (!e.target.closest('#menuPop,#menuBtn')) mp.classList.remove('on'); }, true);
+}
+
+// ---- v12cx: wave progress bar under the wave number ----
+{
+  const tl = document.querySelector('.tl'), lf = $('left'), wv = $('wave');
+  if (tl && lf) {
+    const st = document.createElement('style'); st.textContent = '#wprog{height:4px;margin-top:5px;border-radius:3px;background:rgba(255,255,255,.14);overflow:hidden}#wprog i{display:block;height:100%;width:0;border-radius:3px;background:linear-gradient(90deg,#ffb25a,#ff5e62);box-shadow:0 0 8px rgba(255,138,61,.6);transition:width .35s cubic-bezier(.2,.8,.2,1)}#wprog.done i{background:linear-gradient(90deg,#7be0a4,#22d3a6)}';
+    document.head.appendChild(st);
+    const bar = document.createElement('div'); bar.id = 'wprog'; bar.innerHTML = '<i></i>'; tl.appendChild(bar);
+    let mx = 0, lw = '';
+    const upd = () => { const n = parseInt((lf.textContent || '').replace(/[^0-9]/g, ''), 10); if (isNaN(n)) return; if (wv.textContent !== lw) { lw = wv.textContent; mx = 0; } if (n > mx) mx = n; const f = mx ? 1 - n / mx : 0; bar.firstChild.style.width = Math.round(f * 100) + '%'; bar.classList.toggle('done', n === 0 && mx > 0); };
+    new MutationObserver(upd).observe(lf, { childList: true, characterData: true, subtree: true });
+    new MutationObserver(upd).observe(wv, { childList: true, characterData: true, subtree: true });
+    window.__wprog = upd;
+  }
 }
