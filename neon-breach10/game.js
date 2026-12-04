@@ -793,6 +793,7 @@ function laserTick(dt, t) {
   LG.tickP -= dt; LG.tickE -= dt;
   const hitD = (px, pz) => { for (const A of [LG.ph, LG.ph + Math.PI]) { const dx = -Math.sin(A), dz = -Math.cos(A); const rx = px - LG.px, rz = pz - LG.pz; const along = rx * dx + rz * dz; if (along < 0 || along > LG.len) continue; const perp = Math.abs(rx * dz - rz * dx); if (perp < 0.6) return true; } return false; };
   if (LG.tickP <= 0 && state.alive && !state.down && player.pos.y < 1.7 + 0.9 && hitD(player.pos.x, player.pos.z)) { LG.tickP = 0.45; hurt(14, 'laser'); player.shake = Math.max(player.shake, 0.2); toast('LASER GATE - jump it'); }
+  LG.dodgeCd = (LG.dodgeCd || 0) - dt; if (LG.dodgeCd <= 0 && state.alive && !state.down && player.pos.y >= 1.7 + 0.9 && hitD(player.pos.x, player.pos.z)) { LG.dodgeCd = 1.5; state.coins += 5; state.score += 50; floatText(player.pos.clone().setY(1.2), 'GATE DODGE +5', 'k'); sfx('ui', 0.5); updateHud(); }
   if (LG.tickE <= 0 && NET.mode !== 'client') { LG.tickE = 0.4; for (const e of enemies) { if (e.dead) continue; if (hitD(e.root.position.x, e.root.position.z)) damageEnemy(e, 18, false, e.root.position.clone().setY(1), true); } }
 }
 const weapons = { bow: buildBow(), blade: buildBlade(), turret: buildTurretKit(), mine: buildMineKit(), pistol: buildPistol(), smg: buildSmg(), rifle: buildRifle(), shotgun: buildShotgun(), sniper: buildSniper(), gl: buildGL(), flame: buildFlame(), arc: buildArc() };
