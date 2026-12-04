@@ -1445,9 +1445,9 @@ function fire() { recEv('s', 0, 0);
 }
 // ---- map events: bombardment, blackout, storm ----
 const MEV = { next: 30, dark: 0, storm: 0, strikes: [], base: null };
-function mevStart(k, pts) {
+function mevStart(k, pts, len) {
   if (k === 'bomb') { say('INCOMING', 1.6, 'Bombardment'); sfx('lock', 0.7); (pts || []).forEach(([x, z]) => { const ring = new THREE.Mesh(new THREE.RingGeometry(3.4, 4, 40), new THREE.MeshBasicMaterial({ color: 0xff2a2a, transparent: true, opacity: 0.8, side: THREE.DoubleSide, depthWrite: false, fog: false })); ring.rotation.x = -Math.PI / 2; ring.position.set(x, 0.06, z); const disk = new THREE.Mesh(new THREE.CircleGeometry(3.4, 32), new THREE.MeshBasicMaterial({ color: 0xff2a2a, transparent: true, opacity: 0.18, side: THREE.DoubleSide, depthWrite: false, fog: false })); disk.rotation.x = -Math.PI / 2; disk.position.set(x, 0.05, z); scene.add(ring); scene.add(disk); MEV.strikes.push({ x, z, t: 1.9 + Math.random() * 1.2, ring, disk }); }); }
-  else if (k === 'dark') { if (!MEV.base) MEV.base = { fog: scene.fog.color.clone(), fi: scene.fog.far, hi: hemiL.intensity, si: sun.intensity }; MEV.dark = 14; say('BLACKOUT', 1.6, 'Lights out'); sfx('boss', 0.4); }
+  else if (k === 'dark') { if (!MEV.base) MEV.base = { fog: scene.fog.color.clone(), fi: scene.fog.far, hi: hemiL.intensity, si: sun.intensity }; MEV.dl = len || 14; MEV.dark = MEV.dl; say('BLACKOUT', len ? 2.2 : 1.6, len ? 'Whole wave in the dark, +25% clear bonus' : 'Lights out'); sfx('boss', 0.4); }
   else if (k === 'storm') { MEV.storm = 14; say('STORM', 1.6, 'Lightning'); }
 }
 function mevBlast(s) {
@@ -1457,7 +1457,7 @@ function mevBlast(s) {
 }
 function mevTick(dt) {
   for (let i = MEV.strikes.length - 1; i >= 0; i--) { const s = MEV.strikes[i]; s.t -= dt; s.ring.material.opacity = 0.5 + 0.4 * Math.sin(s.t * 14); if (s.t <= 0) { mevBlast(s); scene.remove(s.ring); scene.remove(s.disk); MEV.strikes.splice(i, 1); } }
-  if (MEV.dark > 0) { MEV.dark -= dt; const k = Math.min(1, MEV.dark / 2, (14 - MEV.dark) / 1.5); const f = 1 - 0.85 * k; hemiL.intensity = MEV.base.hi * f; sun.intensity = MEV.base.si * f; scene.fog.color.copy(MEV.base.fog).multiplyScalar(f); scene.fog.far = MEV.base.fi * (1 - 0.5 * k); if (MEV.dark <= 0) { hemiL.intensity = MEV.base.hi; sun.intensity = MEV.base.si; scene.fog.color.copy(MEV.base.fog); scene.fog.far = MEV.base.fi; } }
+  if (MEV.dark > 0) { MEV.dark -= dt; const k = Math.min(1, MEV.dark / 2, (MEV.dl - MEV.dark) / 1.5); const f = 1 - 0.85 * k; hemiL.intensity = MEV.base.hi * f; sun.intensity = MEV.base.si * f; scene.fog.color.copy(MEV.base.fog).multiplyScalar(f); scene.fog.far = MEV.base.fi * (1 - 0.5 * k); if (MEV.dark <= 0) { hemiL.intensity = MEV.base.hi; sun.intensity = MEV.base.si; scene.fog.color.copy(MEV.base.fog); scene.fog.far = MEV.base.fi; } }
   if (MEV.storm > 0) { MEV.storm -= dt; if (Math.random() < dt * 0.35) { const hi = hemiL.intensity; hemiL.intensity = hi * 4; sun.intensity += 2; setTimeout(() => { hemiL.intensity = hi; sun.intensity -= 2; }, 90); setTimeout(() => sfx('boom', 0.3), 400 + Math.random() * 600); } }
   if (NET.mode === 'client' || state.phase !== 'play' || !state.alive || state.wave < 2 || state.over) return;
   MEV.next -= dt; if (MEV.next > 0) return; MEV.next = 28 + Math.random() * 22;
@@ -1588,7 +1588,7 @@ function startWave() {
   state.wave++; const w = state.wave; const ev = evFor(w) || {}; WEV.cnt = ev.cnt || 1; WEV.hp = ev.hp || 1; WEV.spd = ev.spd || 1; WEV.name = ev.n || ''; WEV.ambush = ev.ambush || 0; if (isDaily()) { const mu = dailyCfg().mut; WEV.cnt *= mu.cnt || 1; WEV.hp *= mu.hp || 1; WEV.spd *= mu.spd || 1; } state.toSpawn = Math.round(waveTotal(w) * (diff().cnt || 1) * WEV.cnt * (1 + 0.6 * (Math.min(NET.count(), 8) - 1))); state.bossPending = isBossWave(w); state.betweenT = 0; state.waveClear = false;
   const stg = isStory() ? STAGES[stageOf(w)] : null; const stageStart = isStory() && w % 3 === 1;
   if (stageStart) say(stg.n, 4, stg.story); else say(isBossWave(w) ? 'BOSS WAVE ' + w : 'WAVE ' + w + (ev.n ? ': ' + ev.n : ''), 2.4, isBossWave(w) ? bossSub(w) : (ev.sub || 'Eliminate all drones'));
-  recEv('w', w, 0); sfx('wave'); updateHud(); spawnT = 0.6; netBroadcast({ t: 'wv', w, boss: isBossWave(w), ev: ev.n || '', evs: ev.sub || '', st: stageStart ? stg.n : '', ss: stageStart ? stg.story : '' });
+  recEv('w', w, 0); sfx('wave'); updateHud(); spawnT = 0.6; state.nightW = false; if (NET.mode !== 'client' && w >= 3 && w % 4 === 3 && !isBossWave(w) && !isPvp()) { state.nightW = true; mevStart('dark', null, 75); if (NET.mode === 'host') netBroadcast({ t: 'mev', k: 'dark', len: 75 }); } netBroadcast({ t: 'wv', w, boss: isBossWave(w), ev: ev.n || '', evs: ev.sub || '', st: stageStart ? stg.n : '', ss: stageStart ? stg.story : '' });
 }
 function pickType(w) {
   if (WEV.ambush && rnd() < 0.5) return 'stalker';
@@ -1660,7 +1660,7 @@ function waveLogic(dt) {
       else if (living < cap) { spawnEnemy(); state.toSpawn--; spawnT = Math.max(0.5, 1.2 - state.wave * 0.05); }
     }
   } else if (living === 0 && !state.waveClear && !state.over) {
-    state.waveClear = true; const bonus = 30 + state.wave * 10; state.coins += bonus; state.score += state.wave * 200; save.bestWave = Math.max(save.bestWave, state.wave); persist();
+    state.waveClear = true; const bonus = Math.round((30 + state.wave * 10) * (state.nightW ? 1.25 : 1)); state.nightW = false; state.coins += bonus; state.score += state.wave * 200; save.bestWave = Math.max(save.bestWave, state.wave); persist();
     say('WAVE CLEARED', 2, '+' + bonus + ' coins'); sfx('wave', 0.6); state.betweenT = 2.4; netBroadcast({ t: 'bonus', b: bonus });
   }
   if (state.waveClear && state.betweenT > 0) { state.betweenT -= dt; if (state.betweenT <= 0) { state.betweenT = 0; if (state.wave >= maxWave()) endGame(true); else if (NET.mode === 'host') hostBreak(); else openShop(); } }
@@ -2319,7 +2319,7 @@ function clientMsg(m) {
     case 'sig': voiceSig(m.from, m.d); break;
     case 'pscore': { NET.lastRows = m.rows || []; if (m.feed) say(m.feed, 1.8); const r = (m.rows || []).find((x) => x[0] === NET.pid); if (r) { state.pk = r[3]; updateHud(); } break; }
     case 'ping': { const p = NET.players.get(m.pid); showPing(+m.x || 0, +m.z || 0, m.pid === 0 ? 'Host' : (p ? p.name : ''), m.pid); break; }
-    case 'mev': mevStart(m.k, m.pts); break;
+    case 'mev': mevStart(m.k, m.pts, m.len); break;
     case 'emo': { const p = NET.players.get(m.pid); showEmo(m.pid === 0 ? 'Host' : (p ? p.name : ''), String(m.e).slice(0, 4)); break; }
     case 'sw': swStart(+m.x || 0, +m.z || 0); break;
     case 'pulse': healPulse(+m.x || 0, +m.z || 0, 40); break;
