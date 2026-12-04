@@ -1375,6 +1375,7 @@ let pendingWeapon = null, weaponKick = 0, flashT = 0;
 function fire() { recEv('s', 0, 0);
   const W = WEAPONS[state.cur], a = state.ammo[state.cur];
   if (state.reloadT > 0 || state.switchT > 0 || state.fireT > 0 || state.over) return;
+  if (W.kind === 'arc' && state.heatLock > 0) return;
   if (a.mag <= 0) { sfx('empty'); state.fireT = 0.25; if (a.res > 0) reload(); return; }
   a.mag--; if (W.kind === 'blade') a.mag++; state.shots++; state.fireT = W.rate / ((1 + 0.1 * state.rateLvl) * (state.hasteT > 0 ? 1.6 : 1)); const _fl = W.kind === 'flame'; state.flameN = (state.flameN || 0) + 1; const _snd = !_fl || state.flameN % 3 === 1; if (_snd) { sfx(state.cur); if (NET.mode === 'client') netSend({ t: 'fire', cur: state.cur }); else if (NET.mode === 'host') netBroadcast({ t: 'fire', pid: 0, cur: state.cur }); } player.kick += W.recoil; player.pitch += W.recoil * 0.35; weaponKick = 1;
   const wp = weapons[state.cur]; flashT = DEMO ? 0.3 : 0.06;
@@ -1402,6 +1403,7 @@ function fire() { recEv('s', 0, 0);
     { const pvB = pvpShot(origin, dir, dS); if (pvB) { pvpDamage(pvB, W.dmg * dmgMul() * (pvB.head ? 2 : 1)); n++; } } tracer(muzzle, origin.clone().addScaledVector(dir, dS), 0x40e8ff); spark(origin.clone().addScaledVector(dir, dS), 0x40e8ff, 5, 3); if (n) state.hits++; updateHud(); if (a.mag === 0 && a.res > 0) setTimeout(() => { if (!state.over && state.alive) reload(); }, 250); return;
   }
   if (W.kind === 'arc') {
+    state.heat = (state.heat || 0) + 0.22; if (state.heat >= 1) { state.heat = 1; state.heatLock = 1.5; toast('OVERHEAT'); }
     const dirA = new THREE.Vector3(0, 0, -1).applyQuaternion(camera.quaternion); ray.set(origin, dirA); ray.far = 120;
     const hS = ray.intersectObjects(solids, false), hF = ray.intersectObject(floor, false); const dS = Math.min(hS.length ? hS[0].distance : 120, hF.length ? hF[0].distance : 120);
     const hE = ray.intersectObjects(enemyMeshes, false).filter((h) => !h.object.userData.enemy.dead);
@@ -1642,7 +1644,7 @@ function resetGame(noWave) {
   NET.emap.clear(); for (const o of NET.bmap.values()) scene.remove(o.m); NET.bmap.clear();
   enemies.splice(0).forEach((e) => { scene.remove(e.root); if (e.laser) scene.remove(e.laser); if (e.blinkRing) scene.remove(e.blinkRing); if (e.blinkDisc) scene.remove(e.blinkDisc); }); enemyMeshes.length = 0; bolts.splice(0).forEach((b) => scene.remove(b.m)); pickups.splice(0).forEach((p) => scene.remove(p.m)); BOTS.splice(0).forEach((b) => scene.remove(b.grp));
   for (const b of barrels) { if (b.dead) { b.dead = false; b.hp = 30; scene.add(b.grp); solids.push(b.mesh); b.mesh.userData.barrel = b; } }
-  Object.assign(state, { hp: 100, maxHp: 100, armor: 0, coins: 0, score: 0, wave: 0, cur: 'rifle', kills: 0, dodges: 0, elites: 0, drops: 0, over: false, fireT: 0, reloadT: 0, switchT: 0, combo: 0, comboT: 0, bestCombo: 0, dmgLvl: 0, hpLvl: 0, rateLvl: 0, time: 0, shots: 0, hits: 0, headshots: 0, bossPending: false, toSpawn: 0, waveClear: false, betweenT: 0, unlocked: { pistol: true, rifle: true, smg: false, shotgun: false, sniper: false, gl: false, flame: false }, rageT: 0, hasteT: 0 });
+  Object.assign(state, { heat: 0, heatLock: 0, hp: 100, maxHp: 100, armor: 0, coins: 0, score: 0, wave: 0, cur: 'rifle', kills: 0, dodges: 0, elites: 0, drops: 0, over: false, fireT: 0, reloadT: 0, switchT: 0, combo: 0, comboT: 0, bestCombo: 0, dmgLvl: 0, hpLvl: 0, rateLvl: 0, time: 0, shots: 0, hits: 0, headshots: 0, bossPending: false, toSpawn: 0, waveClear: false, betweenT: 0, unlocked: { pistol: true, rifle: true, smg: false, shotgun: false, sniper: false, gl: false, flame: false }, rageT: 0, hasteT: 0 });
   state.coreMax = 600; state.coreHp = 600; state.slowT = 0; state._stalkW = 0; buildCore(); state.salvage = 0; state.mods = {};
   { const cl = CLS[settings.cls] || CLS.assault, P = save.meta.perm; state.cls = CLS[settings.cls] ? settings.cls : 'assault'; state.maxHp = 100 + 10 * P.hp + cl.hp; state.hp = state.maxHp; state.armor = (cl.armor || 0) + 12 * (P.arm || 0); if (cl.sniper) state.unlocked.sniper = true; (cl.kit || []).forEach((k) => { state.unlocked[k] = true; }); state.cloakT = 0; state.abT = 0; state.drT = 0; state.revT = 0; STATS.clear(); _rs = dailyCfg().seed; }
   state.down = false; state.waveBreak = false; refillAmmo(); player.pos.set(spawnX(), 1.7, spawnZ(NET.pid || 0)); player.yaw = 0; player.pitch = 0; player.vel.set(0, 0, 0); clearGhost(); showWeapon(); $('bossbar').style.display = 'none'; updateHud(); if (NET.mode !== 'client') recStart(); if (!noWave && window.__pendingGhost && NET.mode !== 'client') { const _GR = window.__pendingGhost; window.__pendingGhost = null; if (startGhost(_GR)) { say('GHOST RACE', 2.6, 'Beat wave ' + _GR.wave + ' \u00b7 ' + _GR.score + ' pts'); if (_GR.map !== MAP || _GR.mode !== gameMode()) toast('Ghost was recorded on ' + _GR.map + ' (' + _GR.mode + ', ' + _GR.diff + ')'); } } if (!noWave) startWave();
@@ -1898,6 +1900,8 @@ function frame() {
   hudT -= dt; if (hudT <= 0) { updateHud(); hudT = 0.2; }
   if (CORE.grp && CORE.grp.visible) { CORE.inner.rotation.y += dt * 0.8; CORE.flash = Math.max(0, CORE.flash - dt); CORE.mat.emissiveIntensity = 0.8 + Math.sin(t * 3) * 0.25 + CORE.flash * 4; }
   laserTick(dt, t); swTick(dt, t);
+  { if (state.heatLock > 0) { state.heatLock -= dt; if (state.heatLock <= 0) { state.heatLock = 0; state.heat = 0.3; } } else if (state.heat > 0 && state.fireT <= 0) state.heat = Math.max(0, state.heat - 0.35 * dt);
+    const hb = document.getElementById('heatBar'); if (hb) { const on = state.cur !== undefined && WEAPONS[state.cur] && WEAPONS[state.cur].kind === 'arc' && (state.heat > 0 || state.heatLock > 0); hb.style.display = on ? 'block' : 'none'; if (on) { const h = state.heatLock > 0 ? 1 : state.heat; const f = hb.firstChild; f.style.width = (h * 100) + '%'; f.style.background = 'hsl(' + Math.round(275 - 275 * h) + ',90%,60%)'; } } }
   supplyTick(dt, t);
   if (WX.grp.visible) WX.upd(dt); reflRender(); drawRadar(); if (NET.mode !== 'client') { updateDeployables(dt); stepBots(dt); } mevTick(dt); if (BLOOM.on && BLOOM.composer) BLOOM.composer.render(); else renderer.render(scene, camera);
 }
