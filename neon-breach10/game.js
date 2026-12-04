@@ -1210,7 +1210,7 @@ function stepEnemies(dt) {
     const sw = moving ? Math.sin(e.t * Math.max(2, e.speed) * 2.3) * 0.7 : 0; e.legL.rotation.x = sw; e.legR.rotation.x = -sw; e.armL.rotation.x = -sw * 0.6;
     if ((e.type === 'scout' || e.type === 'stalker') && e.sub === 'rush') e.armR.rotation.x += (-1.0 - e.armR.rotation.x) * Math.min(1, dt * 10); else e.armR.rotation.x = -1.35 + Math.sin(e.t * 3) * 0.04;
     if (e.rotor) e.rotor.rotation.z += dt * 18; if (e.flinch > 0) { e.flinch -= dt; e.root.position.y = e.fly ? e.hoverY : (e.anim ? 0 : Math.sin(e.flinch * 40) * 0.03); } else e.root.position.y = e.fly ? e.hoverY + Math.sin(e.t * 2.2) * 0.25 : 0;
-    if (e.flash > 0) { e.flash -= dt; e.mat.emissive.setHex(e.flashHead ? 0xffffff : 0xff2a14); e.mat.emissiveIntensity = e.flashHead ? 0.9 : 0.75; } else if (!e.charging && e.type !== 'bomber') { if (MEV.dark > 0) { e.mat.emissive.setHex(0xff3a1a); e.mat.emissiveIntensity = 0.45; } else e.mat.emissive.setHex(0x000000); }
+    if (e.flash > 0) { e.flash -= dt; e.mat.emissive.setHex(e.flashHead ? 0xffffff : 0xff2a14); e.mat.emissiveIntensity = e.flashHead ? 0.9 : 0.75; } else if (!e.charging && e.type !== 'bomber') { if (MEV.dark > 0) { e.mat.emissive.setHex({ boss: 0xff2020, bomber: 0xffa020, splitter: 0x40ff80, elite: 0xffd040, sniper: 0x40a0ff, runner: 0xff40d0 }[e.elite ? 'elite' : e.type] || 0xff3a1a); e.mat.emissiveIntensity = 0.45; } else e.mat.emissive.setHex(0x000000); }
     // health bar faces the camera
     if (e.hp < e.maxHp && e.type !== 'boss') { e.bar.visible = true; e.bar.quaternion.copy(e.root.quaternion).invert().multiply(camera.quaternion); const f = Math.max(0.001, e.hp / e.maxHp); e.barFg.scale.x = f; e.barFg.position.x = -(1 - f) * e.barW / 2; }
     player.pos.copy(__sv); CUR.t = null;
@@ -1738,6 +1738,7 @@ bindHold($('btnRel'), () => reload());
 bindHold($('btnSwap'), () => cycleWeapon());
 bindHold($('btnPause'), () => pauseGame());
 bindHold($('btnPing'), () => doPing());
+bindHold($('btnLight'), () => FL.toggle());
 bindHold($('btnZoom'), () => setZoom(!state.zoomed));
 addEventListener('touchstart', (e) => {
   if (!state.alive) return;

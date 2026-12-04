@@ -5,7 +5,7 @@ let U; try { U = Object.assign({}, DEF, JSON.parse(localStorage.getItem(KEY) || 
 if (!U.lay) U.lay = {};
 const save = () => { try { localStorage.setItem(KEY, JSON.stringify(U)); } catch (e) {} };
 const $ = (id) => document.getElementById(id);
-const TARGETS = [['tl', '.tl'], ['tr', '.tr'], ['bl', '.bl'], ['br', '.br'], ['wl', '#wl'], ['abBtn', '#abBtn'], ['emoBar', '#emoBar'], ['btnFire', '#btnFire'], ['btnJump', '#btnJump'], ['btnRel', '#btnRel'], ['btnZoom', '#btnZoom'], ['btnSwap', '#btnSwap'], ['btnPause', '#btnPause'], ['btnPing', '#btnPing'], ['joy', '#joy'], ['micWrap', '#micWrap'], ['bossbar', '#bossbar']];
+const TARGETS = [['tl', '.tl'], ['tr', '.tr'], ['bl', '.bl'], ['br', '.br'], ['wl', '#wl'], ['abBtn', '#abBtn'], ['emoBar', '#emoBar'], ['btnFire', '#btnFire'], ['btnJump', '#btnJump'], ['btnRel', '#btnRel'], ['btnZoom', '#btnZoom'], ['btnSwap', '#btnSwap'], ['btnPause', '#btnPause'], ['btnPing', '#btnPing'], ['btnLight', '#btnLight'], ['joy', '#joy'], ['micWrap', '#micWrap'], ['bossbar', '#bossbar']];
 const els = {}; TARGETS.forEach(([k, s]) => { els[k] = document.querySelector(s); });
 function applyLayout() {
   for (const [k, el] of Object.entries(els)) { if (!el) continue; const l = U.lay[k]; if (l) { el.style.translate = (l.x || 0) + 'px ' + (l.y || 0) + 'px'; el.style.scale = l.s || 1; } else { el.style.translate = ''; el.style.scale = ''; } }
