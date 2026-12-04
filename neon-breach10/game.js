@@ -744,7 +744,7 @@ function noiseBuf(dur) { const n = Math.floor(AC.sampleRate * dur), b = AC.creat
 const WET = { rail: 1.6, magnum: 1.1, minigun: 0.6, rifle: 1, shotgun: 1.4, pistol: 0.8, smg: 0.7, sniper: 1.8, boom: 1.4, gl: 1.2, snipeshot: 1.5, boss: 1.2, shieldbreak: 1, win: 0.8, wave: 0.8, lose: 1, flame: 0.4, powerup: 0.8, die: 0.5 };
 function sfx(kind, vol = 1) {
   if (kind === 'baton') kind = 'blade';
-  if (kind === 'burst') kind = 'rifle'; if (kind === 'xbow') kind = 'bow';
+  if (kind === 'burst') kind = 'rifle'; if (kind === 'xbow') kind = 'bow'; if (kind === 'rico') kind = 'magnum';
   if (!AC) return; const t0 = AC.currentTime; const out = AC.createGain(); out.gain.value = vol * settings.sfx; out.connect(master); const RV = 0.965 + Math.random() * 0.07; if (rev && settings.quality !== 'low' && WET[kind]) { const sd = AC.createGain(); sd.gain.value = WET[kind]; out.connect(sd); sd.connect(revIn); }
   const noise = (dur, f0, f1, gain) => { const s = AC.createBufferSource(); s.buffer = noiseBuf(dur); const f = AC.createBiquadFilter(); f.type = 'lowpass'; f.frequency.setValueAtTime(f0, t0); f.frequency.exponentialRampToValueAtTime(f1, t0 + dur); const g = AC.createGain(); g.gain.setValueAtTime(gain, t0); g.gain.exponentialRampToValueAtTime(0.001, t0 + dur); s.connect(f); f.connect(g); g.connect(out); s.start(t0); };
   const tone = (f0, f1, dur, gain, type = 'sine', delay = 0) => { const o = AC.createOscillator(); o.type = type; o.frequency.setValueAtTime(f0 * RV, t0 + delay); o.frequency.exponentialRampToValueAtTime(f1 * RV, t0 + delay + dur); const g = AC.createGain(); g.gain.setValueAtTime(gain, t0 + delay); g.gain.exponentialRampToValueAtTime(0.001, t0 + delay + dur); o.connect(g); g.connect(out); o.start(t0 + delay); o.stop(t0 + delay + dur); };
@@ -855,12 +855,13 @@ const WEAPONS = {
   minigun: { name: 'Minigun', mag: 120, rate: 0.042, dmg: 9, pellets: 1, spread: 0.03, recoil: 0.012, reload: 3.2, auto: true, res: 360, zoom: 0, cost: 600 },
   magnum: { name: 'Magnum', mag: 6, rate: 0.5, dmg: 72, pellets: 1, spread: 0.003, recoil: 0.14, reload: 2.0, auto: false, res: 48, zoom: 0, cost: 220 },
   xbow: { name: 'Crossbow', mag: 4, rate: 0.95, dmg: 115, pellets: 1, spread: 0.0, recoil: 0.08, reload: 2.0, auto: false, res: 36, zoom: 0, cost: 350, kind: 'xbow' },
+  rico: { name: 'Ricochet', mag: 6, rate: 0.55, dmg: 38, pellets: 1, spread: 0.004, recoil: 0.1, reload: 1.7, auto: false, res: 60, zoom: 0, cost: 320, kind: 'rico' },
   burst: { name: 'Burst Rifle', mag: 30, rate: 0.4, dmg: 24, pellets: 1, spread: 0.005, recoil: 0.04, reload: 1.6, auto: true, res: 210, zoom: 0, cost: 400, kind: 'burst' },
   baton: { name: 'Shock Baton', mag: 99, rate: 0.28, dmg: 45, pellets: 1, spread: 0, recoil: 0.03, reload: 0.1, auto: true, res: 0, zoom: 0, cost: 200, kind: 'blade' },
   rail: { name: 'Railgun', mag: 3, rate: 1.1, dmg: 110, pellets: 1, spread: 0, recoil: 0.15, reload: 2.4, auto: false, res: 24, zoom: 0, cost: 650, kind: 'rail' },
   sniper: { name: 'Sniper', mag: 5, rate: 1.35, dmg: 120, pellets: 1, spread: 0.001, recoil: 0.16, reload: 2.4, auto: false, res: 45, zoom: 3.2, cost: 350 }
 };
-const ORDER = ['pistol', 'smg', 'rifle', 'shotgun', 'sniper', 'gl', 'flame', 'bow', 'arc', 'blade', 'turret', 'mine', 'magnum', 'minigun', 'rail', 'burst', 'baton', 'xbow'];
+const ORDER = ['pistol', 'smg', 'rifle', 'shotgun', 'sniper', 'gl', 'flame', 'bow', 'arc', 'blade', 'turret', 'mine', 'magnum', 'minigun', 'rail', 'burst', 'baton', 'xbow', 'rico'];
 const state = { hp: 100, maxHp: 100, armor: 0, coins: 0, salvage: 0, mods: {}, score: 0, wave: 0, alive: false, phase: 'menu', cur: 'rifle', ammo: {}, fireT: 0, reloadT: 0, switchT: 0, kills: 0, over: false, betweenT: 0, toSpawn: 0, bossPending: false, waveClear: false, zoomed: false, combo: 0, comboT: 0, bestCombo: 0, dmgLvl: 0, hpLvl: 0, rateLvl: 0, unlocked: { pistol: true, rifle: true, smg: false, shotgun: false, sniper: false, gl: false, flame: false }, time: 0, shots: 0, hits: 0, headshots: 0 };
 function effMag(k) { return Math.ceil(WEAPONS[k].mag * (state.mods && state.mods.mag ? 1.5 : 1)); }
 function refillAmmo() { ORDER.forEach((k) => { if (state.unlocked[k]) state.ammo[k] = { mag: effMag(k), res: WEAPONS[k].res }; else state.ammo[k] = { mag: effMag(k), res: WEAPONS[k].res }; }); }
@@ -1100,7 +1101,7 @@ const weapons = { bow: buildBow(), blade: buildBlade(), turret: buildTurretKit()
 (function () { const tint = (g, hex, em, sc) => { g.traverse((o) => { if (!o.isMesh || !o.material) return; o.material = Array.isArray(o.material) ? o.material.map((m) => m.clone()) : o.material.clone(); (Array.isArray(o.material) ? o.material : [o.material]).forEach((m) => { if (m.color && m.emissive && m.emissive.getHex() !== 0 && m.emissiveIntensity > 0.3) { m.emissive.setHex(em); m.color.setHex(em); } else if (m.color && hex !== null) m.color.offsetHSL(0, 0, 0).lerp(new THREE.Color(hex), 0.45); }); }); if (sc) g.scale.multiplyScalar(sc); return g; };
   weapons.minigun = tint(buildSmg(), 0x6a3a3a, 0xff7a30, 1); weapons.magnum = tint(buildPistol(), 0x8a8a96, 0xffcf40, 1); weapons.rail = tint(buildSniper(), 0x3a3a6a, 0xff3a8a, 1);
   weapons.baton = tint(buildBlade(), 0x4a5a7a, 0x40c8ff, 1);
-  weapons.xbow = tint(buildBow(), 0x5a4030, 0xffb040, 1);
+  weapons.xbow = tint(buildBow(), 0x5a4030, 0xffb040, 1); weapons.rico = tint(buildPistol(), 0x2a4a5a, 0x7ce8ff, 1);
   weapons.burst = tint(buildRifle(), 0x3a5a3a, 0x40ff80, 1); { const g = weapons.burst; box(0.05, 0.05, 0.2, mats.dark, 0, 0.07, -0.2, g); box(0.012, 0.02, 0.2, mats.accent, 0.03, 0.03, -0.3, g); }
   { const g = weapons.minigun; const gm = mats.dark; for (let i = 0; i < 6; i++) { const a = i / 6 * 6.283; cyl(0.011, 0.34, gm, Math.cos(a) * 0.04, 0.01 + Math.sin(a) * 0.04, -0.46, g, 6); } cyl(0.058, 0.03, mats.gun, 0, 0.01, -0.34, g, 10); cyl(0.058, 0.03, mats.gun, 0, 0.01, -0.6, g, 10); box(0.15, 0.15, 0.17, gm, 0, -0.17, 0.04, g); box(0.16, 0.02, 0.17, mats.accent, 0, -0.1, 0.04, g); }
   { const g = weapons.magnum; cyl(0.045, 0.1, mats.gun, 0, 0.0, -0.04, g, 8); cyl(0.012, 0.1, mats.dark, 0, 0.0, -0.04, g, 6); box(0.035, 0.035, 0.22, mats.dark, 0, 0.05, -0.3, g); box(0.012, 0.02, 0.012, mats.accent, 0, 0.075, -0.4, g); }
@@ -1671,9 +1672,9 @@ let msgT = 0, hitT = 0, vigT = 0, dirT = 0;
 function say(t, sec = 2, sub = '') { const m = $('msg'); m.textContent = t; m.classList.remove('pop'); void m.offsetWidth; m.classList.add('pop'); m.style.opacity = 1; const s = $('sub'); s.textContent = sub; s.style.opacity = sub ? 1 : 0; msgT = sec; }
 function comboMult() { return 1 + Math.min(4, Math.floor(state.combo / 3)); }
 const CLSICON = { assault: 'gun', medic: 'plus', sniper: 'target', tank: 'shield', engineer: 'turret', ghost: 'eye', pyro: 'flame' };
-const WICON = { xbow: 'bow', baton: 'blade', burst: 'rifle', minigun: 'smg', magnum: 'gun', rail: 'sniper', bow: 'bow', blade: 'blade', turret: 'turret', mine: 'mine', pistol: 'gun', smg: 'smg', rifle: 'rifle', shotgun: 'shotgun', sniper: 'sniper', gl: 'bomb', flame: 'flame', arc: 'bow' };
+const WICON = { rico: 'gun', xbow: 'bow', baton: 'blade', burst: 'rifle', minigun: 'smg', magnum: 'gun', rail: 'sniper', bow: 'bow', blade: 'blade', turret: 'turret', mine: 'mine', pistol: 'gun', smg: 'smg', rifle: 'rifle', shotgun: 'shotgun', sniper: 'sniper', gl: 'bomb', flame: 'flame', arc: 'bow' };
 const SICON = { 'Medkit': 'medkit', 'Armor plating': 'shield', 'Ammo crate': 'ammo', 'Damage +15%': 'dmg', 'Max health +20': 'heart', 'Fire rate +10%': 'rate', 'Extended mags': 'ammo', 'Match barrel': 'dmg', 'Stabilizer': 'target', 'Combat bot': 'turret' };
-const SHORT = { xbow: 'Xbow', baton: 'Baton', burst: 'Burst', minigun: 'Minigun', magnum: 'Magnum', rail: 'Rail', bow: 'Bow', blade: 'Blade', turret: 'Turret', mine: 'Mine', pistol: 'Pistol', smg: 'SMG', rifle: 'Rifle', shotgun: 'Shotgun', sniper: 'Sniper', gl: 'Grenade', flame: 'Flame', arc: 'Arc' };
+const SHORT = { rico: 'Rico', xbow: 'Xbow', baton: 'Baton', burst: 'Burst', minigun: 'Minigun', magnum: 'Magnum', rail: 'Rail', bow: 'Bow', blade: 'Blade', turret: 'Turret', mine: 'Mine', pistol: 'Pistol', smg: 'SMG', rifle: 'Rifle', shotgun: 'Shotgun', sniper: 'Sniper', gl: 'Grenade', flame: 'Flame', arc: 'Arc' };
 function updateHud() {
   $('hp').textContent = Math.max(0, Math.ceil(state.hp)); const bar = $('hpbar').firstElementChild; bar.style.width = Math.max(0, state.hp / state.maxHp * 100) + '%';
   bar.style.background = state.hp < state.maxHp * 0.35 ? 'linear-gradient(90deg,#ff5757,#ff9a5a)' : 'linear-gradient(90deg,#22d3a6,#7be0a4)';
@@ -1688,7 +1689,7 @@ function updateHud() {
   { const cb = $('corebar'); if (cb) { const on = isDefense(); cb.style.display = on ? 'block' : 'none'; if (on) { cb.querySelector('.bar i').style.width = Math.max(0, state.coreHp / state.coreMax * 100) + '%'; cb.querySelector('.sm').textContent = 'CORE ' + Math.max(0, Math.ceil(state.coreHp)) + ' / ' + state.coreMax; } } }
   $('hpbar').classList.toggle('low', state.hp < state.maxHp * 0.35); document.body.classList.toggle('lowhp', state.hp > 0 && state.hp < state.maxHp * 0.3 && state.phase === 'play');
 }
-function hitMarker(head, kill) { const h = $('hit'); h.style.transform = kill ? 'scale(1.7)' : ''; if (kill) { h.style.borderColor = head ? '#ffd23f' : '#ffffff'; h.style.transform = 'scale(1.7) rotate(45deg)'; h.style.borderRadius = '4px'; h.style.opacity = 1; hitT = 0.28; return; } h.style.borderRadius = '50%'; h.style.opacity = 1; h.style.borderColor = head ? '#ffd23f' : ({ xbow: '#ffb040', bow: '#40e8ff', arc: '#b05aff', rail: '#ff3a8a', flame: '#ff7a2a', shotgun: '#ffe060', magnum: '#ffe060', sniper: '#ffffff', minigun: '#ff9a40', gl: '#ff7a2a' }[state.cur] || '#ff4d4d'); hitT = 0.15; }
+function hitMarker(head, kill) { const h = $('hit'); h.style.transform = kill ? 'scale(1.7)' : ''; if (kill) { h.style.borderColor = head ? '#ffd23f' : '#ffffff'; h.style.transform = 'scale(1.7) rotate(45deg)'; h.style.borderRadius = '4px'; h.style.opacity = 1; hitT = 0.28; return; } h.style.borderRadius = '50%'; h.style.opacity = 1; h.style.borderColor = head ? '#ffd23f' : ({ rico: '#7ce8ff', xbow: '#ffb040', bow: '#40e8ff', arc: '#b05aff', rail: '#ff3a8a', flame: '#ff7a2a', shotgun: '#ffe060', magnum: '#ffe060', sniper: '#ffffff', minigun: '#ff9a40', gl: '#ff7a2a' }[state.cur] || '#ff4d4d'); hitT = 0.15; }
 const _v = new THREE.Vector3();
 function floatText(point, text, cls = '') {
   const layer = $('fl'); if (layer.childElementCount > 14) return;
@@ -1757,7 +1758,7 @@ const SHOP = [
   { name: 'Match barrel', sal: 1, desc: () => 'Craft: +15% damage', cost: () => 10, can: () => !state.mods.barrel, buy: () => { state.mods.barrel = 1; }, max: () => state.mods.barrel, owned: () => state.mods.barrel },
   { name: 'Stabilizer', sal: 1, desc: () => 'Craft: -40% weapon spread', cost: () => 6, can: () => !state.mods.stab, buy: () => { state.mods.stab = 1; }, max: () => state.mods.stab, owned: () => state.mods.stab },
   { name: 'Combat bot', sal: 1, desc: () => 'Craft: a ground bot that follows you and shoots enemies. ' + BOTS.length + '/2 built', cost: () => 15, can: () => BOTS.length < 2, buy: () => { spawnBot(); } }
-].concat(['xbow', 'baton', 'magnum', 'smg', 'burst', 'shotgun', 'sniper', 'minigun', 'rail', 'gl', 'flame', 'bow', 'arc', 'blade', 'turret', 'mine'].map((k) => ({ name: 'Unlock ' + WEAPONS[k].name, desc: () => ({ xbow: 'Slow heavy bolt, 115 damage, pierces 2 enemies, sticks in walls. Skewer 2 for bonus coins', baton: 'Fast melee sweep, 45 damage, never runs out', burst: 'Fires 3 rounds per trigger pull, accurate, 24 damage each', magnum: 'Slow revolver, 72 damage per shot, accurate', minigun: '120 round belt, very fast, loose spread', rail: 'Piercing beam hits every enemy in line, 110 damage each', smg: 'Fast automatic fire', shotgun: '9 pellets, brutal up close', sniper: 'One-shot power, scope zoom', gl: 'Bouncing grenades, big blast. Careful up close', flame: 'Short range stream, sets enemies on fire', bow: 'Energy arrow pierces up to 3 enemies', arc: 'Lightning chains to up to 3 nearby enemies', blade: 'Melee sweep, never runs out', turret: 'Deploy a turret for 24s', mine: 'Deploy a mine that blasts on contact' })[k], cost: () => WEAPONS[k].cost, can: () => !state.unlocked[k], buy: () => { state.unlocked[k] = true; state.ammo[k] = { mag: effMag(k), res: WEAPONS[k].res }; }, max: () => state.unlocked[k], owned: () => state.unlocked[k] })));
+].concat(['rico', 'xbow', 'baton', 'magnum', 'smg', 'burst', 'shotgun', 'sniper', 'minigun', 'rail', 'gl', 'flame', 'bow', 'arc', 'blade', 'turret', 'mine'].map((k) => ({ name: 'Unlock ' + WEAPONS[k].name, desc: () => ({ rico: 'Shots bounce off walls once: +25% damage after the bounce, bank shots pay +5 coins. 38 damage', xbow: 'Slow heavy bolt, 115 damage, pierces 2 enemies, sticks in walls. Skewer 2 for bonus coins', baton: 'Fast melee sweep, 45 damage, never runs out', burst: 'Fires 3 rounds per trigger pull, accurate, 24 damage each', magnum: 'Slow revolver, 72 damage per shot, accurate', minigun: '120 round belt, very fast, loose spread', rail: 'Piercing beam hits every enemy in line, 110 damage each', smg: 'Fast automatic fire', shotgun: '9 pellets, brutal up close', sniper: 'One-shot power, scope zoom', gl: 'Bouncing grenades, big blast. Careful up close', flame: 'Short range stream, sets enemies on fire', bow: 'Energy arrow pierces up to 3 enemies', arc: 'Lightning chains to up to 3 nearby enemies', blade: 'Melee sweep, never runs out', turret: 'Deploy a turret for 24s', mine: 'Deploy a mine that blasts on contact' })[k], cost: () => WEAPONS[k].cost, can: () => !state.unlocked[k], buy: () => { state.unlocked[k] = true; state.ammo[k] = { mag: effMag(k), res: WEAPONS[k].res }; }, max: () => state.unlocked[k], owned: () => state.unlocked[k] })));
 function renderShop() {
   $('shopCoins').innerHTML = I('coin') + ' ' + state.coins + ' &nbsp;&middot;&nbsp; ' + I('bolt') + ' ' + state.salvage + ' salvage'; const g = $('shopGrid'); g.innerHTML = '';
   SHOP.forEach((it) => {
@@ -1793,7 +1794,7 @@ function fire() { recEv('s', 0, 0);
   if (!(state.surgeT > 0)) a.mag--; if (W.kind === 'blade') a.mag++; state.shots++; state.fireT = W.rate / ((1 + 0.1 * state.rateLvl) * (state.hasteT > 0 ? 1.6 : 1)); const _fl = W.kind === 'flame'; state.flameN = (state.flameN || 0) + 1; const _snd = !_fl || state.flameN % 3 === 1; if (_snd) { sfx(state.cur); if (NET.mode === 'client') netSend({ t: 'fire', cur: state.cur }); else if (NET.mode === 'host') netBroadcast({ t: 'fire', pid: 0, cur: state.cur }); } player.kick += W.recoil; { const rp = W.recoil * 0.18; player.pitch += rp; player.rcl = Math.min(0.5, (player.rcl || 0) + rp); } AIMX.bloom = Math.min(1.6, AIMX.bloom + (W.pellets > 1 ? 0.05 : 0.16)); AIMX.last = performance.now(); weaponKick = 1;
   const wp = weapons[state.cur]; flashT = DEMO ? 0.3 : 0.06;
   const fl = wp.userData.flash; fl.visible = true; fl.userData.light.intensity = 9;
-  fl.userData.light.color.setHex({ xbow: 0xffb040, bow: 0x40e8ff, arc: 0xb05aff, rail: 0xff3a8a, flame: 0xff7a2a, gl: 0xff7a2a, shotgun: 0xffe060, magnum: 0xffe060, sniper: 0xffffff, minigun: 0xff9a40, smg: 0xa0e0ff }[state.cur] || 0xffb060);
+  fl.userData.light.color.setHex({ rico: 0x7ce8ff, xbow: 0xffb040, bow: 0x40e8ff, arc: 0xb05aff, rail: 0xff3a8a, flame: 0xff7a2a, gl: 0xff7a2a, shotgun: 0xffe060, magnum: 0xffe060, sniper: 0xffffff, minigun: 0xff9a40, smg: 0xa0e0ff }[state.cur] || 0xffb060);
   fl.userData.tex.offset.set(Math.floor(Math.random() * 4) / 4, 0); fl.rotation.z = Math.random() * 6;
   if (state.cur !== 'shotgun' && !W.kind) ejectCasing();
   camera.updateMatrixWorld(true); const origin = new THREE.Vector3(); camera.getWorldPosition(origin);
@@ -1831,6 +1832,33 @@ function fire() { recEv('s', 0, 0);
     if (dS < 159) { try { if (!window.__boltG) { window.__boltG = { g: new THREE.CylinderGeometry(0.02, 0.02, 0.7, 5), m: new THREE.MeshBasicMaterial({ color: 0xffc060 }) }; } const bolt = new THREE.Mesh(window.__boltG.g, window.__boltG.m); bolt.position.copy(endP).addScaledVector(dir, -0.25); bolt.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), dir); scene.add(bolt); setTimeout(() => scene.remove(bolt), 9000); } catch (er) {} }
     if (n >= 2 && NET.mode !== 'client' && !isPvp()) { state.coins += 15; floatText(endP.clone(), 'SKEWER +15', 'c'); sfx('powerup', 0.5); }
     if (n) state.hits++; updateHud(); if (a.mag === 0 && a.res > 0) setTimeout(() => { if (!state.over && state.alive) reload(); }, 250); return;
+  }
+  if (W.kind === 'rico') {
+    let _o = origin.clone(), _d = new THREE.Vector3(0, 0, -1).applyQuaternion(camera.quaternion), _from = muzzle.clone(), _n = 0, _bounced = false;
+    for (let leg = 0; leg < 2; leg++) {
+      ray.set(_o, _d); ray.far = 120;
+      const hS = ray.intersectObjects(solids, false), hF = ray.intersectObject(floor, false);
+      const hW = (hS.length && (!hF.length || hS[0].distance < hF[0].distance)) ? hS[0] : (hF.length ? hF[0] : null);
+      const dS = hW ? hW.distance : 120;
+      const hE = ray.intersectObjects(enemyMeshes, false).filter((h) => !h.object.userData.enemy.dead);
+      const pv = pvpShot(_o, _d, dS);
+      if (hE.length && hE[0].distance < dS && (!pv || hE[0].distance < pv.t)) {
+        const h = hE[0], e0 = h.object.userData.enemy, head = !!h.object.userData.head;
+        damageEnemy(e0, W.dmg * dmgMul() * (head ? 2 : 1) * (_bounced ? 1.25 : 1), head, h.point);
+        tracer(_from, h.point, 0x7ce8ff); spark(h.point, 0x7ce8ff, 6, 3); _n++;
+        if (_bounced && NET.mode !== 'client' && !isPvp()) { state.coins += 5; floatText(h.point.clone(), 'BANK SHOT +5', 'c'); sfx('coin', 0.5); }
+        break;
+      } else if (pv) {
+        pvpDamage(pv, W.dmg * dmgMul() * (pv.head ? 2 : 1)); tracer(_from, pv.point, 0x7ce8ff); _n++; break;
+      } else if (hW && dS < 119 && leg === 0) {
+        const hp2 = _o.clone().addScaledVector(_d, dS);
+        const nm = hW.face ? hW.face.normal.clone().transformDirection(hW.object.matrixWorld) : new THREE.Vector3(0, 1, 0);
+        tracer(_from, hp2, 0x7ce8ff); spark(hp2, 0x7ce8ff, 8, 4);
+        _d = _d.clone().sub(nm.clone().multiplyScalar(2 * _d.dot(nm))).normalize();
+        _o = hp2.clone().addScaledVector(_d, 0.06); _from = hp2; _bounced = true; continue;
+      } else { tracer(_from, _o.clone().addScaledVector(_d, Math.min(dS, 120)), 0x7ce8ff); break; }
+    }
+    if (_n) state.hits++; updateHud(); if (a.mag === 0 && a.res > 0) setTimeout(() => { if (!state.over && state.alive) reload(); }, 250); return;
   }
   if (W.kind === 'arc') {
     state.heat = (state.heat || 0) + 0.22; if (state.heat >= 1) { state.heat = 1; state.heatLock = 1.5; toast('OVERHEAT'); sfx('overheat'); spark(muzzle.clone(), 0xdddddd, 14, 2.5); spark(muzzle.clone(), 0xff5030, 6, 3); }
@@ -2078,7 +2106,7 @@ function killCredit(pos, boss) {
   updateHud();
 }
 const KR = { list: [] };
-function killRing(e, head) { if (settings.fx === false) return; try { const big = e.type === 'boss' ? 2.2 : e.elite ? 1.4 : 1; const wc = { minigun: 0xff9a40, magnum: 0xffe060, rail: 0xff3a8a, smg: 0xa0e0ff, bow: 0x40e8ff, arc: 0xb05aff, flame: 0xff6a20 }[state.cur]; const col = head ? 0xffd23f : (wc || 0xffffff); const m = new THREE.Mesh(new THREE.RingGeometry(0.85, 1, 28), new THREE.MeshBasicMaterial({ color: col, transparent: true, opacity: 0.9, side: THREE.DoubleSide, blending: THREE.AdditiveBlending, depthWrite: false, fog: false })); m.position.copy(e.root.position); m.position.y += 0.9; m.lookAt(camera.getWorldPosition(new THREE.Vector3())); scene.add(m); KR.list.push({ m, t: 0, big }); } catch (er) {} }
+function killRing(e, head) { if (settings.fx === false) return; try { const big = e.type === 'boss' ? 2.2 : e.elite ? 1.4 : 1; const wc = { rico: 0x7ce8ff, minigun: 0xff9a40, magnum: 0xffe060, rail: 0xff3a8a, smg: 0xa0e0ff, bow: 0x40e8ff, arc: 0xb05aff, flame: 0xff6a20 }[state.cur]; const col = head ? 0xffd23f : (wc || 0xffffff); const m = new THREE.Mesh(new THREE.RingGeometry(0.85, 1, 28), new THREE.MeshBasicMaterial({ color: col, transparent: true, opacity: 0.9, side: THREE.DoubleSide, blending: THREE.AdditiveBlending, depthWrite: false, fog: false })); m.position.copy(e.root.position); m.position.y += 0.9; m.lookAt(camera.getWorldPosition(new THREE.Vector3())); scene.add(m); KR.list.push({ m, t: 0, big }); } catch (er) {} }
 function onKill(e, head) {
   killRing(e, head);
   if (e.elite && NET.mode !== 'client' && !isPvp()) { try { const ep = e.root.position.clone().setY(0.15); say('VOLATILE ELITE', 0.9, 'it blows'); spark(ep.clone().setY(1), 0xff8a2a, 22, 8); const rr = new THREE.Mesh(ringGeo, new THREE.MeshBasicMaterial({ color: 0xff8a2a, transparent: true, opacity: 0.85, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide })); rr.rotation.x = -Math.PI / 2; rr.position.copy(ep); rr.scale.setScalar(2); scene.add(rr); fx.push({ m: rr, v: new THREE.Vector3(), life: 0.45, grav: 0, still: true, fadeT: 0.45, s0: 2 }); sfx('gl', 0.5); for (const o of enemies) { if (o.dead || o === e) continue; if (Math.hypot(o.root.position.x - ep.x, o.root.position.z - ep.z) < 5) damageEnemy(o, 60, false, o.root.position.clone().setY(1)); } if (Math.hypot(player.pos.x - ep.x, player.pos.z - ep.z) < 4 && state.alive) hurt(14, ep); } catch (er) {} }
