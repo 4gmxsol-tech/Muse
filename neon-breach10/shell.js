@@ -189,3 +189,22 @@ body:not(.touch) #menuBtn,body:not(.touch) #menuPop{display:none}
 
 // v12da: desktop layout/settings buttons no longer sit on the minimap
 { const st = document.createElement('style'); st.textContent = 'html body:not(.touch) #hudGear,html body:not(.touch) #hudSet{left:14px!important;top:auto!important;height:38px!important;font-size:12px!important;padding:0 12px!important;opacity:.85}html body:not(.touch) #hudGear{bottom:196px!important}html body:not(.touch) #hudSet{bottom:150px!important}html body:not(.touch) #hudGear:hover,html body:not(.touch) #hudSet:hover{opacity:1}'; document.head.appendChild(st); }
+
+// ---- v12dc: reload ring around the crosshair ----
+{
+  const hud = $('hud');
+  if (hud) {
+    const st = document.createElement('style'); st.textContent = '#rlRing{position:absolute;left:50%;top:50%;width:54px;height:54px;margin:-27px 0 0 -27px;border-radius:50%;opacity:0;transition:opacity .12s;pointer-events:none;-webkit-mask:radial-gradient(circle,transparent 20px,#000 21px,#000 25px,transparent 26px);mask:radial-gradient(circle,transparent 20px,#000 21px,#000 25px,transparent 26px)}#rlRing.on{opacity:.95}#rlMark{position:absolute;left:50%;top:50%;width:2px;height:8px;margin:-29px 0 0 -1px;background:#fff;box-shadow:0 0 6px #ffd23f;transform-origin:50% 29px;pointer-events:none}';
+    document.head.appendChild(st);
+    const ring = document.createElement('div'); ring.id = 'rlRing'; hud.appendChild(ring);
+    const mk = document.createElement('div'); mk.id = 'rlMark'; mk.style.display = 'none'; hud.appendChild(mk);
+    const loop = () => {
+      requestAnimationFrame(loop);
+      const G = window.__game; if (!G) return; const S = G.state;
+      const on = S.reloadT > 0 && S.reloadMax > 0.5 && !S.reloadDone && S.phase === 'play';
+      ring.classList.toggle('on', on); mk.style.display = on ? 'block' : 'none';
+      if (on) { const pr = Math.max(0, Math.min(1, 1 - S.reloadT / S.reloadMax)); const deg = Math.round(pr * 360); const hot = pr >= 0.55 && pr <= 0.75; ring.style.background = 'conic-gradient(' + (hot ? '#ffd23f' : '#ffb25a') + ' ' + deg + 'deg, rgba(255,255,255,.16) 0)'; mk.style.transform = 'rotate(' + Math.round(0.65 * 360) + 'deg)'; }
+    };
+    loop();
+  }
+}

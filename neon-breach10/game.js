@@ -676,7 +676,7 @@ function stepStrike(dt) {
         s.beam = new THREE.Mesh(STRIKE.g.beam, new THREE.MeshBasicMaterial({ color: 0xfff0b0, transparent: true, opacity: 1, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide })); s.beam.position.set(s.x, 20, s.z); scene.add(s.beam); s.ring.material.color.set(0xffffff); s.done = 0.3;
         spark(new THREE.Vector3(s.x, 0.4, s.z), 0xffe070, 24, 9); sfx('gl', 0.7); player.shake = Math.max(player.shake || 0, Math.max(0, 0.45 - Math.hypot(player.pos.x - s.x, player.pos.z - s.z) / 60));
         if (state.alive && !state.down && Math.hypot(player.pos.x - s.x, player.pos.z - s.z) < 3.2 && player.pos.y < 3.6) hurt(24, new THREE.Vector3(s.x, 0, s.z));
-        if (NET.mode !== 'client') hazardHit(s.x, s.z, 3.2, 90);
+        if (NET.mode !== 'client') { const d0 = enemies.filter((o) => o.dead).length; hazardHit(s.x, s.z, 3.2, 90); const nk = enemies.filter((o) => o.dead).length - d0; if (nk > 0 && !isPvp()) { state.coins += 10 * nk; floatText(new THREE.Vector3(s.x, 2.2, s.z), 'STORM KILL +' + 10 * nk, 'c'); } }
       }
     } else {
       s.done -= dt; s.beam.material.opacity = Math.max(0, s.done / 0.3); s.ring.material.opacity = Math.max(0, s.done / 0.3);
