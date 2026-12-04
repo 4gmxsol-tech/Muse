@@ -1443,6 +1443,12 @@ function fire() { recEv('s', 0, 0);
   }
   if (hitAny) state.hits++; updateHud(); if (a.mag === 0 && a.res > 0 && !DEMO) setTimeout(() => { if (!state.over && state.alive) reload(); }, 250);
 }
+// ---- flashlight (F): spot light on the camera, battery drains while on ----
+const FL = { on: false, bat: 100, lamp: null, toggle() { if (!FL.on && FL.bat < 8) { toast('Flashlight charging'); return; } FL.on = !FL.on; sfx('empty', 0.5); }, tick(dt) {
+  if (!FL.lamp) { FL.lamp = new THREE.SpotLight(0xfff2d0, 60, 45, 0.45, 0.5, 1.2); FL.lamp.position.set(0, 0, 0); FL.lamp.target.position.set(0, 0, -1); camera.add(FL.lamp); camera.add(FL.lamp.target); FL.lamp.visible = false; }
+  if (state.over || !state.alive) FL.on = false;
+  if (FL.on) { FL.bat -= 6 * dt; if (FL.bat <= 0) { FL.bat = 0; FL.on = false; toast('Flashlight out'); } } else FL.bat = Math.min(100, FL.bat + 4 * dt);
+  FL.lamp.visible = FL.on; const el = document.getElementById('flBar'); if (el) { const show = FL.on || FL.bat < 100; el.style.display = show ? 'block' : 'none'; if (show) el.firstChild.style.width = FL.bat + '%'; } } };
 // ---- map events: bombardment, blackout, storm ----
 const MEV = { next: 30, dark: 0, storm: 0, strikes: [], base: null };
 function mevStart(k, pts, len) {
@@ -1669,7 +1675,7 @@ const _wlTap = (e) => { const sp = e.target.closest && e.target.closest('span[da
 $('wl').addEventListener('touchstart', _wlTap, { passive: false }); $('wl').addEventListener('mousedown', _wlTap);
 // ---------- input (keyboard / mouse) ----------
 const keys = {}; let mouseDown = false, locked = false, mouseLatch = false;
-const DEFAULT_BINDS = { fwd: 'KeyW', back: 'KeyS', left: 'KeyA', right: 'KeyD', jump: 'Space', sprint: 'ShiftLeft', reload: 'KeyR', ability: 'KeyQ', ping: 'KeyG', revive: 'KeyE' };
+const DEFAULT_BINDS = { fwd: 'KeyW', back: 'KeyS', left: 'KeyA', right: 'KeyD', jump: 'Space', sprint: 'ShiftLeft', reload: 'KeyR', ability: 'KeyQ', ping: 'KeyG', revive: 'KeyE', light: 'KeyF' };
 const BINDS = window.__binds || {};
 for (const k in DEFAULT_BINDS) if (typeof BINDS[k] !== 'string') BINDS[k] = DEFAULT_BINDS[k];
 try { const b = JSON.parse(localStorage.getItem('nb10keys') || 'null'); if (b) for (const k in DEFAULT_BINDS) if (typeof b[k] === 'string') BINDS[k] = b[k]; } catch (e) {}
@@ -1679,6 +1685,7 @@ addEventListener('keydown', (e) => {
   if (e.code === BINDS.ping) { doPing(); return; }
   keys[e.code] = true; if (!state.alive) return;
   if (e.code === BINDS.reload) reload();
+  if (e.code === BINDS.light) FL.toggle();
   if (e.code === BINDS.ability) useAbility();
   const di = 'Digit1 Digit2 Digit3 Digit4 Digit5 Digit6 Digit7 Digit8 Digit9 Digit0 Minus Equal'.split(' ').indexOf(e.code);
   if (di >= 0) switchTo(ORDER[di]);
@@ -1900,7 +1907,7 @@ function frame() {
   { const sp = Math.hypot(player.vel.x, player.vel.z); const k = 1 + Math.min(0.6, sp * 0.045) + weaponKick * 0.35; $('cross').style.transform = 'scale(' + k.toFixed(2) + ')'; }
   hudT -= dt; if (hudT <= 0) { updateHud(); hudT = 0.2; }
   if (CORE.grp && CORE.grp.visible) { CORE.inner.rotation.y += dt * 0.8; CORE.flash = Math.max(0, CORE.flash - dt); CORE.mat.emissiveIntensity = 0.8 + Math.sin(t * 3) * 0.25 + CORE.flash * 4; }
-  laserTick(dt, t); swTick(dt, t);
+  laserTick(dt, t); swTick(dt, t); FL.tick(dt);
   { if (state.heatLock > 0) { state.heatLock -= dt; if (state.heatLock <= 0) { state.heatLock = 0; state.heat = 0.3; } } else if (state.heat > 0 && state.fireT <= 0) state.heat = Math.max(0, state.heat - 0.35 * dt);
     const hb = document.getElementById('heatBar'); if (hb) { const on = state.cur !== undefined && WEAPONS[state.cur] && WEAPONS[state.cur].kind === 'arc' && (state.heat > 0 || state.heatLock > 0); hb.style.display = on ? 'block' : 'none'; if (on) { const h = state.heatLock > 0 ? 1 : state.heat; const f = hb.firstChild; f.style.width = (h * 100) + '%'; f.style.background = 'hsl(' + Math.round(275 - 275 * h) + ',90%,60%)'; } } }
   supplyTick(dt, t);
@@ -2570,7 +2577,7 @@ $('shareBtn').addEventListener('click', () => {
   if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(t).then(done, () => { window.prompt('Copy your result:', t); });
   else window.prompt('Copy your result:', t);
 });
-window.__game = { SW, SD, LG, colliders, spawnEnemy, MEV, mevStart, deployables, bots: BOTS, spawnBot, deploy, damageEnemy, pauseGame, hurt, shareText, pvpScore, pvpDamage, pvpShot, pvpDown, pvpEnd, isPvp, hostBreak, healPulse, useAbility, CLS, STATS, weapons, camera, net: NET, state, enemies, player, fire, barrels, switchTo, setZoom, keys, startWave, openShop, pickups, save, settings, endGame, pauseGame, spawnEnemy,
+window.__game = { FL, SW, SD, LG, colliders, spawnEnemy, MEV, mevStart, deployables, bots: BOTS, spawnBot, deploy, damageEnemy, pauseGame, hurt, shareText, pvpScore, pvpDamage, pvpShot, pvpDown, pvpEnd, isPvp, hostBreak, healPulse, useAbility, CLS, STATS, weapons, camera, net: NET, state, enemies, player, fire, barrels, switchTo, setZoom, keys, startWave, openShop, pickups, save, settings, endGame, pauseGame, spawnEnemy,
   hurt, skipToWave(n) { enemies.splice(0).forEach((e) => { scene.remove(e.root); if (e.laser) scene.remove(e.laser); }); enemyMeshes.length = 0; state.wave = n - 1; state.toSpawn = 0; state.bossPending = false; state.waveClear = false; startWave(); },
   killAll() { enemies.filter((e) => !e.dead).forEach((e) => damageEnemy(e, 99999, false, e.root.position.clone().setY(1.2))); }, ghost: () => GHOST };
 

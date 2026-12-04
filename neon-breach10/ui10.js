@@ -73,7 +73,7 @@ function enter() { document.body.classList.add('editing'); bar.style.display = '
 function leave() { document.body.classList.remove('editing'); bar.style.display = 'none'; Object.values(els).forEach((e) => { if (e) { delete e.dataset.edit; e.classList.remove('sel'); } }); save(); sets.open = true; }
 // keybind remapping
 const KB = window.__binds || (window.__binds = {}); const KB_DEF = window.__defaultBinds || { fwd: 'KeyW', back: 'KeyS', left: 'KeyA', right: 'KeyD', jump: 'Space', sprint: 'ShiftLeft', reload: 'KeyR', ability: 'KeyQ', ping: 'KeyG', revive: 'KeyE' };
-const KB_NAMES = { fwd: 'Move forward', back: 'Move back', left: 'Move left', right: 'Move right', jump: 'Jump', sprint: 'Sprint', reload: 'Reload', ability: 'Class ability', ping: 'Ping', revive: 'Revive' };
+const KB_NAMES = { fwd: 'Move forward', back: 'Move back', left: 'Move left', right: 'Move right', jump: 'Jump', sprint: 'Sprint', reload: 'Reload', ability: 'Class ability', ping: 'Ping', revive: 'Revive', light: 'Flashlight' };
 const pretty = (c) => c.replace(/^Key/, '').replace(/^Digit/, '').replace('ShiftLeft', 'L Shift').replace('ShiftRight', 'R Shift').replace('ControlLeft', 'L Ctrl').replace('ControlRight', 'R Ctrl').replace('Space', 'Space').replace('Arrow', '');
 const kbSec = document.createElement('div'); kbSec.innerHTML = '<div class="sec">Controls</div><div id="kbBox"></div><div style="margin-top:6px"><button class="chip" id="kbReset" type="button">Reset controls</button></div>';
 sets.appendChild(kbSec);
