@@ -209,6 +209,10 @@ const MAPS = {
     walls: [[-16, 0, 1.4, 8, 2.6], [16, 0, 1.4, 8, 2.6], [0, 16, 8, 1.4, 2.6], [0, -18, 8, 1.4, 2.6]], pillars: [[-26, -26, 6], [26, -26, 6], [-26, 26, 6], [26, 26, 6]],
     bags: [[-20, 8, 5, 0.3], [20, -8, 5, -0.3], [4, 30, 6, 0]], lamps: [[-24, -24], [24, -24], [-24, 24], [24, 24]], barrels: [[-6, 18], [6, -18], [-22, -8], [22, 8]], pits: [],
     plats: [[0, 0, 7, 7, 1.2]] },
+  nexus: { name: 'Nexus Core', desc: 'Derelict reactor ring around a humming core. Every 20 s or so the core fires an EMP surge: enemies freeze for a moment and shields and plates drop for 6 s, but your radar goes dark too. Time your pushes to the surge.', R: 38, nexus: true, floorBase: '#232838', floorTint: [0.9, 0.95, 1.15], wallTint: [0.8, 0.85, 1.25], cloudRGB: '12,16,36', cloudLit: '90,220,255', fog: [0x0a0e1c, 22, 105], sky: [[0, '#04060f'], [0.45, '#0c1230'], [0.62, '#1c3a6a'], [0.74, '#58d8ff'], [0.78, '#0a1020'], [1, '#05070e']], sunXY: [330, 330], sunRGB: '140,220,255', hemi: [0x6ab8e8, 0x0c1020, 0.85], sunL: [0x8ad8ff, 1.7, [-24, 32, -26]], lamp: 0x58d8ff, neon: [0x58e8ff, 0x8a70ff, 0x58e8ff, 0x8a70ff], dustCol: 0x88d8ff, dustSize: 0.08,
+    crates: [[-10, -10, 2.4], [10, -10, 2.4], [-10, 10, 2.4], [10, 10, 2.4], [-22, 0, 2.2], [22, 0, 2.2], [0, -22, 2.2], [0, 22, 2.2]],
+    walls: [[-16, -16, 6, 1.4, 2.6], [16, -16, 6, 1.4, 2.6], [-16, 16, 6, 1.4, 2.6], [16, 16, 6, 1.4, 2.6]], pillars: [[-26, -26, 7], [26, -26, 7], [-26, 26, 7], [26, 26, 7], [0, -30, 6], [0, 30, 6]],
+    bags: [[-6, 30, 5, 0], [6, -30, 5, 0]], lamps: [[-22, -22], [22, -22], [-22, 22], [22, 22]], barrels: [[-14, 20], [14, -20], [-26, 10], [26, -10]], pits: [] },
   wells: { name: 'Gravity Wells', desc: 'Derelict lab around three gravity wells. Wells pull you and enemies in for 6 s, then push everything away for 6 s. The core burns: stay out of the dark centre. Use pulls to gather enemies, pushes to escape.', R: 42, high: true, stars: true, wells: [[-18, -10], [18, -10], [0, 20]], floorBase: '#2a2438', floorTint: [0.9, 0.85, 1.15], wallTint: [0.9, 0.85, 1.2], cloudRGB: '20,10,40', cloudLit: '200,90,255', fog: [0x0a0614, 28, 120], sky: [[0, '#04020c'], [0.45, '#140a30'], [0.62, '#3a1a6a'], [0.74, '#c05aff'], [0.78, '#0a0614'], [1, '#05030a']], sunXY: [600, 320], sunRGB: '200,110,255', hemi: [0xb090ff, 0x180c2a, 0.85], sunL: [0xd0b0ff, 1.8, [20, 30, -26]], lamp: 0xc080ff, neon: [0xb05aff, 0x40e8ff, 0xb05aff, 0x40e8ff], dustCol: 0xd8b8ff, dustSize: 0.09,
     crates: [[-8, -2, 2.4], [8, -2, 2.4], [0, -26, 2.4], [-34, 10, 2.2], [34, 10, 2.2], [-8, 28, 2.2], [8, 28, 2.2]],
     walls: [[-30, -20, 1.4, 7, 2.6], [30, -20, 1.4, 7, 2.6]], pillars: [[-34, -30, 7], [34, -30, 7], [-34, 32, 7], [34, 32, 7]],
@@ -711,6 +715,35 @@ function stepQuake(dt) {
     if (!isCli) for (const e of enemies) { if (e.dead || e.qkW === QUAKE.n || e.fly) continue; const _ed = Math.hypot(e.root.position.x, e.root.position.z); if (Math.abs(_ed - QUAKE.r) < 1.2) { e.qkW = QUAKE.n; damageEnemy(e, 30, false, e.root.position.clone().setY(1), true); if (e.dead) { state.score += 50; say('HAZARD KILL', 1.2, '+50 score'); } } }
     if (QUAKE.r > R0 * 1.4) { QUAKE.r = -1; if (QUAKE.ring) QUAKE.ring.visible = false; }
   } else if (QUAKE.ring) QUAKE.ring.visible = false;
+}
+// ---------- Nexus Core: EMP surge ----------
+const EMP = { t: 18, warn: 0, down: 0, n: 0, flash: 0, inited: false, core: null, glow: null, flashRing: null, rings: [], conduits: [], _rad: false };
+function initEmp() {
+  EMP.inited = true;
+  const py = new THREE.Mesh(new THREE.CylinderGeometry(1.5, 1.9, 7, 10), new THREE.MeshStandardMaterial({ color: 0x141a2e, metalness: 0.85, roughness: 0.3, emissive: 0x0a1030 }));
+  py.position.set(0, 3.5, 0); py.castShadow = true; scene.add(py); solids.push(py);
+  colliders.push({ minX: -1.9, maxX: 1.9, minZ: -1.9, maxZ: 1.9, h: 7 });
+  const core = new THREE.Mesh(new THREE.SphereGeometry(0.85, 20, 14), new THREE.MeshBasicMaterial({ color: 0x66e8ff, transparent: true, opacity: 0.95, blending: THREE.AdditiveBlending, depthWrite: false, fog: false })); core.position.set(0, 5.8, 0); scene.add(core); EMP.core = core;
+  const gs = new THREE.Sprite(new THREE.SpriteMaterial({ map: glowTex, color: 0x66e8ff, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, opacity: 0.7 })); gs.scale.set(6.5, 6.5, 1); gs.position.set(0, 5.8, 0); scene.add(gs); EMP.glow = gs;
+  for (let i = 0; i < 2; i++) { const r = new THREE.Mesh(new THREE.TorusGeometry(1.7 + i * 0.55, 0.06, 8, 40), new THREE.MeshBasicMaterial({ color: i ? 0x8a70ff : 0x58e8ff, transparent: true, opacity: 0.8, blending: THREE.AdditiveBlending, depthWrite: false, fog: false })); r.position.set(0, 4.6 + i * 1.2, 0); r.rotation.x = Math.PI / 2; scene.add(r); EMP.rings.push(r); }
+  for (let i = 0; i < 4; i++) { const L = (TH.R || 38) - 8; const c = new THREE.Mesh(new THREE.BoxGeometry(0.5, 0.04, L), new THREE.MeshBasicMaterial({ color: 0x40c8ff, transparent: true, opacity: 0.3, blending: THREE.AdditiveBlending, depthWrite: false, fog: false })); const a = i * Math.PI / 2; c.position.set(Math.sin(a) * (L / 2 + 2.4), 0.07, Math.cos(a) * (L / 2 + 2.4)); c.rotation.y = a; scene.add(c); EMP.conduits.push(c); }
+  const fr = new THREE.Mesh(new THREE.RingGeometry(0.94, 1, 64), new THREE.MeshBasicMaterial({ color: 0x8ae8ff, transparent: true, opacity: 0.85, side: THREE.DoubleSide, blending: THREE.AdditiveBlending, depthWrite: false, fog: false })); fr.rotation.x = -Math.PI / 2; fr.position.y = 0.12; fr.visible = false; scene.add(fr); EMP.flashRing = fr;
+}
+function empFireFx() { EMP.flash = 0.01; sfx('shieldbreak', 1); sfx('boom', 0.5); player.shake = Math.max(player.shake || 0, 0.3); say('EMP SURGE', 1.6, 'enemies stunned, shields down, radar offline'); }
+function stepEmp(dt) {
+  if (!EMP.inited) initEmp();
+  const isCli = NET.mode === 'client'; const tt = performance.now() / 1000;
+  EMP.core.scale.setScalar(1 + Math.sin(tt * 3) * 0.07 + (EMP.warn > 0 ? 0.3 : 0));
+  EMP.glow.material.opacity = 0.55 + Math.sin(tt * 3) * 0.12 + (EMP.warn > 0 ? 0.35 : 0);
+  EMP.rings.forEach((r, i) => { r.rotation.z += dt * (0.5 + i * 0.3) * (i ? -1 : 1); });
+  EMP.conduits.forEach((c, i) => { c.material.opacity = Math.max(0.05, (EMP.warn > 0 ? 0.8 : 0.28) + Math.sin(tt * 4 + i * 1.7) * 0.1); });
+  if (!isCli && EMP.warn <= 0 && EMP.down <= 0) { EMP.t -= dt; if (EMP.t <= 0) { EMP.warn = 2.5; say('EMP SURGE CHARGING', 2, 'get ready to push'); sfx('lock', 0.8); } }
+  if (EMP.warn > 0) { EMP.warn -= dt; if (EMP.warn <= 0 && !isCli) { EMP.warn = 0; EMP.n++; EMP.down = 6; EMP.t = 20 + Math.random() * 6;
+    for (const e of enemies) { if (e.dead || e.type === 'boss') continue; e.stunT = Math.max(e.stunT || 0, 2.5); e.empSup = 6; spark(e.root.position.clone().setY(1.3), 0x66e8ff, 8, 5); }
+    empFireFx(); toast('EMP SURGE: enemies stunned, shields down'); } else if (EMP.warn < 0) EMP.warn = 0; }
+  if (EMP.down > 0) { EMP.down = Math.max(0, EMP.down - dt); }
+  const _off = EMP.down > 0; if (EMP._rad !== _off) { EMP._rad = _off; const _rc = $('radar'); if (_rc) _rc.style.opacity = _off ? '0.12' : ''; }
+  if (EMP.flash > 0) { EMP.flash += dt * 26; const R0 = (TH.R || 38) * 1.5; EMP.flashRing.visible = true; EMP.flashRing.scale.setScalar(Math.max(0.05, EMP.flash)); EMP.flashRing.material.opacity = Math.max(0, 0.9 * (1 - EMP.flash / R0)); if (EMP.flash >= R0) { EMP.flash = 0; EMP.flashRing.visible = false; } }
 }
 const LAVA = { t: 10, ph: 0, lvl: 0, mesh: null, tick: 0.5, inited: false };
 function initLava() {
@@ -1460,6 +1493,7 @@ function stepEnemies(dt) {
     if (e.lurker) { if (e.baseSpd == null) e.baseSpd = e.speed; const sn = lurkSeen(e); e.lurkSeen = sn; e.speed = e.baseSpd * (sn ? 0 : 1.6); if (e.lurkGl) e.lurkGl.material.opacity = sn ? 0.25 : 0.7; }
     e.t += dt; const p = e.root.position; const dx = player.pos.x - p.x, dz = player.pos.z - p.z, dist = Math.hypot(dx, dz) || 0.001;
     { const _ty = Math.atan2(dx, dz); if (e.type === 'bulwark') { let _da = _ty - e.root.rotation.y; _da = Math.atan2(Math.sin(_da), Math.cos(_da)); e.root.rotation.y += _da * Math.min(1, dt * 1.8); } else e.root.rotation.y = _ty; } const fxn = dx / dist, fzn = dz / dist;
+    if (e.stunT > 0) { e.stunT -= dt; if (e.empSup > 0) e.empSup -= dt; if (e.shieldMesh) e.shieldMesh.visible = e.shield > 0 && !(e.empSup > 0); if (e.plateMesh) { const _s2 = e.empSup > 0; e.plateEdge.material.opacity = _s2 ? 0.08 : 0.4; e.plateCore.material.emissive.setHex(_s2 ? 0x000000 : 0x0a2038); } if (e.mat) { e.mat.emissive.setHex(Math.sin(e.t * 18) > 0 ? 0x2a7a9a : 0x000000); e.mat.emissiveIntensity = 1; } if (e.laser) e.laser.visible = false; if (e.bar) { e.bar.visible = true; e.bar.quaternion.copy(e.root.quaternion).invert().multiply(camera.quaternion); } if (e.anim) e.anim.mixer.update(dt); player.pos.copy(__sv); CUR.t = null; continue; }
     let moving = false;
     if (e.type === 'scout') {
       // flanker: circle to the side, then rush and hit in melee
@@ -1604,8 +1638,9 @@ function stepEnemies(dt) {
     if (e.dodgeLeft > 0) { e.dodgeLeft -= dt; p.x += -fzn * e.dodgeDir * 7.5 * dt; p.z += fxn * e.dodgeDir * 7.5 * dt; collide(p, e.radius, 0); moving = true; }
     separate(e);
     if (e.burn > 0) { e.burn -= dt; e.burnAcc = (e.burnAcc || 0) + dt; if (e.burnAcc >= 0.4) { e.burnAcc = 0; damageEnemy(e, 5, false, p.clone().setY(1.2 * e.scale), true); if (Math.random() < 0.5) spark(p.clone().setY(1.4 * e.scale), 0xff7a20, 2, 2); } }
-    if (e.shieldMesh) { e.shieldFlash = Math.max(0, (e.shieldFlash || 0) - dt); e.shieldMesh.visible = e.shield > 0; e.shieldMesh.material.opacity = 0.18 + (e.shieldFlash > 0 ? 0.45 : 0) + Math.sin(e.t * 4) * 0.04; }
-    if (e.plateMesh) { e.plateFlash = Math.max(0, (e.plateFlash || 0) - dt); const _pf = e.plateMax ? Math.max(0, e.plate / e.plateMax) : 0; e.plateEdge.material.opacity = 0.4 + (e.plateFlash > 0 ? 0.5 : 0) + Math.sin(e.t * 3) * 0.08; e.plateCore.material.emissive.setHex(e.plateFlash > 0 ? 0x2a6a9a : 0x0a2038); if (e.plateCrack) { e.plateCrack.visible = e.plate > 0 && _pf < 0.55; e.plateCrack.material.opacity = Math.max(0, (0.55 - _pf)) * 1.5; } }
+    if (e.shieldMesh) { e.shieldFlash = Math.max(0, (e.shieldFlash || 0) - dt); e.shieldMesh.visible = e.shield > 0 && !(e.empSup > 0); e.shieldMesh.material.opacity = 0.18 + (e.shieldFlash > 0 ? 0.45 : 0) + Math.sin(e.t * 4) * 0.04; }
+    if (e.plateMesh) { e.plateFlash = Math.max(0, (e.plateFlash || 0) - dt); const _pf = e.plateMax ? Math.max(0, e.plate / e.plateMax) : 0; const _sup = e.empSup > 0; e.plateEdge.material.opacity = _sup ? 0.08 : 0.4 + (e.plateFlash > 0 ? 0.5 : 0) + Math.sin(e.t * 3) * 0.08; e.plateCore.material.emissive.setHex(_sup ? 0x000000 : (e.plateFlash > 0 ? 0x2a6a9a : 0x0a2038)); if (e.plateCrack) { e.plateCrack.visible = !_sup && e.plate > 0 && _pf < 0.55; e.plateCrack.material.opacity = Math.max(0, (0.55 - _pf)) * 1.5; } }
+    if (e.empSup > 0) e.empSup -= dt;
     if (e.type === 'sentinel') updateLaser(e, e.aiming, e.lock || tgtEye());
     if (e.anim) {
       const A = e.anim; const fast = e.speed > 3.4 || e.charging;
@@ -2038,8 +2073,8 @@ function damageEnemy(e, dmg, head, point, quiet) {
   if (NET.mode === 'client') { e.flash = 0.12; spark(point, 0xff7a3d, head ? 9 : 5, 4); hitMarker(head); sfx(head ? 'headshot' : 'hit', 0.6); if (dmg < 9000) floatText(point, Math.round(dmg) + (head ? '!' : ''), head ? 'h' : ''); netSend({ t: 'hit', id: e.id, d: Math.round(dmg), h: head ? 1 : 0 }); return; }
   if (TH.high && dmg < 9000 && player.pos.y > 4.6 && (NET.mode === 'solo' || CURSRC === 0)) { dmg *= 1.25; }
   let _crit = false; if (dmg < 9000 && (NET.mode === 'solo' || CURSRC === 0) && Math.random() < 0.04 * (save.meta.perm.crit || 0)) { dmg *= 1.6; _crit = true; }
-  if (e.shield > 0) { e.shield -= dmg; e.shieldFlash = 0.15; spark(point, 0x66e0ff, 5, 4); if (!quiet) { hitMarker(false); sfx('shield', 0.5); } if (e.shield <= 0) { e.shield = 0; spark(e.root.position.clone().setY(1.2), 0x66e0ff, 24, 7); sfx('shieldbreak', 0.7); floatText(point, 'SHIELD DOWN', 'h'); } return; }
-  if (e.plate > 0) {
+  if (e.shield > 0 && !(e.empSup > 0)) { e.shield -= dmg; e.shieldFlash = 0.15; spark(point, 0x66e0ff, 5, 4); if (!quiet) { hitMarker(false); sfx('shield', 0.5); } if (e.shield <= 0) { e.shield = 0; spark(e.root.position.clone().setY(1.2), 0x66e0ff, 24, 7); sfx('shieldbreak', 0.7); floatText(point, 'SHIELD DOWN', 'h'); } return; }
+  if (e.plate > 0 && !(e.empSup > 0)) {
     const _ry = e.root.rotation.y, _dx = player.pos.x - e.root.position.x, _dz = player.pos.z - e.root.position.z, _dl = Math.hypot(_dx, _dz) || 1;
     const _face = (Math.sin(_ry) * _dx + Math.cos(_ry) * _dz) / _dl;
     if (_face > 0.3) {
@@ -2483,7 +2518,7 @@ podTick(dt, t);
       if (NET.mode !== 'client') for (const e of enemies) { if (e.dead || e.fly || e.type === 'boss') continue; if (e.root.position.y < 0.6 && !(COVERS.some && false)) { const px = e.root.position.x, pz = e.root.position.z; if (!TH.plats.some((p) => Math.abs(px - p[0]) < p[2] / 2 && Math.abs(pz - p[1]) < p[3] / 2)) hazardHit(px, pz, 0.6, 22); } }
     }
   }
-  if (TH.strikes && state.phase === 'play' && !state.over) stepStrike(dt); if (TH.quake && state.phase === 'play' && !state.over) stepQuake(dt);
+  if (TH.strikes && state.phase === 'play' && !state.over) stepStrike(dt); if (TH.quake && state.phase === 'play' && !state.over) stepQuake(dt); if (TH.nexus && state.phase === 'play' && !state.over) stepEmp(dt);
   if (TH.wells && !WELL.inited) initWell();
   if (WELL.list.length) {
     if (state.phase === 'play' && !state.over) WELL.t -= dt;
@@ -2895,7 +2930,7 @@ function pickTarget(ref) {
 function hurtT(n, src) { if (!CUR.t || CUR.t.local) hurt(n, src); else if (CUR.t.core) hurtCore(n, src); else if (CUR.t.bot) hurtBot(CUR.t.bot, n); else netTo(CUR.t.pid, { t: 'hurt', n, x: src.x, z: src.z }); }
 function tgtEye() { return (CUR.t && !CUR.t.local) ? CUR.t.pos.clone() : camera.position.clone(); }
 function hostSnapshot() {
-  const en = enemies.filter((e) => e.id != null).map((e) => [e.id, TYPE_NAMES.indexOf(e.type), r2(e.root.position.x), r2(e.root.position.z), r2(e.root.rotation.y), e.anim ? Math.max(0, ANIMS.indexOf(e.anim.cur)) : 0, Math.max(0, r2(e.hp / e.maxHp)), e.dead ? 1 : 0, (e.flash > 0 ? 1 : 0) | (e.anim && e.anim.flashT > 0 ? 2 : 0) | (e.shield > 0 ? 4 : 0) | (e.aiming ? 8 : 0) | (e.cloaked ? 16 : 0) | (e.elite ? 32 : 0) | (e.lurker ? 64 : 0) | (e.bro ? 128 : 0) | (e.bigBro ? 256 : 0) | (e.plate > 0 ? 512 : 0), r2(e.root.position.y)]);
+  const en = enemies.filter((e) => e.id != null).map((e) => [e.id, TYPE_NAMES.indexOf(e.type), r2(e.root.position.x), r2(e.root.position.z), r2(e.root.rotation.y), e.anim ? Math.max(0, ANIMS.indexOf(e.anim.cur)) : 0, Math.max(0, r2(e.hp / e.maxHp)), e.dead ? 1 : 0, (e.flash > 0 ? 1 : 0) | (e.anim && e.anim.flashT > 0 ? 2 : 0) | (e.shield > 0 && !(e.empSup > 0) ? 4 : 0) | (e.aiming ? 8 : 0) | (e.cloaked ? 16 : 0) | (e.elite ? 32 : 0) | (e.lurker ? 64 : 0) | (e.bro ? 128 : 0) | (e.bigBro ? 256 : 0) | (e.plate > 0 && !(e.empSup > 0) ? 512 : 0) | (e.stunT > 0 ? 1024 : 0), r2(e.root.position.y)]);
   const bo = bolts.map((b) => [b.id, r2(b.m.position.x), r2(b.m.position.y), r2(b.m.position.z), r2(b.v.x), r2(b.v.y), r2(b.v.z), b.k || 0]);
   const pk = pickups.map((p) => [p.id, KINDS.indexOf(p.kind), r2(p.m.position.x), r2(p.m.position.z), Math.round(p.life), p.val]);
   const mv = Math.hypot(player.vel.x, player.vel.z) > 0.5 ? 1 : 0;
@@ -2903,7 +2938,7 @@ function hostSnapshot() {
   for (const p of NET.players.values()) pl.push([p.pid, r2(p.pos.x), r2(p.pos.y), r2(p.pos.z), r2(p.yaw), r2(p.pitch), Math.round(p.hp), p.alive ? 1 : 0, p.mv, p.cur]);
   const dp = deployables.map((d) => [d.id, d.kind === 'turret' ? 1 : 0, r2(d.x), r2(d.z), Math.round(d.life)]);
   const bt = BOTS.map((b) => [r2(b.grp.position.x), r2(b.grp.position.z), r2(b.grp.rotation.y), Math.max(0, Math.round(b.hp / b.maxHp * 100))]);
-  return { t: 's', qk: TH.quake ? [+QUAKE.t.toFixed(2), +QUAKE.r.toFixed(2), +QUAKE.warn.toFixed(2)] : 0, sk: STRIKE.list.filter((q) => !q.beam).map((q) => [Math.round(q.x * 10) / 10, Math.round(q.z * 10) / 10, +q.t.toFixed(2)]), mp: [LAVA.ph, +LAVA.t.toFixed(2), WELL.sign, +WELL.t.toFixed(2), +BELT.t.toFixed(2), BELT.list.length ? BELT.list[0].dir : 1], w: state.wave, sc: state.score, ts: state.toSpawn + (state.bossPending ? 1 : 0), brk: state.waveBreak ? 1 : 0, ch: isDefense() ? Math.round(state.coreHp) : -1, en, bo, pk, pl, dp, bt, lg: [+LG.cyc.toFixed(2), +LG.ph.toFixed(2)], ac: ACID.pools.map((p) => [p.x, p.z]), zg: ZG.zones.map((p) => [p.x, p.z]), gl: state.goal ? [state.goal.n, state.goal.v, state.goal.t, state.goal.done ? 1 : 0] : 0 };
+  return { t: 's', qk: TH.quake ? [+QUAKE.t.toFixed(2), +QUAKE.r.toFixed(2), +QUAKE.warn.toFixed(2)] : 0, ep: TH.nexus ? [+EMP.t.toFixed(2), +EMP.warn.toFixed(2), +EMP.down.toFixed(2)] : 0, sk: STRIKE.list.filter((q) => !q.beam).map((q) => [Math.round(q.x * 10) / 10, Math.round(q.z * 10) / 10, +q.t.toFixed(2)]), mp: [LAVA.ph, +LAVA.t.toFixed(2), WELL.sign, +WELL.t.toFixed(2), +BELT.t.toFixed(2), BELT.list.length ? BELT.list[0].dir : 1], w: state.wave, sc: state.score, ts: state.toSpawn + (state.bossPending ? 1 : 0), brk: state.waveBreak ? 1 : 0, ch: isDefense() ? Math.round(state.coreHp) : -1, en, bo, pk, pl, dp, bt, lg: [+LG.cyc.toFixed(2), +LG.ph.toFixed(2)], ac: ACID.pools.map((p) => [p.x, p.z]), zg: ZG.zones.map((p) => [p.x, p.z]), gl: state.goal ? [state.goal.n, state.goal.v, state.goal.t, state.goal.done ? 1 : 0] : 0 };
 }
 function hostTick(dt) {
   if (NET.pvp && NET.started && !state.over && performance.now() > NET.pvp.end) { const L = pvpLeader(); if (L.team != null) pvpEnd(null, L.team); else pvpEnd(L.pid); }
@@ -3003,7 +3038,7 @@ function applySnap(s) {
   for (const [id, o] of NET.bmap) if (!bs.has(id)) { scene.remove(o.m); NET.bmap.delete(id); }
   // pickups
   const ps = new Set();
-  if (s.sk && TH.strikes) { for (const q of s.sk) { { const k = q[0] + ',' + q[1], nw = performance.now(); STRIKE.seen = STRIKE.seen || new Map(); if (!STRIKE.seen.has(k) || nw - STRIKE.seen.get(k) > 4000) { STRIKE.seen.set(k, nw); addStrike(q[0], q[1], q[2]); } } } } if (s.qk && TH.quake) { QUAKE.t = s.qk[0]; QUAKE.r = s.qk[1]; QUAKE.warn = s.qk[2]; }
+  if (s.sk && TH.strikes) { for (const q of s.sk) { { const k = q[0] + ',' + q[1], nw = performance.now(); STRIKE.seen = STRIKE.seen || new Map(); if (!STRIKE.seen.has(k) || nw - STRIKE.seen.get(k) > 4000) { STRIKE.seen.set(k, nw); addStrike(q[0], q[1], q[2]); } } } } if (s.qk && TH.quake) { QUAKE.t = s.qk[0]; QUAKE.r = s.qk[1]; QUAKE.warn = s.qk[2]; } if (s.ep && TH.nexus) { if (s.ep[2] > (EMP.down || 0) + 0.5) empFireFx(); EMP.t = s.ep[0]; EMP.warn = s.ep[1]; EMP.down = s.ep[2]; }
   if (s.mp) { LAVA.ph = s.mp[0]; LAVA.t = s.mp[1]; WELL.sign = s.mp[2]; WELL.t = s.mp[3]; BELT.t = s.mp[4]; BELT.list.forEach((b) => { b.dir = s.mp[5]; }); }
   for (const r of s.pk) { ps.add(r[0]); let p = pickups.find((q) => q.id === r[0]); if (!p) { dropPickup({ x: r[2], z: r[3] }, KINDS[r[1]], r[5], r[0], true); p = pickups[pickups.length - 1]; } p.life = r[4]; }
   for (let i = pickups.length - 1; i >= 0; i--) if (!ps.has(pickups[i].id)) { scene.remove(pickups[i].m); pickups.splice(i, 1); }
@@ -3039,7 +3074,7 @@ function clientStep(dt) {
     if ((n.fl & 64) && !e.lurker) makeLurk(e);
     if ((n.fl & 128) && !e.bro) makeBro(e, !!(n.fl & 256));
     if (e.type === 'stalker') { e.cloaked = !!(n.fl & 16); e.root.visible = e.cloaked ? Math.sin(performance.now() / 90) > 0.2 : true; }
-    if (n.fl & 1) { e.mat.emissive.setHex(0xffffff); e.mat.emissiveIntensity = 0.8; } else e.mat.emissive.setHex(0x000000);
+    if (n.fl & 1024) { e.mat.emissive.setHex(Math.sin(performance.now() / 55) > 0 ? 0x2a7a9a : 0x000000); e.mat.emissiveIntensity = 1; } else if (n.fl & 1) { e.mat.emissive.setHex(0xffffff); e.mat.emissiveIntensity = 0.8; } else e.mat.emissive.setHex(0x000000);
     if (e.hp < e.maxHp && e.type !== 'boss') { e.bar.visible = true; e.bar.quaternion.copy(e.root.quaternion).invert().multiply(camera.quaternion); const f = Math.max(0.001, e.hp / e.maxHp); e.barFg.scale.x = f; e.barFg.position.x = -(1 - f) * e.barW / 2; }
   }
   const bb = $('bossbar');
@@ -3216,7 +3251,7 @@ $('shareBtn').addEventListener('click', () => {
   if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(t).then(done, () => { window.prompt('Copy your result:', t); });
   else window.prompt('Copy your result:', t);
 });
-window.__game = { STRIKE, pickups, RAIN, SNOW, LAVA, WELL, BELT, QUAKE, weapons, sfx, KR, SPORE, switchTo, showWeapon, fire, WEAPONS, state, scene, SNAP, POD, TH, assistDir, stepWeapon, ray, solids, enemyMeshes, AIMX, spreadMul, FROST, BRO3D, STORM, TIDE, VENT, BEACON, landSlam, makeBro, BRO_STYLE, makeEnemy, enemies, damageEnemy, airDash, player, spark, dropPickup, DR, ZG, ACID, goalKill, makeLurk, lurkSeen, FL, SW, SD, LG, colliders, spawnEnemy, MEV, mevStart, deployables, bots: BOTS, spawnBot, deploy, damageEnemy, pauseGame, hurt, shareText, pvpScore, pvpDamage, pvpShot, pvpDown, pvpEnd, isPvp, hostBreak, healPulse, useAbility, CLS, STATS, weapons, camera, net: NET, state, enemies, player, fire, barrels, switchTo, setZoom, keys, startWave, openShop, pickups, save, settings, endGame, pauseGame, spawnEnemy,
+window.__game = { STRIKE, pickups, RAIN, SNOW, LAVA, WELL, BELT, QUAKE, EMP, weapons, sfx, KR, SPORE, switchTo, showWeapon, fire, WEAPONS, state, scene, SNAP, POD, TH, assistDir, stepWeapon, ray, solids, enemyMeshes, AIMX, spreadMul, FROST, BRO3D, STORM, TIDE, VENT, BEACON, landSlam, makeBro, BRO_STYLE, makeEnemy, enemies, damageEnemy, airDash, player, spark, dropPickup, DR, ZG, ACID, goalKill, makeLurk, lurkSeen, FL, SW, SD, LG, colliders, spawnEnemy, MEV, mevStart, deployables, bots: BOTS, spawnBot, deploy, damageEnemy, pauseGame, hurt, shareText, pvpScore, pvpDamage, pvpShot, pvpDown, pvpEnd, isPvp, hostBreak, healPulse, useAbility, CLS, STATS, weapons, camera, net: NET, state, enemies, player, fire, barrels, switchTo, setZoom, keys, startWave, openShop, pickups, save, settings, endGame, pauseGame, spawnEnemy,
   hurt, skipToWave(n) { enemies.splice(0).forEach((e) => { scene.remove(e.root); if (e.laser) scene.remove(e.laser); }); enemyMeshes.length = 0; state.wave = n - 1; state.toSpawn = 0; state.bossPending = false; state.waveClear = false; startWave(); },
   killAll() { enemies.filter((e) => !e.dead).forEach((e) => damageEnemy(e, 99999, false, e.root.position.clone().setY(1.2))); }, ghost: () => GHOST };
 
