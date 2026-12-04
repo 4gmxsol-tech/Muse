@@ -647,6 +647,7 @@ function initLava() {
   for (let i = 0; i < 60; i++) { x.fillStyle = Math.random() < 0.5 ? '#ff8a20' : '#ffd040'; x.globalAlpha = 0.5; x.beginPath(); x.ellipse(Math.random() * 128, Math.random() * 128, 4 + Math.random() * 14, 3 + Math.random() * 8, Math.random() * 3, 0, 7); x.fill(); } x.globalAlpha = 1;
   const tex = new THREE.CanvasTexture(c); tex.wrapS = tex.wrapT = THREE.RepeatWrapping; tex.repeat.set(8, 8);
   const m = new THREE.Mesh(new THREE.PlaneGeometry(R * 2 + 20, R * 2 + 20), new THREE.MeshBasicMaterial({ map: tex, transparent: true, opacity: 0.9, fog: false })); m.rotation.x = -Math.PI / 2; m.visible = false; scene.add(m); LAVA.mesh = m; LAVA.tex = tex;
+  const rimM = new THREE.MeshBasicMaterial({ color: 0xffe070, fog: false }); for (const [px, pz, w, d, h] of TH.plats) { for (const [rx, rz, rw, rd] of [[px, pz - d / 2, w, 0.12], [px, pz + d / 2, w, 0.12], [px - w / 2, pz, 0.12, d], [px + w / 2, pz, 0.12, d]]) { const r = new THREE.Mesh(new THREE.BoxGeometry(rw, 0.06, rd), rimM); r.position.set(rx, h + 0.04, rz); scene.add(r); } }
 }
 const STORM = { list: [], t: 6, gust: 9, rain: null, said: false };
 if (TH.storm) {
@@ -1948,7 +1949,7 @@ function killCredit(pos, boss) {
   updateHud();
 }
 const KR = { list: [] };
-function killRing(e, head) { try { const big = e.type === 'boss' ? 2.2 : e.elite ? 1.4 : 1; const col = head ? 0xffd23f : 0xffffff; const m = new THREE.Mesh(new THREE.RingGeometry(0.85, 1, 28), new THREE.MeshBasicMaterial({ color: col, transparent: true, opacity: 0.9, side: THREE.DoubleSide, blending: THREE.AdditiveBlending, depthWrite: false, fog: false })); m.position.copy(e.root.position); m.position.y += 0.9; m.lookAt(camera.getWorldPosition(new THREE.Vector3())); scene.add(m); KR.list.push({ m, t: 0, big }); } catch (er) {} }
+function killRing(e, head) { try { const big = e.type === 'boss' ? 2.2 : e.elite ? 1.4 : 1; const wc = { minigun: 0xff9a40, magnum: 0xffe060, rail: 0xff3a8a, smg: 0xa0e0ff, bow: 0x40e8ff, arc: 0xb05aff, flame: 0xff6a20 }[state.cur]; const col = head ? 0xffd23f : (wc || 0xffffff); const m = new THREE.Mesh(new THREE.RingGeometry(0.85, 1, 28), new THREE.MeshBasicMaterial({ color: col, transparent: true, opacity: 0.9, side: THREE.DoubleSide, blending: THREE.AdditiveBlending, depthWrite: false, fog: false })); m.position.copy(e.root.position); m.position.y += 0.9; m.lookAt(camera.getWorldPosition(new THREE.Vector3())); scene.add(m); KR.list.push({ m, t: 0, big }); } catch (er) {} }
 function onKill(e, head) {
   killRing(e, head);
   if (e.bro && !isPvp()) { state.coins += 50; say('LITTLE BRO DOWN', 1.2, '+50 coins'); }
@@ -2712,7 +2713,7 @@ function hostSnapshot() {
   for (const p of NET.players.values()) pl.push([p.pid, r2(p.pos.x), r2(p.pos.y), r2(p.pos.z), r2(p.yaw), r2(p.pitch), Math.round(p.hp), p.alive ? 1 : 0, p.mv, p.cur]);
   const dp = deployables.map((d) => [d.id, d.kind === 'turret' ? 1 : 0, r2(d.x), r2(d.z), Math.round(d.life)]);
   const bt = BOTS.map((b) => [r2(b.grp.position.x), r2(b.grp.position.z), r2(b.grp.rotation.y), Math.max(0, Math.round(b.hp / b.maxHp * 100))]);
-  return { t: 's', w: state.wave, sc: state.score, ts: state.toSpawn + (state.bossPending ? 1 : 0), brk: state.waveBreak ? 1 : 0, ch: isDefense() ? Math.round(state.coreHp) : -1, en, bo, pk, pl, dp, bt, lg: [+LG.cyc.toFixed(2), +LG.ph.toFixed(2)], ac: ACID.pools.map((p) => [p.x, p.z]), zg: ZG.zones.map((p) => [p.x, p.z]), gl: state.goal ? [state.goal.n, state.goal.v, state.goal.t, state.goal.done ? 1 : 0] : 0 };
+  return { t: 's', mp: [LAVA.ph, +LAVA.t.toFixed(2), WELL.sign, +WELL.t.toFixed(2), +BELT.t.toFixed(2), BELT.list.length ? BELT.list[0].dir : 1], w: state.wave, sc: state.score, ts: state.toSpawn + (state.bossPending ? 1 : 0), brk: state.waveBreak ? 1 : 0, ch: isDefense() ? Math.round(state.coreHp) : -1, en, bo, pk, pl, dp, bt, lg: [+LG.cyc.toFixed(2), +LG.ph.toFixed(2)], ac: ACID.pools.map((p) => [p.x, p.z]), zg: ZG.zones.map((p) => [p.x, p.z]), gl: state.goal ? [state.goal.n, state.goal.v, state.goal.t, state.goal.done ? 1 : 0] : 0 };
 }
 function hostTick(dt) {
   if (NET.pvp && NET.started && !state.over && performance.now() > NET.pvp.end) { const L = pvpLeader(); if (L.team != null) pvpEnd(null, L.team); else pvpEnd(L.pid); }
@@ -2812,6 +2813,7 @@ function applySnap(s) {
   for (const [id, o] of NET.bmap) if (!bs.has(id)) { scene.remove(o.m); NET.bmap.delete(id); }
   // pickups
   const ps = new Set();
+  if (s.mp) { LAVA.ph = s.mp[0]; LAVA.t = s.mp[1]; WELL.sign = s.mp[2]; WELL.t = s.mp[3]; BELT.t = s.mp[4]; BELT.list.forEach((b) => { b.dir = s.mp[5]; }); }
   for (const r of s.pk) { ps.add(r[0]); let p = pickups.find((q) => q.id === r[0]); if (!p) { dropPickup({ x: r[2], z: r[3] }, KINDS[r[1]], r[5], r[0], true); p = pickups[pickups.length - 1]; } p.life = r[4]; }
   for (let i = pickups.length - 1; i >= 0; i--) if (!ps.has(pickups[i].id)) { scene.remove(pickups[i].m); pickups.splice(i, 1); }
   // deployables (mirrored, logic runs host-side)
