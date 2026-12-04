@@ -1611,6 +1611,7 @@ function stepEnemies(dt) {
     if (e.spawnT > 0) { e.spawnT -= dt; e.root.scale.setScalar(Math.max(0.05, 1 - e.spawnT / 0.5)); if (e.spawnT <= 0) e.root.scale.setScalar(1); }
     const __tg = pickTarget(e.root.position); const __sv = player.pos.clone(); player.pos.copy(__tg.pos); CUR.t = __tg;
     if (e.lurker) { if (e.baseSpd == null) e.baseSpd = e.speed; const sn = lurkSeen(e); e.lurkSeen = sn; e.speed = e.baseSpd * (sn ? 0 : 1.6); if (e.lurkGl) e.lurkGl.material.opacity = sn ? 0.25 : 0.7; }
+    if (e.slowT && e.slowT > performance.now()) { if (e.slowBs == null) e.slowBs = e.speed; e.speed = e.slowBs * 0.55; } else if (e.slowBs != null) { e.speed = e.slowBs; e.slowBs = null; }
     e.t += dt; const p = e.root.position; const dx = player.pos.x - p.x, dz = player.pos.z - p.z, dist = Math.hypot(dx, dz) || 0.001;
     { const _ty = Math.atan2(dx, dz); if (e.type === 'bulwark') { let _da = _ty - e.root.rotation.y; _da = Math.atan2(Math.sin(_da), Math.cos(_da)); e.root.rotation.y += _da * Math.min(1, dt * 1.8); } else e.root.rotation.y = _ty; } const fxn = dx / dist, fzn = dz / dist;
     if (e.stunT > 0) { e.stunT -= dt; if (e.empSup > 0) e.empSup -= dt; if (e.shieldMesh) e.shieldMesh.visible = e.shield > 0 && !(e.empSup > 0); if (e.plateMesh) { const _s2 = e.empSup > 0; e.plateEdge.material.opacity = _s2 ? 0.08 : 0.4; e.plateCore.material.emissive.setHex(_s2 ? 0x000000 : 0x0a2038); } if (e.mat) { e.mat.emissive.setHex(Math.sin(e.t * 18) > 0 ? 0x2a7a9a : 0x000000); e.mat.emissiveIntensity = 1; } if (e.laser) e.laser.visible = false; if (e.bar) { e.bar.visible = true; e.bar.quaternion.copy(e.root.quaternion).invert().multiply(camera.quaternion); } if (e.anim) e.anim.mixer.update(dt); player.pos.copy(__sv); CUR.t = null; continue; }
@@ -1962,7 +1963,9 @@ const SHOP = [
   { name: 'Stabilizer', sec: 'Crafting', sal: 1, desc: () => 'Craft: -40% weapon spread', cost: () => 6, can: () => !state.mods.stab, buy: () => { state.mods.stab = 1; }, max: () => state.mods.stab, owned: () => state.mods.stab },
   { name: 'Combat bot', sec: 'Crafting', sal: 1, desc: () => 'Craft: a ground bot that follows you and shoots enemies. ' + BOTS.length + '/2 built', cost: () => 15, can: () => BOTS.length < 2, buy: () => { spawnBot(); } },
   { name: 'Barricade', sec: 'Build', desc: () => 'Place a cover wall where you look (' + buildCount('wall') + '/8 up). 240 health, blocks enemies and bullets; enemies batter it down', cost: () => 60, can: () => buildCount('wall') < 8, buy: () => buildPlace('wall') },
-  { name: 'Spike trap', sec: 'Build', desc: () => 'Place a spike plate where you look (' + buildCount('spikes') + '/8 up). Enemies crossing it take 16 damage again and again', cost: () => 50, can: () => buildCount('spikes') < 8, buy: () => buildPlace('spikes') }
+  { name: 'Spike trap', sec: 'Build', desc: () => 'Place a spike plate where you look (' + buildCount('spikes') + '/8 up). Enemies crossing it take 16 damage again and again', cost: () => 50, can: () => buildCount('spikes') < 8, buy: () => buildPlace('spikes') },
+  { name: 'Slow field', sec: 'Build', desc: () => 'Place a slow emitter where you look (' + buildCount('slow') + '/4 up). Enemies within 3.5 m move 45% slower', cost: () => 70, can: () => buildCount('slow') < 4, buy: () => buildPlace('slow') },
+  { name: 'Field repair', sec: 'Build', desc: () => { const ws = deployables.filter((q) => q.kind === 'wall'); const dm = ws.filter((q) => q.hp < q.maxHp).length; return 'Repair all barricades +120 health' + (ws.length ? ' (' + dm + ' of ' + ws.length + ' damaged)' : ' (no barricades up)'); }, cost: () => 40, can: () => deployables.some((q) => q.kind === 'wall' && q.hp < q.maxHp), buy: () => { for (const q of deployables) if (q.kind === 'wall') { q.hp = Math.min(q.maxHp, q.hp + 120); spark(new THREE.Vector3(q.x, 1.2, q.z), 0x6aff9a, 8, 4); } sfx('powerup'); say('REPAIRED', 1); } }
 ].concat(['vortex', 'horn', 'rico', 'xbow', 'baton', 'magnum', 'smg', 'burst', 'shotgun', 'sniper', 'minigun', 'rail', 'gl', 'flame', 'bow', 'arc', 'blade', 'turret', 'mine'].map((k) => ({ name: 'Unlock ' + WEAPONS[k].name, sec: 'Weapons', desc: () => ({ vortex: 'Singularity orb: sticks where it lands, drags enemies in for 2s, then detonates for 55. Bosses resist the pull. 2 per mag', horn: 'Homing rockets steer toward enemies: 34 damage on contact plus a small blast. 4 per pod', rico: 'Shots bounce off walls once: +25% damage after the bounce, bank shots pay +5 coins. 38 damage', xbow: 'Slow heavy bolt, 115 damage, pierces 2 enemies, sticks in walls. Skewer 2 for bonus coins', baton: 'Fast melee sweep, 45 damage, never runs out', burst: 'Fires 3 rounds per trigger pull, accurate, 24 damage each', magnum: 'Slow revolver, 72 damage per shot, accurate', minigun: '120 round belt, very fast, loose spread', rail: 'Piercing beam hits every enemy in line, 110 damage each', smg: 'Fast automatic fire', shotgun: '9 pellets, brutal up close', sniper: 'One-shot power, scope zoom', gl: 'Bouncing grenades, big blast. Careful up close', flame: 'Short range stream, sets enemies on fire', bow: 'Energy arrow pierces up to 3 enemies', arc: 'Lightning chains to up to 3 nearby enemies', blade: 'Melee sweep, never runs out', turret: 'Deploy a turret for 24s', mine: 'Deploy a mine that blasts on contact' })[k], cost: () => WEAPONS[k].cost, can: () => !state.unlocked[k], buy: () => { state.unlocked[k] = true; state.ammo[k] = { mag: effMag(k), res: WEAPONS[k].res }; }, max: () => state.unlocked[k], owned: () => state.unlocked[k] })));
 function renderShop() {
   $('shopCoins').innerHTML = I('coin') + ' ' + state.coins + ' &nbsp;&middot;&nbsp; ' + I('bolt') + ' ' + state.salvage + ' salvage'; const g = $('shopGrid'); g.innerHTML = '';
@@ -2136,6 +2139,7 @@ function mevTick(dt) {
   else { const k = r < 0.75 ? 'dark' : 'storm'; mevStart(k); if (NET.mode === 'host') netBroadcast({ t: 'mev', k }); }
 }
 const deployables = [];
+const _wallDark = new THREE.Color(0x2e2416);
 function deploy(kind, x, z, ang) {
   const m = new THREE.Group(); m.position.set(x, 0, z);
   let d = null;
@@ -2146,7 +2150,7 @@ function deploy(kind, x, z, ang) {
     box(3.1, 0.16, 0.56, mats.dark, 0, 2.24, 0, m); box(3.1, 0.16, 0.56, mats.dark, 0, 0.1, 0, m);
     box(0.2, 2.2, 0.6, new THREE.MeshBasicMaterial({ color: 0xffb25a }), -1.2, 1.1, 0, m); box(0.2, 2.2, 0.6, new THREE.MeshBasicMaterial({ color: 0xffb25a }), 1.2, 1.1, 0, m);
     m.rotation.y = ang || 0;
-    d = { hp: 240 };
+    d = { hp: 240, maxHp: 240, main, wood };
     const ca = Math.abs(Math.cos(ang || 0)), sa = Math.abs(Math.sin(ang || 0));
     d.col = { minX: x - (ca * 1.55 + sa * 0.35), maxX: x + (ca * 1.55 + sa * 0.35), minZ: z - (sa * 1.55 + ca * 0.35), maxZ: z + (sa * 1.55 + ca * 0.35), h: 2.2 };
     colliders.push(d.col); d.sol = main; solids.push(main);
@@ -2158,6 +2162,14 @@ function deploy(kind, x, z, ang) {
     box(2.7, 0.05, 0.14, new THREE.MeshBasicMaterial({ color: 0xffb25a }), 0, 0.13, -1.28, m); box(2.7, 0.05, 0.14, new THREE.MeshBasicMaterial({ color: 0xffb25a }), 0, 0.13, 1.28, m);
     d = {};
   }
+  else if (kind === 'slow') {
+    box(1.2, 0.14, 1.2, mats.dark, 0, 0.07, 0, m);
+    const py = cyl(0.09, 0.9, mats.dark, 0, 0.55, 0, m, 8);
+    const orb = new THREE.Mesh(new THREE.SphereGeometry(0.17, 10, 8), new THREE.MeshBasicMaterial({ color: 0x40e8ff })); orb.position.y = 1.1; m.add(orb);
+    const ring = new THREE.Mesh(new THREE.RingGeometry(3.1, 3.4, 40), new THREE.MeshBasicMaterial({ color: 0x40e8ff, transparent: true, opacity: 0.35, side: THREE.DoubleSide, depthWrite: false })); ring.rotation.x = -Math.PI / 2; ring.position.y = 0.06; m.add(ring);
+    m.userData.orb = orb; m.userData.ring = ring;
+    d = {};
+  }
   else { cyl(0.45, 0.14, mats.dark, 0, 0.07, 0, m, 14).rotation.x = 0; const led = box(0.12, 0.08, 0.12, new THREE.MeshBasicMaterial({ color: 0xff3a3a }), 0, 0.17, 0, m); m.userData.led = led; }
   scene.add(m); d = Object.assign({ kind, x, z, m, life: kind === 'turret' ? 24 : (kind === 'mine' ? 60 : 9999), cd: 0.5, t: 0, id: NET.nextId++ }, d || {}); deployables.push(d); sfx('ui', 0.8); spark(new THREE.Vector3(x, 0.3, z), kind === 'wall' || kind === 'spikes' ? 0xffb25a : 0x40e8ff, 8, 3);
 }
@@ -2166,8 +2178,9 @@ function buildPlace(k) {
   camera.getWorldDirection(_pd); let t = 7; if (_pd.y < -0.01) t = Math.max(2, Math.min(14, -camera.position.y / _pd.y));
   const x = Math.max(-R + 1, Math.min(R - 1, camera.position.x + _pd.x * t)), z = Math.max(-R + 1, Math.min(R - 1, camera.position.z + _pd.z * t));
   const a = k === 'wall' ? Math.round(player.yaw / (Math.PI / 2)) * (Math.PI / 2) : 0;
-  if (NET.mode === 'client') { netSend({ t: 'deploy', k, x: r2(x), z: r2(z), a: +a.toFixed(2) }); say((k === 'wall' ? 'Barricade' : 'Spike trap') + ' requested', 1.2); return; }
-  deploy(k, x, z, a); say(k === 'wall' ? 'BARRICADE UP' : 'SPIKES SET', 1.2);
+  const _bn = { wall: 'Barricade', spikes: 'Spike trap', slow: 'Slow field' }[k] || k;
+  if (NET.mode === 'client') { netSend({ t: 'deploy', k, x: r2(x), z: r2(z), a: +a.toFixed(2) }); say(_bn + ' requested', 1.2); return; }
+  deploy(k, x, z, a); say(_bn.toUpperCase() + ({ wall: ' UP', spikes: ' SET', slow: ' ON' }[k] || ''), 1.2);
 }
 function updateDeployables(dt) {
   for (let i = deployables.length - 1; i >= 0; i--) {
@@ -2179,10 +2192,16 @@ function updateDeployables(dt) {
       d.m.userData.led.visible = Math.floor(d.t * 3) % 2 === 0;
       for (const e of enemies) { if (e.dead) continue; if (Math.hypot(e.root.position.x - d.x, e.root.position.z - d.z) < 2.3) { kill = true; const pos = new THREE.Vector3(d.x, 0.8, d.z); playSheet(boomSheet, pos, 3.6, 22, THREE.NormalBlending); spark(pos, 0xffa14a, 18, 8); sfx('boom', 0.7); boomLight.position.copy(pos); boomT = 0.3; for (const o of enemies) { if (o.dead) continue; const dd = Math.hypot(o.root.position.x - d.x, o.root.position.z - d.z); if (dd < 5) damageEnemy(o, 140 * dmgMul() * (1 - dd / 8), false, o.root.position.clone().setY(1)); } break; } }
     } else if (d.kind === 'wall') {
+      if (d.main) { const r = Math.max(0, d.hp / d.maxHp); d.wood.color.setHex(0x6a5a3a).lerp(_wallDark, 1 - r); d.m.position.y = -(1 - r) * 0.35; }
       if (NET.mode !== 'client') for (const e of enemies) { if (e.dead) continue; const dd = Math.hypot(e.root.position.x - d.x, e.root.position.z - d.z); if (dd < 2.4) { d.hp -= 9 * dt; if (Math.random() < dt * 4) spark(new THREE.Vector3(d.x + (Math.random() - 0.5) * 2, 1 + Math.random(), d.z), 0xd8b878, 2, 2); if (d.hp <= 0) { kill = true; const pos = new THREE.Vector3(d.x, 1, d.z); playSheet(puffSheet, pos, 2.5, 12, THREE.NormalBlending); spark(pos, 0xd8b878, 22, 7); sfx('boom', 0.5); say('BARRICADE DOWN', 1.2); break; } } }
     } else if (d.kind === 'spikes') {
       d.m.rotation.y += dt * 0.25;
       if (NET.mode !== 'client' && state.phase === 'play' && !state.over) for (const e of enemies) { if (e.dead || e.fly || (e.spkT || 0) > performance.now()) continue; if (Math.abs(e.root.position.x - d.x) < 1.6 && Math.abs(e.root.position.z - d.z) < 1.6) { e.spkT = performance.now() + 800; damageEnemy(e, 16, false, e.root.position.clone().setY(0.6), true); spark(e.root.position.clone().setY(0.4), 0xb0c0d0, 4, 3); } }
+    }
+    else if (d.kind === 'slow') {
+      d.m.userData.ring.rotation.z += dt * 0.8; d.m.userData.orb.position.y = 1.1 + Math.sin(d.t * 3) * 0.08;
+      d.m.userData.ring.material.opacity = 0.25 + Math.sin(d.t * 3) * 0.12;
+      if (NET.mode !== 'client') { const now = performance.now(); for (const e of enemies) { if (e.dead || e.fly) continue; if (Math.hypot(e.root.position.x - d.x, e.root.position.z - d.z) < 3.4) { if (Math.random() < dt * 2) spark(e.root.position.clone().setY(0.5), 0x40e8ff, 1, 2); e.slowT = now + 260; } } }
     }
     if (kill) { if (d.col) { const ci = colliders.indexOf(d.col); if (ci >= 0) colliders.splice(ci, 1); } if (d.sol) { const si = solids.indexOf(d.sol); if (si >= 0) solids.splice(si, 1); } scene.remove(d.m); deployables.splice(i, 1); }
   }
@@ -3172,7 +3191,7 @@ function hostAccept(c) {
     else if (m.t === 'hit') { const e = enemies.find((x) => x.id === m.id); if (e && !e.dead && isFinite(m.d)) { CURSRC = pid; damageEnemy(e, Math.min(Math.max(m.d, 0), 600), !!m.h, e.root.position.clone().setY((m.h ? 1.9 : 1.2) * e.scale), true); CURSRC = 0; } }
     else if (m.t === 'burn') { const e = enemies.find((x) => x.id === m.id); if (e && !e.dead) e.burn = 3; }
     else if (m.t === 'brl') { const b = barrels[m.i]; if (b && !b.dead && isFinite(m.d)) damageBarrel(b, Math.min(m.d, 200), b.pos.clone()); }
-    else if (m.t === 'deploy') { if ((m.k === 'turret' || m.k === 'mine' || m.k === 'wall' || m.k === 'spikes') && isFinite(+m.x) && isFinite(+m.z)) deploy(m.k, Math.max(-R + 1, Math.min(R - 1, +m.x)), Math.max(-R + 1, Math.min(R - 1, +m.z)), isFinite(+m.a) ? +m.a : 0); }
+    else if (m.t === 'deploy') { if ((m.k === 'turret' || m.k === 'mine' || m.k === 'wall' || m.k === 'spikes' || m.k === 'slow') && isFinite(+m.x) && isFinite(+m.z)) deploy(m.k, Math.max(-R + 1, Math.min(R - 1, +m.x)), Math.max(-R + 1, Math.min(R - 1, +m.z)), isFinite(+m.a) ? +m.a : 0); }
     else if (m.t === 'take') { const k = pickups.findIndex((p) => p.id === m.id); const pl = NET.players.get(pid); if (k >= 0 && pl && pl.pos.distanceTo(pickups[k].m.position) < 4.5) { const p = pickups[k]; netTo(pid, { t: 'give', k: p.kind, v: p.val }); scene.remove(p.m); pickups.splice(k, 1); } }
     else if (m.t === 'emo') { const pl = NET.players.get(pid); showEmo(pl ? pl.name : '', String(m.e).slice(0, 4)); netBroadcastExcept(pid, { t: 'emo', pid, e: String(m.e).slice(0, 4) }); }
     else if (m.t === 'ping') { const pl = NET.players.get(pid); const px = +m.x || 0, pz = +m.z || 0; showPing(px, pz, pl ? pl.name : '', pid); netBroadcastExcept(pid, { t: 'ping', pid, x: px, z: pz }); }
@@ -3241,7 +3260,7 @@ function hostSnapshot() {
   const mv = Math.hypot(player.vel.x, player.vel.z) > 0.5 ? 1 : 0;
   const pl = [[0, r2(player.pos.x), r2(player.pos.y), r2(player.pos.z), r2(player.yaw), r2(player.pitch), Math.round(state.hp), state.down ? 0 : 1, mv, state.cur]];
   for (const p of NET.players.values()) pl.push([p.pid, r2(p.pos.x), r2(p.pos.y), r2(p.pos.z), r2(p.yaw), r2(p.pitch), Math.round(p.hp), p.alive ? 1 : 0, p.mv, p.cur]);
-  const dp = deployables.map((d) => [d.id, { mine: 0, turret: 1, wall: 2, spikes: 3 }[d.kind] || 0, r2(d.x), r2(d.z), Math.round(d.life)]);
+  const dp = deployables.map((d) => [d.id, { mine: 0, turret: 1, wall: 2, spikes: 3, slow: 4 }[d.kind] || 0, r2(d.x), r2(d.z), Math.round(d.life)]);
   const bt = BOTS.map((b) => [r2(b.grp.position.x), r2(b.grp.position.z), r2(b.grp.rotation.y), Math.max(0, Math.round(b.hp / b.maxHp * 100))]);
   return { t: 's', qk: TH.quake ? [+QUAKE.t.toFixed(2), +QUAKE.r.toFixed(2), +QUAKE.warn.toFixed(2)] : 0, mt: TH.meteor ? MET.list.filter((m) => m.t > 0).map((m) => [Math.round(m.x * 10) / 10, Math.round(m.z * 10) / 10, +m.t.toFixed(2)]) : 0, sw: TH.sweep ? [+SWP.a.toFixed(2), +SWP.spd.toFixed(2)] : 0, dv: TH.cyclone ? DVL.list.map((d) => [Math.round(d.x * 10) / 10, Math.round(d.z * 10) / 10]) : 0, ep: TH.nexus ? [+EMP.t.toFixed(2), +EMP.warn.toFixed(2), +EMP.down.toFixed(2)] : 0, sk: STRIKE.list.filter((q) => !q.beam).map((q) => [Math.round(q.x * 10) / 10, Math.round(q.z * 10) / 10, +q.t.toFixed(2)]), mp: [LAVA.ph, +LAVA.t.toFixed(2), WELL.sign, +WELL.t.toFixed(2), +BELT.t.toFixed(2), BELT.list.length ? BELT.list[0].dir : 1], w: state.wave, sc: state.score, ts: state.toSpawn + (state.bossPending ? 1 : 0), brk: state.waveBreak ? 1 : 0, ch: isDefense() ? Math.round(state.coreHp) : -1, en, bo, pk, pl, dp, bt, lg: [+LG.cyc.toFixed(2), +LG.ph.toFixed(2)], ac: ACID.pools.map((p) => [p.x, p.z]), zg: ZG.zones.map((p) => [p.x, p.z]), gl: state.goal ? [state.goal.n, state.goal.v, state.goal.t, state.goal.done ? 1 : 0] : 0 };
 }
@@ -3349,7 +3368,7 @@ function applySnap(s) {
   for (let i = pickups.length - 1; i >= 0; i--) if (!ps.has(pickups[i].id)) { scene.remove(pickups[i].m); pickups.splice(i, 1); }
   // deployables (mirrored, logic runs host-side)
   { const ds = new Set();
-    for (const r of s.dp || []) { ds.add(r[0]); let d = deployables.find((q) => q.id === r[0]); if (!d) { deploy(['mine', 'turret', 'wall', 'spikes'][r[1]] || 'mine', r[2], r[3]); d = deployables[deployables.length - 1]; d.id = r[0]; d.remote = true; } d.life = r[4]; }
+    for (const r of s.dp || []) { ds.add(r[0]); let d = deployables.find((q) => q.id === r[0]); if (!d) { deploy(['mine', 'turret', 'wall', 'spikes', 'slow'][r[1]] || 'mine', r[2], r[3]); d = deployables[deployables.length - 1]; d.id = r[0]; d.remote = true; } d.life = r[4]; }
     for (let i = deployables.length - 1; i >= 0; i--) if (deployables[i].remote && !ds.has(deployables[i].id)) { const d = deployables[i]; if (d.kind === 'mine') { playSheet(boomSheet, new THREE.Vector3(d.x, 0.8, d.z), 3.6, 22, THREE.NormalBlending); sfx('boom', 0.6); } if (d.col) { const ci = colliders.indexOf(d.col); if (ci >= 0) colliders.splice(ci, 1); } if (d.sol) { const si = solids.indexOf(d.sol); if (si >= 0) solids.splice(si, 1); } scene.remove(d.m); deployables.splice(i, 1); } }
   // bots (mirrored)
   { const btl = s.bt || [];
