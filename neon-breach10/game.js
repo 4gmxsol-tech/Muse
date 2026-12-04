@@ -1596,7 +1596,7 @@ function setZoom(on) {
 let spawnT = 0;
 const isBossWave = (w) => w > 0 && (isRush() || (isStory() ? w % 3 === 0 : w % 5 === 0));
 const waveTotal = (w) => { if (isRush()) return 2 + Math.min(w, 8); const c = Math.min(w, 24); return isBossWave(w) ? 4 + c : 5 + c * 2; };
-function goalUi() { const el = document.getElementById('goalL'); if (!el) return; const g = state.goal; if (!g || isPvp()) { el.style.display = 'none'; return; } el.style.display = 'inline-block'; el.textContent = (g.done ? '\u2713 ' : '\u25ce ') + g.n + ' ' + Math.min(g.v, g.t) + '/' + g.t; el.style.color = g.done ? '#7dffa0' : '#ffd27a'; }
+function goalUi() { const g = state.goal, on = g && !isPvp(); for (const id of ['goalL', 'goalP']) { const el = document.getElementById(id); if (!el) continue; if (!on) { el.style.display = 'none'; el.classList.remove('on'); continue; } el.classList.add('on'); el.style.display = id === 'goalL' ? 'inline-block' : ''; el.textContent = (g.done ? '\u2713 ' : '\u25ce ') + g.n + ' ' + Math.min(g.v, g.t) + '/' + g.t; el.style.color = g.done ? '#7dffa0' : '#ffd27a'; } }
 function goalStart(w) { state.goal = null; if (NET.mode === 'client' || isPvp()) { goalUi(); return; } const gs = [{ k: 'head', n: 'Heads', t: 4 }, { k: 'combo', n: 'Combo', t: 5 }]; const g = Object.assign({ v: 0, done: false }, gs[Math.floor(Math.random() * gs.length)]); if (g.k === 'head') g.t = 3 + Math.min(4, Math.floor(w / 3)); state.goal = g; goalUi(); }
 function goalKill(head) { const g = state.goal; if (!g || g.done) return; if (g.k === 'head' && head) g.v++; else if (g.k === 'combo') g.v = Math.max(g.v, state.combo); if (g.v >= g.t) { g.done = true; state.coins += 25; state.goals = (state.goals || 0) + 1; toast('SIDE GOAL done: +25 coins'); sfx('coin', 0.9); updateHud(); } goalUi(); }
 function wavePreview(w) { const p = []; if (w >= 3 && w % 4 === 3 && !isPvp()) p.push('blackout'); if (w >= 3) p.push('laser gates'); if (w >= 5) p.push('lurkers'); if (w >= 6) p.push('elites');  return p.length ? ' \u00b7 Watch for: ' + p.join(', ') : ''; }
@@ -2285,7 +2285,7 @@ function hostSnapshot() {
   for (const p of NET.players.values()) pl.push([p.pid, r2(p.pos.x), r2(p.pos.y), r2(p.pos.z), r2(p.yaw), r2(p.pitch), Math.round(p.hp), p.alive ? 1 : 0, p.mv, p.cur]);
   const dp = deployables.map((d) => [d.id, d.kind === 'turret' ? 1 : 0, r2(d.x), r2(d.z), Math.round(d.life)]);
   const bt = BOTS.map((b) => [r2(b.grp.position.x), r2(b.grp.position.z), r2(b.grp.rotation.y), Math.max(0, Math.round(b.hp / b.maxHp * 100))]);
-  return { t: 's', w: state.wave, sc: state.score, ts: state.toSpawn + (state.bossPending ? 1 : 0), brk: state.waveBreak ? 1 : 0, ch: isDefense() ? Math.round(state.coreHp) : -1, en, bo, pk, pl, dp, bt, lg: [+LG.cyc.toFixed(2), +LG.ph.toFixed(2)] };
+  return { t: 's', w: state.wave, sc: state.score, ts: state.toSpawn + (state.bossPending ? 1 : 0), brk: state.waveBreak ? 1 : 0, ch: isDefense() ? Math.round(state.coreHp) : -1, en, bo, pk, pl, dp, bt, lg: [+LG.cyc.toFixed(2), +LG.ph.toFixed(2)], gl: state.goal ? [state.goal.n, state.goal.v, state.goal.t, state.goal.done ? 1 : 0] : 0 };
 }
 function hostTick(dt) {
   if (NET.pvp && NET.started && !state.over && performance.now() > NET.pvp.end) { const L = pvpLeader(); if (L.team != null) pvpEnd(null, L.team); else pvpEnd(L.pid); }
@@ -2367,6 +2367,7 @@ function removeEnemy(e) { scene.remove(e.root); if (e.laser) scene.remove(e.lase
 function applySnap(s) {
   state.wave = s.w; state.score = s.sc; state.toSpawn = s.ts;
   if (s.lg) { LG.cyc = +s.lg[0] || 0; LG.ph = +s.lg[1] || 0; }
+  if (NET.mode === 'client') { const q = s.gl; const ng = q ? { n: String(q[0]).slice(0, 14), v: +q[1] || 0, t: +q[2] || 1, done: !!q[3] } : null; if (JSON.stringify(ng) !== JSON.stringify(state.goal)) { state.goal = ng; goalUi(); } }
   if (s.ch != null && s.ch >= 0) { state.coreHp = s.ch; updateHud(); }
   const seen = new Set();
   for (const r of s.en) {

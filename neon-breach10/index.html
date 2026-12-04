@@ -133,6 +133,7 @@ button:focus-visible,input:focus-visible,summary:focus-visible{outline:2px solid
 details.panel{margin:10px auto 0;max-width:560px;background:var(--panel);border:1px solid #3a3050;border-radius:12px;padding:6px 14px;text-align:center}
 details.panel[open]{resize:both;overflow:auto;min-width:280px;max-width:92vw;min-height:90px;max-height:80vh}
 details.panel .gdl{text-align:left;font-size:13px}.gd{display:grid;grid-template-columns:12px 84px 1fr;gap:8px;align-items:start;padding:5px 0;border-bottom:1px solid #ffffff14}.gd i{width:10px;height:10px;border-radius:50%;margin-top:4px;box-shadow:0 0 6px currentColor}.gd b{color:#fff}.gd span{opacity:.85}
+#goalP{display:none}@media (max-aspect-ratio:1/1){#goalL{display:none!important}#goalP.on{display:block}}
 details.panel summary{cursor:pointer;list-style:none;font-size:12px;letter-spacing:.2em;text-transform:uppercase;color:#d8d0e8;padding:6px;outline-offset:2px}
 details.panel summary::-webkit-details-marker{display:none}
 details.panel summary:after{content:" +";opacity:.6}details.panel[open] summary:after{content:" -"}
@@ -220,7 +221,7 @@ body.standalone-ok #pwaBtn{display:none!important}
  <div id="cross"><i class="h"></i><i class="v"></i></div>
  <div id="scope"></div><div id="team"></div><div id="fl"></div>
  <div class="tl"><div class="sm"><span class="ic" data-i="wave"></span> <span class="t">Wave</span> <span id="waveMax"></span></div><div class="big" id="wave">1</div><div id="left" style="display:inline-block"></div> <div id="goalL" style="display:none;font-size:12px;font-weight:700;margin-left:8px;letter-spacing:.03em"></div><canvas id="radar" width="150" height="150"></canvas></div>
- <div class="tr"><div class="sm"><span class="ic" data-i="star"></span><span class="t">Score</span></div><div class="big" id="score">0</div><div id="combo"></div><div id="combobar"><i></i></div><div id="coins">0 coins</div></div>
+ <div class="tr"><div class="sm"><span class="ic" data-i="star"></span><span class="t">Score</span></div><div class="big" id="score">0</div><div id="combo"></div><div id="combobar"><i></i></div><div id="coins">0 coins</div><div id="goalP" style="font-size:12px;font-weight:700;margin-top:4px;text-align:right;white-space:nowrap"></div></div>
  <div class="bl"><div class="sm"><span class="ic" data-i="heart"></span><span class="t">Health</span></div><div class="big" id="hp">100</div><div class="bar" id="hpbar"><i></i></div><div class="bar" id="arbar"><i style="width:0"></i></div></div>
  <div class="br"><div class="sm" id="wname">Rifle</div><div class="big"><span id="ammo">30</span><span style="font-size:22px;opacity:.6"> / <span id="res">120</span></span></div><div id="flBar" style="display:none;width:120px;height:4px;margin:4px 0 0 auto;background:#0008;border-radius:2px;overflow:hidden" title="Flashlight (F)"><div style="height:100%;width:100%;background:#ffe9a0"></div></div><div id="heatBar" style="display:none;width:120px;height:6px;margin:4px 0 0 auto;background:#0008;border-radius:3px;overflow:hidden"><div style="height:100%;width:0"></div></div></div>
  <div id="wl"></div><div id="pw"></div>
@@ -265,7 +266,7 @@ body.standalone-ok #pwaBtn{display:none!important}
 </div></div>
 <button id="abBtn" type="button"><span class="ak">Q</span><span><b id="abName">ABILITY</b><small id="abCd">READY</small></span></button>
 <div id="revP"><b>Hold E to revive</b><div class="rbar"><i></i></div></div><button id="revBtn" type="button">HOLD TO REVIVE</button>
-<div id="toast"></div><button id="hudGear" type="button"><span data-i="move"></span><span class="lf">Move &amp; resize</span><span class="ls">Layout</span></button><button id="hudSet" type="button"><span data-i="gear"></span><span class="lf">Settings</span><span class="ls">Settings</span></button><div id="verTag">NB10 v12bc</div><div id="emoFeed"></div><div id="emoBar"></div><button id="fsBtn" type="button" aria-label="Fullscreen"><span data-i="full"></span></button><button id="pwaBtn" type="button" class="chip" style="display:none;position:fixed;left:10px;bottom:10px;z-index:70">Install app</button>
+<div id="toast"></div><button id="hudGear" type="button"><span data-i="move"></span><span class="lf">Move &amp; resize</span><span class="ls">Layout</span></button><button id="hudSet" type="button"><span data-i="gear"></span><span class="lf">Settings</span><span class="ls">Settings</span></button><div id="verTag">NB10 v12bd</div><div id="emoFeed"></div><div id="emoBar"></div><button id="fsBtn" type="button" aria-label="Fullscreen"><span data-i="full"></span></button><button id="pwaBtn" type="button" class="chip" style="display:none;position:fixed;left:10px;bottom:10px;z-index:70">Install app</button>
 <div id="micWrap"><button id="micBtn" type="button"><span class="mi">MIC</span><span><b id="micTxt">VOICE</b><small id="micN"></small></span></button><button id="micMode" type="button" title="Switch between open mic and push-to-talk (hold V)">OPEN</button></div>
 <script src="lib/peerjs.min.js"></script>
 <script type="module" src="game.js"></script>
