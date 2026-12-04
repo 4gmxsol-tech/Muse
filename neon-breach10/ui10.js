@@ -1,6 +1,6 @@
 // Round 10b: HUD layout editor + cosmetic/UI customization. Stored in localStorage 'nb10ui'.
 const KEY = 'nb10ui';
-const DEF = { lay: {}, xh: 'cross', xc: '#ffffff', xs: 26, hudA: 100, hudS: 100, dmg: true, accent: '#ff8a3d', btnA: 100, labels: true };
+const DEF = { lay: {}, xh: 'cross', xc: '#ffffff', xs: 26, hudA: 100, hudS: 100, dmg: true, accent: '#ff8a3d', btnA: 100, labels: true, grade: true };
 let U; try { U = Object.assign({}, DEF, JSON.parse(localStorage.getItem(KEY) || '{}')); } catch (e) { U = Object.assign({}, DEF); }
 if (!U.lay) U.lay = {};
 const save = () => { try { localStorage.setItem(KEY, JSON.stringify(U)); } catch (e) {} };
@@ -16,6 +16,7 @@ function applyStyle() {
   const hud = $('hud'); if (hud) hud.style.opacity = U.hudA / 100;
   const tc = $('tc'); if (tc) tc.style.opacity = U.btnA / 100;
   document.body.classList.toggle('nodmg', !U.dmg); document.body.classList.toggle('labels', U.labels !== false);
+  const gr = $('grade'); if (gr) gr.style.display = U.grade === false ? 'none' : '';
   document.body.dataset.xh = U.xh;
   document.body.style.setProperty('--hs', U.hudS / 100);
 }
@@ -52,14 +53,15 @@ sets.innerHTML = '<summary><span data-i="gear"></span> Customize</summary>' +
  '<div class="sec">Layout</div><div><button class="chip" id="edBtn" title="Move and resize buttons and HUD" aria-label="Edit layout"><span class="ic" data-i="move"></span></button></div>' +
  '<div class="sec">Crosshair</div><div id="xhRow"><button class="chip" data-xh="cross"><span class="ic" data-i="xh1"></span></button><button class="chip" data-xh="gap"><span class="ic" data-i="xh2"></span></button><button class="chip" data-xh="dot"><span class="ic" data-i="xh3"></span></button><button class="chip" data-xh="ring"><span class="ic" data-i="xh4"></span></button></div>' +
  '<div class="set"><label><span data-i="paint"></span> <input type="color" id="uXc"></label><label><span data-i="zoom"></span> <input type="range" id="uXs" min="12" max="60"></label></div>' +
- '<div class="sec">HUD</div><div class="set"><label><span data-i="eye"></span> HUD <input type="range" id="uHudA" min="20" max="100"></label><label><span data-i="eye"></span> Buttons <input type="range" id="uBtnA" min="20" max="100"></label><label><span data-i="paint"></span> <input type="color" id="uAcc"></label><label><span data-i="dmg"></span> Damage numbers <input type="checkbox" id="uDmg"></label><label><span data-i="tag"></span> Labels <input type="checkbox" id="uLab"></label></div>';
+ '<div class="sec">HUD</div><div class="set"><label><span data-i="eye"></span> HUD <input type="range" id="uHudA" min="20" max="100"></label><label><span data-i="eye"></span> Buttons <input type="range" id="uBtnA" min="20" max="100"></label><label><span data-i="paint"></span> <input type="color" id="uAcc"></label><label><span data-i="dmg"></span> Damage numbers <input type="checkbox" id="uDmg"></label><label><span data-i="tag"></span> Labels <input type="checkbox" id="uLab"></label><label><span data-i="paint"></span> Color grade <input type="checkbox" id="uGrade"></label></div>';
 const sp = $('setPanel'); sp.parentNode.insertBefore(sets, sp.nextSibling);
-$('uXc').value = U.xc; $('uXs').value = U.xs; $('uHudA').value = U.hudA; $('uBtnA').value = U.btnA; $('uAcc').value = U.accent; $('uDmg').checked = U.dmg; $('uLab').checked = U.labels !== false;
+$('uXc').value = U.xc; $('uXs').value = U.xs; $('uHudA').value = U.hudA; $('uBtnA').value = U.btnA; $('uAcc').value = U.accent; $('uDmg').checked = U.dmg; $('uLab').checked = U.labels !== false; $('uGrade').checked = U.grade !== false;
 const mark = () => document.querySelectorAll('#xhRow .chip').forEach((b) => b.classList.toggle('on', b.dataset.xh === U.xh));
 document.querySelectorAll('#xhRow .chip').forEach((b) => b.addEventListener('click', () => { U.xh = b.dataset.xh; save(); applyStyle(); mark(); }));
 [['uXc', 'xc', 0], ['uXs', 'xs', 1], ['uHudA', 'hudA', 1], ['uBtnA', 'btnA', 1], ['uAcc', 'accent', 0]].forEach(([id, k, n]) => $(id).addEventListener('input', () => { U[k] = n ? +$(id).value : $(id).value; save(); applyStyle(); }));
 $('uLab').addEventListener('change', () => { U.labels = $('uLab').checked; save(); applyStyle(); });
 $('uDmg').addEventListener('change', () => { U.dmg = $('uDmg').checked; save(); applyStyle(); });
+$('uGrade').addEventListener('change', () => { U.grade = $('uGrade').checked; save(); applyStyle(); });
 mark();
 
 // layout editor
