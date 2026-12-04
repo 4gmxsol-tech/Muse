@@ -194,6 +194,10 @@ const MAPS = {
     walls: [[-20, -2, 1.4, 9, 2.6], [20, 2, 1.4, 9, 2.6], [0, 18, 9, 1.4, 2.6], [0, -20, 9, 1.4, 2.6]], pillars: [[-32, -30, 7], [32, -30, 7], [-32, 30, 7], [32, 30, 7]],
     bags: [[-10, 36, 6, 0.1], [10, -36, 6, 0.1]], lamps: [[-30, -30], [30, -30], [-30, 30], [30, 30], [0, 0]], barrels: [[-16, 20], [16, -22], [-32, 8], [32, -8]], pits: [],
     plats: [[-22, -22, 9, 9, 0.9], [22, 22, 9, 9, 0.9], [-22, 24, 7, 7, 1.5], [22, -24, 7, 7, 1.5], [0, 0, 8, 8, 1.2]], pads: [] },
+  conveyor: { name: 'Conveyor Yard', desc: 'Industrial yard ringed by conveyor belts. Belts drag you and enemies along and reverse direction every 14 s (a toast warns you). Use them to run, kite, or dump enemies into your fire.', R: 40, belts: [[0, -15, 44, 6, 1, 0], [0, 15, 44, 6, -1, 0], [-23, 0, 6, 24, 0, 1], [23, 0, 6, 24, 0, -1]], floorBase: '#3a3630', floorTint: [1.1, 1.0, 0.85], wallTint: [1.1, 1.0, 0.8], cloudRGB: '30,22,14', cloudLit: '255,170,70', fog: [0x1a140e, 26, 110], sky: [[0, '#0a0806'], [0.45, '#2a1a10'], [0.62, '#7a4a20'], [0.74, '#ffb04a'], [0.78, '#1a120c'], [1, '#100a06']], sunXY: [640, 330], sunRGB: '255,170,80', hemi: [0xffd8a0, 0x2a2018, 0.9], sunL: [0xffcf90, 1.8, [26, 30, -24]], lamp: 0xffb060, neon: [0xffa030, 0x30d0ff, 0xffa030, 0x30d0ff], dustCol: 0xffd8a0, dustSize: 0.08,
+    crates: [[-8, -6, 2.4], [8, 6, 2.4], [0, 26, 2.4], [0, -28, 2.4], [-34, 0, 2.2], [34, 2, 2.2], [-8, 8, 2.2], [8, -8, 2.2]],
+    walls: [[-10, 0, 1.4, 6, 2.6], [10, 0, 1.4, 6, 2.6]], pillars: [[-32, -30, 7], [32, -30, 7], [-32, 30, 7], [32, 30, 7]],
+    bags: [[-10, 34, 6, 0.1], [10, -34, 6, 0.1]], lamps: [[-30, -30], [30, -30], [-30, 30], [30, 30], [0, 0]], barrels: [[-16, 22], [16, -22], [-4, 4], [4, -4]], pits: [], plats: [[0, 0, 8, 8, 0.8]], pads: [] },
 };
 const MAP = (() => { const q = new URLSearchParams(location.search).get('map'); if (q && MAPS[q]) return q; return MAPS[save.map] ? save.map : 'depot'; })();
 const TH = MAPS[MAP];
@@ -565,7 +569,7 @@ const POD = { t: 12, list: [], said: false };
 function podTick(dt, t) {
   for (let i = KR.list.length - 1; i >= 0; i--) { const r = KR.list[i]; r.t += dt; const k = r.t / 0.5; if (k >= 1) { scene.remove(r.m); r.m.material.dispose(); KR.list.splice(i, 1); continue; } r.m.scale.setScalar((0.6 + k * 3.4) * r.big); r.m.material.opacity = 0.9 * (1 - k); }
   if (state.magT > 0) state.magT -= dt; if (state.surgeT > 0) state.surgeT -= dt;
-  if (NET.mode !== 'client' && state.phase === 'play' && !state.over && state.alive && !isPvp()) { POD.t -= dt; if (POD.t <= 0) { POD.t = 15 + Math.random() * 8; const a = Math.random() * 6.283, d = 6 + Math.random() * Math.min(18, R - 8); const px = Math.max(-(R - 4), Math.min(R - 4, player.pos.x + Math.cos(a) * d)), pz = Math.max(-(R - 4), Math.min(R - 4, player.pos.z + Math.sin(a) * d));
+  if (NET.mode !== 'client' && state.phase === 'play' && !state.over && state.alive && !isPvp()) { POD.t -= dt; if (state.hp < state.maxHp * 0.35 && POD.t > 6 && !POD.low) { POD.t = 6; POD.low = true; toast('Low health: emergency supply pod inbound'); } else if (state.hp > state.maxHp * 0.6) POD.low = false; if (POD.t <= 0) { POD.t = 15 + Math.random() * 8; const a = Math.random() * 6.283, d = 6 + Math.random() * Math.min(18, R - 8); const px = Math.max(-(R - 4), Math.min(R - 4, player.pos.x + Math.cos(a) * d)), pz = Math.max(-(R - 4), Math.min(R - 4, player.pos.z + Math.sin(a) * d));
     const beam = new THREE.Mesh(new THREE.CylinderGeometry(0.5, 0.5, 40, 10, 1, true), new THREE.MeshBasicMaterial({ color: 0x7affa8, transparent: true, opacity: 0.35, blending: THREE.AdditiveBlending, depthWrite: false, fog: false, side: THREE.DoubleSide })); beam.position.set(px, 20, pz); scene.add(beam);
     const ring = new THREE.Mesh(new THREE.RingGeometry(1.6, 2.0, 28), new THREE.MeshBasicMaterial({ color: 0x7affa8, transparent: true, opacity: 0.8, side: THREE.DoubleSide, blending: THREE.AdditiveBlending, depthWrite: false, fog: false })); ring.rotation.x = -Math.PI / 2; ring.position.set(px, 0.08, pz); scene.add(ring);
     POD.list.push({ x: px, z: pz, t: 1.6, beam, ring }); toast('SUPPLY POD incoming'); sfx('lock', 0.5); } }
@@ -605,6 +609,17 @@ function initSpore() { SPORE.inited = true; for (let i = 0; i < TH.spores; i++) 
   const x = (Math.random() * 2 - 1) * (R - 12), z = (Math.random() * 2 - 1) * (R - 12), a = Math.random() * 6.283, v = 1.2 + Math.random() * 0.8;
   g.position.set(x, 0, z); scene.add(g); SPORE.list.push({ g, x, z, vx: Math.cos(a) * v, vz: Math.sin(a) * v, r: R0 });
 } }
+const BELT = { list: [], t: 14, said: false, inited: false };
+function initBelt() {
+  BELT.inited = true; const c = document.createElement('canvas'); c.width = 128; c.height = 64; const x = c.getContext('2d'); x.fillStyle = '#2a2622'; x.fillRect(0, 0, 128, 64); x.strokeStyle = '#ffb040'; x.lineWidth = 8; x.lineJoin = 'round';
+  for (let k = 0; k < 2; k++) { const ox = k * 64; x.beginPath(); x.moveTo(ox + 14, 12); x.lineTo(ox + 44, 32); x.lineTo(ox + 14, 52); x.stroke(); }
+  x.fillStyle = '#ffb040'; x.fillRect(0, 0, 128, 4); x.fillRect(0, 60, 128, 4);
+  for (const [bx, bz, w, d, dx, dz] of TH.belts) {
+    const len = Math.abs(dx) > 0 ? w : d, wid = Math.abs(dx) > 0 ? d : w; const tex = new THREE.CanvasTexture(c); tex.wrapS = tex.wrapT = THREE.RepeatWrapping; tex.repeat.set(len / 4, 1);
+    const m = new THREE.Mesh(new THREE.PlaneGeometry(len, wid), new THREE.MeshBasicMaterial({ map: tex, transparent: true, opacity: 0.92 })); m.rotation.x = -Math.PI / 2; const g = new THREE.Group(); g.add(m); g.position.set(bx, 0.06, bz); g.rotation.y = -Math.atan2(dz, dx); scene.add(g);
+    BELT.list.push({ x: bx, z: bz, w, d, dx, dz, tex, g, dir: 1 });
+  }
+}
 const STORM = { list: [], t: 6, gust: 9, rain: null, said: false };
 if (TH.storm) {
   const rn = 260, rp = new Float32Array(rn * 6);
@@ -2234,6 +2249,20 @@ podTick(dt, t);
     else if (v.ph === 1) { v.disc.material.emissiveIntensity = 1.2 + Math.abs(Math.sin(t * 14)) * 2.2; v.col.material.opacity = 0.08 + Math.abs(Math.sin(t * 14)) * 0.08; if (v.t <= 0) { v.ph = 2; v.t = 0.6; sfx('boom', 0.5); spark(new THREE.Vector3(v.x, 0.6, v.z), 0xff9a40, 16, 6); if (state.phase === 'play' && state.alive && !state.over && player.pos.y < 2.6 && Math.hypot(player.pos.x - v.x, player.pos.z - v.z) < 1.9) { player.vel.y = 15; player.onGround = false; hurt(12, new THREE.Vector3(v.x, 0, v.z)); toast('Geyser launch'); } hazardHit(v.x, v.z, 1.9, 70); } }
     else { v.col.material.opacity = Math.max(0, v.t / 0.6) * 0.5; if (v.t <= 0) { v.ph = 0; v.t = 7 + Math.random() * 5; } }
   }
+  if (TH.belts && !BELT.inited) initBelt();
+  if (BELT.list.length) {
+    if (state.phase === 'play' && !state.over) BELT.t -= dt;
+    if (BELT.t <= 0) { BELT.t = 14; BELT.list.forEach((b) => { b.dir *= -1; }); toast('Belts reversed'); sfx('ui', 0.7); }
+    const SPD = 4.5; BELT.list.forEach((b) => { b.tex.offset.x -= SPD * b.dir * dt / 4; b.g.children[0].material.opacity = BELT.t < 2 ? 0.55 + Math.abs(Math.sin(t * 12)) * 0.4 : 0.92; });
+    if (!BELT.said && state.phase === 'play') { BELT.said = true; toast('Conveyor belts drag you and enemies. They reverse every 14 s'); }
+    if (state.phase === 'play' && !state.over) {
+      const on = (b, x, z) => Math.abs(x - b.x) < (Math.abs(b.dx) > 0 ? b.w : b.w) / 2 && Math.abs(z - b.z) < b.d / 2;
+      for (const b of BELT.list) {
+        if (state.alive && !state.down && player.onGround && on(b, player.pos.x, player.pos.z)) { player.pos.x = Math.max(-R + 1, Math.min(R - 1, player.pos.x + b.dx * b.dir * SPD * dt)); player.pos.z = Math.max(-R + 1, Math.min(R - 1, player.pos.z + b.dz * b.dir * SPD * dt)); }
+        if (NET.mode !== 'client') for (const e of enemies) { if (e.dead || e.fly) continue; const p = e.root.position; if (on(b, p.x, p.z)) { p.x = Math.max(-R + 1, Math.min(R - 1, p.x + b.dx * b.dir * SPD * dt)); p.z = Math.max(-R + 1, Math.min(R - 1, p.z + b.dz * b.dir * SPD * dt)); } }
+      }
+    }
+  }
   if (TH.spores && !SPORE.inited) initSpore();
   if (SPORE.list.length) {
     SPORE.tick -= dt; const doTick = SPORE.tick <= 0; if (doTick) SPORE.tick = 0.5; let inC = false;
@@ -2936,7 +2965,7 @@ $('shareBtn').addEventListener('click', () => {
   if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(t).then(done, () => { window.prompt('Copy your result:', t); });
   else window.prompt('Copy your result:', t);
 });
-window.__game = { weapons, sfx, KR, SPORE, switchTo, showWeapon, fire, WEAPONS, state, scene, SNAP, POD, TH, assistDir, stepWeapon, ray, solids, enemyMeshes, AIMX, spreadMul, FROST, BRO3D, STORM, TIDE, VENT, BEACON, landSlam, makeBro, BRO_STYLE, makeEnemy, enemies, damageEnemy, airDash, player, spark, dropPickup, DR, ZG, ACID, goalKill, makeLurk, lurkSeen, FL, SW, SD, LG, colliders, spawnEnemy, MEV, mevStart, deployables, bots: BOTS, spawnBot, deploy, damageEnemy, pauseGame, hurt, shareText, pvpScore, pvpDamage, pvpShot, pvpDown, pvpEnd, isPvp, hostBreak, healPulse, useAbility, CLS, STATS, weapons, camera, net: NET, state, enemies, player, fire, barrels, switchTo, setZoom, keys, startWave, openShop, pickups, save, settings, endGame, pauseGame, spawnEnemy,
+window.__game = { BELT, weapons, sfx, KR, SPORE, switchTo, showWeapon, fire, WEAPONS, state, scene, SNAP, POD, TH, assistDir, stepWeapon, ray, solids, enemyMeshes, AIMX, spreadMul, FROST, BRO3D, STORM, TIDE, VENT, BEACON, landSlam, makeBro, BRO_STYLE, makeEnemy, enemies, damageEnemy, airDash, player, spark, dropPickup, DR, ZG, ACID, goalKill, makeLurk, lurkSeen, FL, SW, SD, LG, colliders, spawnEnemy, MEV, mevStart, deployables, bots: BOTS, spawnBot, deploy, damageEnemy, pauseGame, hurt, shareText, pvpScore, pvpDamage, pvpShot, pvpDown, pvpEnd, isPvp, hostBreak, healPulse, useAbility, CLS, STATS, weapons, camera, net: NET, state, enemies, player, fire, barrels, switchTo, setZoom, keys, startWave, openShop, pickups, save, settings, endGame, pauseGame, spawnEnemy,
   hurt, skipToWave(n) { enemies.splice(0).forEach((e) => { scene.remove(e.root); if (e.laser) scene.remove(e.laser); }); enemyMeshes.length = 0; state.wave = n - 1; state.toSpawn = 0; state.bossPending = false; state.waveClear = false; startWave(); },
   killAll() { enemies.filter((e) => !e.dead).forEach((e) => damageEnemy(e, 99999, false, e.root.position.clone().setY(1.2))); }, ghost: () => GHOST };
 
