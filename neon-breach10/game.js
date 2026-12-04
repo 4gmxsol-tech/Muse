@@ -815,6 +815,22 @@ function supplyTick(dt, t) {
   SD.beam.material.opacity = 0.25 + 0.15 * Math.sin(t * 5); SD.crate.rotation.y += dt * 0.6;
   if (SD.fall <= 0 && Math.hypot(player.pos.x - SD.x, player.pos.z - SD.z) < 1.6) { SD.grp.visible = false; SD.t = -1; state.drops = (state.drops || 0) + 1; refillAmmo(); state.armor = Math.min(100, (state.armor || 0) + 40); state.coins += 25; floatText(player.pos.clone().setY(1.3), 'SUPPLY +AMMO +ARMOR +25c', 'k'); say('SUPPLY DROP', 1.2, 'ammo, armor, coins'); sfx('powerup', 0.6); updateHud(); }
 }
+
+// ---------- 12aq: boss SHOCKWAVE (host timing, broadcast to clients; each client hurts its own player, jump it) ----------
+const SW = { cd: 9, mode: 'off', t: 0, r: 0, x: 0, z: 0, hit: false };
+SW.ring = new THREE.Mesh(new THREE.RingGeometry(0.94, 1, 64), new THREE.MeshBasicMaterial({ color: 0xff4fd8, transparent: true, opacity: 0.9, side: THREE.DoubleSide, depthWrite: false, blending: THREE.AdditiveBlending })); SW.ring.rotation.x = -Math.PI / 2; SW.ring.visible = false; scene.add(SW.ring);
+SW.tele = new THREE.Mesh(new THREE.RingGeometry(0.0, 1, 40), new THREE.MeshBasicMaterial({ color: 0xff2a2a, transparent: true, opacity: 0.25, side: THREE.DoubleSide, depthWrite: false })); SW.tele.rotation.x = -Math.PI / 2; SW.tele.visible = false; scene.add(SW.tele);
+function swStart(x, z) { if (SW.mode !== 'off') return; SW.mode = 'tele'; SW.t = 1; SW.x = x; SW.z = z; SW.hit = false; SW.tele.position.set(x, 0.06, z); SW.ring.position.set(x, 0.08, z); SW.tele.visible = true; say('SHOCKWAVE', 1, 'jump!'); sfx('boss', 0.5); }
+function swTick(dt, t) {
+  const boss = NET.mode !== 'client' ? enemies.find((o) => o.type === 'boss' && !o.dead) : null;
+  if (boss && state.phase === 'play' && !state.over) { SW.cd -= dt; if (SW.cd <= 0 && SW.mode === 'off') { SW.cd = 11 + Math.random() * 3; swStart(boss.root.position.x, boss.root.position.z); if (NET.mode === 'host') netBroadcast({ t: 'sw', x: r2(boss.root.position.x), z: r2(boss.root.position.z) }); } }
+  if (SW.mode === 'off') return;
+  if (SW.mode === 'tele') { SW.t -= dt; const k = 1 - Math.max(0, SW.t); SW.tele.scale.setScalar(2 + k * 3); SW.tele.material.opacity = 0.2 + 0.2 * Math.abs(Math.sin(t * 16)); if (SW.t <= 0) { SW.mode = 'ring'; SW.r = 1; SW.tele.visible = false; SW.ring.visible = true; sfx('boom', 0.6); } return; }
+  const prev = SW.r; SW.r += dt * 14; SW.ring.scale.setScalar(SW.r); SW.ring.material.opacity = Math.max(0.1, 0.9 - SW.r / 34);
+  const d = Math.hypot(player.pos.x - SW.x, player.pos.z - SW.z);
+  if (!SW.hit && state.alive && !state.down && d > prev - 0.8 && d < SW.r + 0.8 && player.pos.y < 2.0) { SW.hit = true; hurt(22, 'shockwave'); player.shake = Math.max(player.shake, 0.4); toast('SHOCKWAVE - jump it'); }
+  if (SW.r > 30) { SW.mode = 'off'; SW.ring.visible = false; }
+}
 const weapons = { bow: buildBow(), blade: buildBlade(), turret: buildTurretKit(), mine: buildMineKit(), pistol: buildPistol(), smg: buildSmg(), rifle: buildRifle(), shotgun: buildShotgun(), sniper: buildSniper(), gl: buildGL(), flame: buildFlame(), arc: buildArc() };
 const weaponRoot = new THREE.Group(); camera.add(weaponRoot);
 const vmKey = new THREE.PointLight(0xfff0dc, 5, 3, 1.6); vmKey.position.set(0.1, 0.25, 0.2); camera.add(vmKey);
@@ -1881,7 +1897,7 @@ function frame() {
   { const sp = Math.hypot(player.vel.x, player.vel.z); const k = 1 + Math.min(0.6, sp * 0.045) + weaponKick * 0.35; $('cross').style.transform = 'scale(' + k.toFixed(2) + ')'; }
   hudT -= dt; if (hudT <= 0) { updateHud(); hudT = 0.2; }
   if (CORE.grp && CORE.grp.visible) { CORE.inner.rotation.y += dt * 0.8; CORE.flash = Math.max(0, CORE.flash - dt); CORE.mat.emissiveIntensity = 0.8 + Math.sin(t * 3) * 0.25 + CORE.flash * 4; }
-  laserTick(dt, t);
+  laserTick(dt, t); swTick(dt, t);
   supplyTick(dt, t);
   if (WX.grp.visible) WX.upd(dt); reflRender(); drawRadar(); if (NET.mode !== 'client') { updateDeployables(dt); stepBots(dt); } mevTick(dt); if (BLOOM.on && BLOOM.composer) BLOOM.composer.render(); else renderer.render(scene, camera);
 }
@@ -2300,6 +2316,7 @@ function clientMsg(m) {
     case 'ping': { const p = NET.players.get(m.pid); showPing(+m.x || 0, +m.z || 0, m.pid === 0 ? 'Host' : (p ? p.name : ''), m.pid); break; }
     case 'mev': mevStart(m.k, m.pts); break;
     case 'emo': { const p = NET.players.get(m.pid); showEmo(m.pid === 0 ? 'Host' : (p ? p.name : ''), String(m.e).slice(0, 4)); break; }
+    case 'sw': swStart(+m.x || 0, +m.z || 0); break;
     case 'pulse': healPulse(+m.x || 0, +m.z || 0, 40); break;
     case 'revive': reviveInPlace(); break;
     case 'col': { const p = mkPlayer(m.pid); p.col = +m.col || 0; if (p.av) { scene.remove(p.av.root); p.av = null; } break; }
@@ -2548,7 +2565,7 @@ $('shareBtn').addEventListener('click', () => {
   if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(t).then(done, () => { window.prompt('Copy your result:', t); });
   else window.prompt('Copy your result:', t);
 });
-window.__game = { SD, LG, colliders, spawnEnemy, MEV, mevStart, deployables, bots: BOTS, spawnBot, deploy, damageEnemy, pauseGame, hurt, shareText, pvpScore, pvpDamage, pvpShot, pvpDown, pvpEnd, isPvp, hostBreak, healPulse, useAbility, CLS, STATS, weapons, camera, net: NET, state, enemies, player, fire, barrels, switchTo, setZoom, keys, startWave, openShop, pickups, save, settings, endGame, pauseGame, spawnEnemy,
+window.__game = { SW, SD, LG, colliders, spawnEnemy, MEV, mevStart, deployables, bots: BOTS, spawnBot, deploy, damageEnemy, pauseGame, hurt, shareText, pvpScore, pvpDamage, pvpShot, pvpDown, pvpEnd, isPvp, hostBreak, healPulse, useAbility, CLS, STATS, weapons, camera, net: NET, state, enemies, player, fire, barrels, switchTo, setZoom, keys, startWave, openShop, pickups, save, settings, endGame, pauseGame, spawnEnemy,
   hurt, skipToWave(n) { enemies.splice(0).forEach((e) => { scene.remove(e.root); if (e.laser) scene.remove(e.laser); }); enemyMeshes.length = 0; state.wave = n - 1; state.toSpawn = 0; state.bossPending = false; state.waveClear = false; startWave(); },
   killAll() { enemies.filter((e) => !e.dead).forEach((e) => damageEnemy(e, 99999, false, e.root.position.clone().setY(1.2))); }, ghost: () => GHOST };
 
