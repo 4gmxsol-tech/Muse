@@ -204,6 +204,11 @@ const MAPS = {
     walls: [[-12, 0, 1.4, 5, 2.6], [12, 0, 1.4, 5, 2.6]], pillars: [[-34, -34, 7], [34, -34, 7], [-34, 34, 7], [34, 34, 7]],
     bags: [[-10, 36, 6, 0.1], [10, -36, 6, 0.1]], lamps: [[-30, -30], [30, -30], [-30, 30], [30, 30]], barrels: [[-16, 22], [16, -22]], pits: [],
     plats: [[0, 0, 10, 10, 1.4]], pads: [] },
+  quake: { name: 'Quake Basin', desc: 'Red-rock basin on a fault line. Every 20 s or so the ground rumbles, then a dust shockwave races outward from the centre: jump as it passes or take 16 damage. The wave flattens enemies too. A rock shelf in the middle is safe high ground.', R: 38, high: true, quake: true, floorBase: '#5a3a2c', floorTint: [1.1, 0.95, 0.85], wallTint: [1.3, 0.9, 0.7], cloudRGB: '60,30,16', cloudLit: '255,160,90', fog: [0x2a140c, 24, 105], sky: [[0, '#160806'], [0.45, '#4a1e10'], [0.62, '#a04a20'], [0.74, '#ffb060'], [0.78, '#2a120a'], [1, '#140806']], sunXY: [520, 335], sunRGB: '255,170,100', hemi: [0xe0a070, 0x2a140c, 0.95], sunL: [0xffb070, 2.0, [26, 32, -24]], lamp: 0xffa050, neon: [0xff9040, 0xffd060, 0xff9040, 0xffd060], dustCol: 0xffb070, dustSize: 0.12,
+    crates: [[-10, -10, 2.6], [10, 8, 2.4], [-14, 12, 2.2], [14, -12, 2.2], [0, -24, 2.4], [0, 24, 2.2]],
+    walls: [[-16, 0, 1.4, 8, 2.6], [16, 0, 1.4, 8, 2.6], [0, 16, 8, 1.4, 2.6], [0, -18, 8, 1.4, 2.6]], pillars: [[-26, -26, 6], [26, -26, 6], [-26, 26, 6], [26, 26, 6]],
+    bags: [[-20, 8, 5, 0.3], [20, -8, 5, -0.3], [4, 30, 6, 0]], lamps: [[-24, -24], [24, -24], [-24, 24], [24, 24]], barrels: [[-6, 18], [6, -18], [-22, -8], [22, 8]], pits: [],
+    plats: [[0, 0, 7, 7, 1.2]] },
   wells: { name: 'Gravity Wells', desc: 'Derelict lab around three gravity wells. Wells pull you and enemies in for 6 s, then push everything away for 6 s. The core burns: stay out of the dark centre. Use pulls to gather enemies, pushes to escape.', R: 42, high: true, stars: true, wells: [[-18, -10], [18, -10], [0, 20]], floorBase: '#2a2438', floorTint: [0.9, 0.85, 1.15], wallTint: [0.9, 0.85, 1.2], cloudRGB: '20,10,40', cloudLit: '200,90,255', fog: [0x0a0614, 28, 120], sky: [[0, '#04020c'], [0.45, '#140a30'], [0.62, '#3a1a6a'], [0.74, '#c05aff'], [0.78, '#0a0614'], [1, '#05030a']], sunXY: [600, 320], sunRGB: '200,110,255', hemi: [0xb090ff, 0x180c2a, 0.85], sunL: [0xd0b0ff, 1.8, [20, 30, -26]], lamp: 0xc080ff, neon: [0xb05aff, 0x40e8ff, 0xb05aff, 0x40e8ff], dustCol: 0xd8b8ff, dustSize: 0.09,
     crates: [[-8, -2, 2.4], [8, -2, 2.4], [0, -26, 2.4], [-34, 10, 2.2], [34, 10, 2.2], [-8, 28, 2.2], [8, 28, 2.2]],
     walls: [[-30, -20, 1.4, 7, 2.6], [30, -20, 1.4, 7, 2.6]], pillars: [[-34, -30, 7], [34, -30, 7], [-34, 32, 7], [34, 32, 7]],
@@ -688,6 +693,24 @@ function stepStrike(dt) {
       if (s.done <= 0) { scene.remove(s.beam); scene.remove(s.ring); s.beam.material.dispose(); s.ring.material.dispose(); STRIKE.list.splice(i, 1); }
     }
   }
+}
+const QUAKE = { t: 14, r: -1, warn: 0, n: 0, hitP: false, ring: null };
+function stepQuake(dt) {
+  const R0 = (TH.R || 38) - 2; const isCli = NET.mode === 'client';
+  if (!isCli && QUAKE.warn <= 0 && QUAKE.r < 0) { QUAKE.t -= dt; if (QUAKE.t <= 0) { QUAKE.warn = 1.6; say('QUAKE INCOMING', 1.5, 'Jump when the ring reaches you!'); sfx('lock', 0.7); } }
+  if (QUAKE.warn > 0) {
+    QUAKE.warn -= dt; player.shake = Math.max(player.shake || 0, 0.08);
+    if (QUAKE.warn <= 0) { QUAKE.r = 0.01; QUAKE.n++; QUAKE.hitP = false; sfx('boom', 0.9); player.shake = Math.max(player.shake || 0, 0.5); if (!isCli) QUAKE.t = 16 + Math.random() * 6; }
+  }
+  if (QUAKE.r >= 0) {
+    QUAKE.r += dt * 13;
+    if (!QUAKE.ring) { const g = new THREE.Mesh(new THREE.RingGeometry(0.94, 1, 64), new THREE.MeshBasicMaterial({ color: 0xd08040, transparent: true, opacity: 0.8, side: THREE.DoubleSide, blending: THREE.AdditiveBlending, depthWrite: false, fog: false })); g.rotation.x = -Math.PI / 2; g.position.y = 0.09; scene.add(g); QUAKE.ring = g; }
+    QUAKE.ring.visible = true; QUAKE.ring.scale.setScalar(Math.max(0.05, QUAKE.r)); QUAKE.ring.material.opacity = Math.max(0, 0.85 * (1 - QUAKE.r / (R0 * 1.4)));
+    if (settings.fx !== false && Math.random() < dt * 20) { const _qa = Math.random() * 6.283; spark(new THREE.Vector3(Math.cos(_qa) * QUAKE.r, 0.3, Math.sin(_qa) * QUAKE.r), 0xc09050, 3, 4); }
+    if (!QUAKE.hitP) { const _pd = Math.hypot(player.pos.x, player.pos.z); if (Math.abs(_pd - QUAKE.r) < 1.1) { QUAKE.hitP = true; if (player.pos.y > 2.15 && state.alive && !state.down) { state.score += 25; floatText(player.pos.clone().setY(2), 'QUAKE DODGE +25', 'k'); sfx('coin', 0.6); } else if (state.alive && !state.down) { hurt(16 * diff().dmg, new THREE.Vector3(0, 0, 0)); player.shake = Math.max(player.shake || 0, 0.5); } } }
+    if (!isCli) for (const e of enemies) { if (e.dead || e.qkW === QUAKE.n || e.fly) continue; const _ed = Math.hypot(e.root.position.x, e.root.position.z); if (Math.abs(_ed - QUAKE.r) < 1.2) { e.qkW = QUAKE.n; damageEnemy(e, 30, false, e.root.position.clone().setY(1), true); if (e.dead) { state.score += 50; say('HAZARD KILL', 1.2, '+50 score'); } } }
+    if (QUAKE.r > R0 * 1.4) { QUAKE.r = -1; if (QUAKE.ring) QUAKE.ring.visible = false; }
+  } else if (QUAKE.ring) QUAKE.ring.visible = false;
 }
 const LAVA = { t: 10, ph: 0, lvl: 0, mesh: null, tick: 0.5, inited: false };
 function initLava() {
@@ -2408,7 +2431,7 @@ podTick(dt, t);
       if (NET.mode !== 'client') for (const e of enemies) { if (e.dead || e.fly || e.type === 'boss') continue; if (e.root.position.y < 0.6 && !(COVERS.some && false)) { const px = e.root.position.x, pz = e.root.position.z; if (!TH.plats.some((p) => Math.abs(px - p[0]) < p[2] / 2 && Math.abs(pz - p[1]) < p[3] / 2)) hazardHit(px, pz, 0.6, 22); } }
     }
   }
-  if (TH.strikes && state.phase === 'play' && !state.over) stepStrike(dt);
+  if (TH.strikes && state.phase === 'play' && !state.over) stepStrike(dt); if (TH.quake && state.phase === 'play' && !state.over) stepQuake(dt);
   if (TH.wells && !WELL.inited) initWell();
   if (WELL.list.length) {
     if (state.phase === 'play' && !state.over) WELL.t -= dt;
@@ -2828,7 +2851,7 @@ function hostSnapshot() {
   for (const p of NET.players.values()) pl.push([p.pid, r2(p.pos.x), r2(p.pos.y), r2(p.pos.z), r2(p.yaw), r2(p.pitch), Math.round(p.hp), p.alive ? 1 : 0, p.mv, p.cur]);
   const dp = deployables.map((d) => [d.id, d.kind === 'turret' ? 1 : 0, r2(d.x), r2(d.z), Math.round(d.life)]);
   const bt = BOTS.map((b) => [r2(b.grp.position.x), r2(b.grp.position.z), r2(b.grp.rotation.y), Math.max(0, Math.round(b.hp / b.maxHp * 100))]);
-  return { t: 's', sk: STRIKE.list.filter((q) => !q.beam).map((q) => [Math.round(q.x * 10) / 10, Math.round(q.z * 10) / 10, +q.t.toFixed(2)]), mp: [LAVA.ph, +LAVA.t.toFixed(2), WELL.sign, +WELL.t.toFixed(2), +BELT.t.toFixed(2), BELT.list.length ? BELT.list[0].dir : 1], w: state.wave, sc: state.score, ts: state.toSpawn + (state.bossPending ? 1 : 0), brk: state.waveBreak ? 1 : 0, ch: isDefense() ? Math.round(state.coreHp) : -1, en, bo, pk, pl, dp, bt, lg: [+LG.cyc.toFixed(2), +LG.ph.toFixed(2)], ac: ACID.pools.map((p) => [p.x, p.z]), zg: ZG.zones.map((p) => [p.x, p.z]), gl: state.goal ? [state.goal.n, state.goal.v, state.goal.t, state.goal.done ? 1 : 0] : 0 };
+  return { t: 's', qk: TH.quake ? [+QUAKE.t.toFixed(2), +QUAKE.r.toFixed(2), +QUAKE.warn.toFixed(2)] : 0, sk: STRIKE.list.filter((q) => !q.beam).map((q) => [Math.round(q.x * 10) / 10, Math.round(q.z * 10) / 10, +q.t.toFixed(2)]), mp: [LAVA.ph, +LAVA.t.toFixed(2), WELL.sign, +WELL.t.toFixed(2), +BELT.t.toFixed(2), BELT.list.length ? BELT.list[0].dir : 1], w: state.wave, sc: state.score, ts: state.toSpawn + (state.bossPending ? 1 : 0), brk: state.waveBreak ? 1 : 0, ch: isDefense() ? Math.round(state.coreHp) : -1, en, bo, pk, pl, dp, bt, lg: [+LG.cyc.toFixed(2), +LG.ph.toFixed(2)], ac: ACID.pools.map((p) => [p.x, p.z]), zg: ZG.zones.map((p) => [p.x, p.z]), gl: state.goal ? [state.goal.n, state.goal.v, state.goal.t, state.goal.done ? 1 : 0] : 0 };
 }
 function hostTick(dt) {
   if (NET.pvp && NET.started && !state.over && performance.now() > NET.pvp.end) { const L = pvpLeader(); if (L.team != null) pvpEnd(null, L.team); else pvpEnd(L.pid); }
@@ -2928,7 +2951,7 @@ function applySnap(s) {
   for (const [id, o] of NET.bmap) if (!bs.has(id)) { scene.remove(o.m); NET.bmap.delete(id); }
   // pickups
   const ps = new Set();
-  if (s.sk && TH.strikes) { for (const q of s.sk) { { const k = q[0] + ',' + q[1], nw = performance.now(); STRIKE.seen = STRIKE.seen || new Map(); if (!STRIKE.seen.has(k) || nw - STRIKE.seen.get(k) > 4000) { STRIKE.seen.set(k, nw); addStrike(q[0], q[1], q[2]); } } } }
+  if (s.sk && TH.strikes) { for (const q of s.sk) { { const k = q[0] + ',' + q[1], nw = performance.now(); STRIKE.seen = STRIKE.seen || new Map(); if (!STRIKE.seen.has(k) || nw - STRIKE.seen.get(k) > 4000) { STRIKE.seen.set(k, nw); addStrike(q[0], q[1], q[2]); } } } } if (s.qk && TH.quake) { QUAKE.t = s.qk[0]; QUAKE.r = s.qk[1]; QUAKE.warn = s.qk[2]; }
   if (s.mp) { LAVA.ph = s.mp[0]; LAVA.t = s.mp[1]; WELL.sign = s.mp[2]; WELL.t = s.mp[3]; BELT.t = s.mp[4]; BELT.list.forEach((b) => { b.dir = s.mp[5]; }); }
   for (const r of s.pk) { ps.add(r[0]); let p = pickups.find((q) => q.id === r[0]); if (!p) { dropPickup({ x: r[2], z: r[3] }, KINDS[r[1]], r[5], r[0], true); p = pickups[pickups.length - 1]; } p.life = r[4]; }
   for (let i = pickups.length - 1; i >= 0; i--) if (!ps.has(pickups[i].id)) { scene.remove(pickups[i].m); pickups.splice(i, 1); }
@@ -3141,7 +3164,7 @@ $('shareBtn').addEventListener('click', () => {
   if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(t).then(done, () => { window.prompt('Copy your result:', t); });
   else window.prompt('Copy your result:', t);
 });
-window.__game = { STRIKE, pickups, RAIN, SNOW, LAVA, WELL, BELT, weapons, sfx, KR, SPORE, switchTo, showWeapon, fire, WEAPONS, state, scene, SNAP, POD, TH, assistDir, stepWeapon, ray, solids, enemyMeshes, AIMX, spreadMul, FROST, BRO3D, STORM, TIDE, VENT, BEACON, landSlam, makeBro, BRO_STYLE, makeEnemy, enemies, damageEnemy, airDash, player, spark, dropPickup, DR, ZG, ACID, goalKill, makeLurk, lurkSeen, FL, SW, SD, LG, colliders, spawnEnemy, MEV, mevStart, deployables, bots: BOTS, spawnBot, deploy, damageEnemy, pauseGame, hurt, shareText, pvpScore, pvpDamage, pvpShot, pvpDown, pvpEnd, isPvp, hostBreak, healPulse, useAbility, CLS, STATS, weapons, camera, net: NET, state, enemies, player, fire, barrels, switchTo, setZoom, keys, startWave, openShop, pickups, save, settings, endGame, pauseGame, spawnEnemy,
+window.__game = { STRIKE, pickups, RAIN, SNOW, LAVA, WELL, BELT, QUAKE, weapons, sfx, KR, SPORE, switchTo, showWeapon, fire, WEAPONS, state, scene, SNAP, POD, TH, assistDir, stepWeapon, ray, solids, enemyMeshes, AIMX, spreadMul, FROST, BRO3D, STORM, TIDE, VENT, BEACON, landSlam, makeBro, BRO_STYLE, makeEnemy, enemies, damageEnemy, airDash, player, spark, dropPickup, DR, ZG, ACID, goalKill, makeLurk, lurkSeen, FL, SW, SD, LG, colliders, spawnEnemy, MEV, mevStart, deployables, bots: BOTS, spawnBot, deploy, damageEnemy, pauseGame, hurt, shareText, pvpScore, pvpDamage, pvpShot, pvpDown, pvpEnd, isPvp, hostBreak, healPulse, useAbility, CLS, STATS, weapons, camera, net: NET, state, enemies, player, fire, barrels, switchTo, setZoom, keys, startWave, openShop, pickups, save, settings, endGame, pauseGame, spawnEnemy,
   hurt, skipToWave(n) { enemies.splice(0).forEach((e) => { scene.remove(e.root); if (e.laser) scene.remove(e.laser); }); enemyMeshes.length = 0; state.wave = n - 1; state.toSpawn = 0; state.bossPending = false; state.waveClear = false; startWave(); },
   killAll() { enemies.filter((e) => !e.dead).forEach((e) => damageEnemy(e, 99999, false, e.root.position.clone().setY(1.2))); }, ghost: () => GHOST };
 
