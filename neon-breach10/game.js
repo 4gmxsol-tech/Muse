@@ -1574,6 +1574,7 @@ function onKill(e, head) {
   if (!isPvp() && !isTeams()) { if (NET.mode === 'host' && CURSRC) netTo(CURSRC, { t: 'killcred', b: e.type === 'boss' ? 1 : 0, x: r2(e.root.position.x), z: r2(e.root.position.z) }); else killCredit(e.root.position, e.type === 'boss'); }
   recEv('k', e.root.position.x * 10, e.root.position.z * 10); const pts = Math.round(e.T.score * (head ? 1.5 : 1) * comboMult()); state.score += pts;
   floatText(e.root.position.clone().setY(2.2 * e.scale), '+' + pts + (comboMult() > 1 ? ' x' + comboMult() : ''), 'k'); if (state.combo > 1 && state.combo % 3 === 0) sfx('combo');
+  { const SK = { 3: ['TRIPLE', 0, 'ui'], 7: ['RAMPAGE', 0, 'powerup'], 20: ['UNSTOPPABLE', 30, 'wave'], 30: ['GODLIKE', 60, 'boss'], 40: ['LEGEND', 100, 'boss'] }[state.combo]; if (SK && !isPvp()) { if (SK[1]) { state.coins += SK[1]; } say(SK[0], 1.2, SK[1] ? '+' + SK[1] + ' coins' : 'x' + state.combo + ' streak'); sfx(SK[2], 0.6); } }
   if (state.combo === 5) { state.hp = Math.min(state.maxHp, state.hp + 25); say('STREAK x5', 1.4, '+25 health'); sfx('powerup', 0.6); }
   else if (state.combo === 10) { ORDER.forEach((k) => { if (state.unlocked[k]) { state.ammo[k].res += Math.ceil(WEAPONS[k].res * 0.3); } }); say('STREAK x10', 1.4, '+ammo'); sfx('powerup', 0.7); }
   else if (state.combo === 15) { say('STREAK x15', 1.6, 'AIRSTRIKE'); sfx('boss', 0.6); enemies.forEach((o, i) => { if (o.dead || o === e) return; const sx = o.root.position.x, sz = o.root.position.z; setTimeout(() => { if (state.over) return; mevBlast({ x: sx, z: sz }); }, 300 + i * 150); }); }
