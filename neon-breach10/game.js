@@ -658,15 +658,20 @@ function initWell() {
   }
 }
 const STRIKE = { list: [], t: 4, g: null };
+function addStrike(x, z, t) {
+  if (!STRIKE.g) STRIKE.g = { ring: new THREE.RingGeometry(0.85, 1, 40), beam: new THREE.CylinderGeometry(0.35, 0.35, 40, 10, 1, true) };
+  const ring = new THREE.Mesh(STRIKE.g.ring, new THREE.MeshBasicMaterial({ color: 0xffd040, transparent: true, opacity: 0.7, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide })); ring.rotation.x = -Math.PI / 2; ring.position.set(x, 0.08, z); ring.scale.setScalar(3.2); scene.add(ring);
+  STRIKE.list.push({ x, z, t, ring, beam: null, done: 0 });
+}
 function stepStrike(dt) {
   if (!STRIKE.g) STRIKE.g = { ring: new THREE.RingGeometry(0.85, 1, 40), beam: new THREE.CylinderGeometry(0.35, 0.35, 40, 10, 1, true) };
   STRIKE.t -= dt;
+  if (STRIKE.t <= 0 && NET.mode === 'client') STRIKE.t = 99;
   if (STRIKE.t <= 0) {
     STRIKE.t = Math.max(1.1, 3.2 - state.wave * 0.12) + Math.random() * 1.2;
     const near = Math.random() < 0.55; let x, z; if (near) { x = player.pos.x + (Math.random() * 2 - 1) * 9; z = player.pos.z + (Math.random() * 2 - 1) * 9; } else { x = (Math.random() * 2 - 1) * (R - 6); z = (Math.random() * 2 - 1) * (R - 6); }
     x = Math.max(-R + 3, Math.min(R - 3, x)); z = Math.max(-R + 3, Math.min(R - 3, z));
-    const ring = new THREE.Mesh(STRIKE.g.ring, new THREE.MeshBasicMaterial({ color: 0xffd040, transparent: true, opacity: 0.7, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide })); ring.rotation.x = -Math.PI / 2; ring.position.set(x, 0.08, z); ring.scale.setScalar(3.2); scene.add(ring);
-    STRIKE.list.push({ x, z, t: 1.3, ring, beam: null, done: 0 });
+    addStrike(x, z, 1.3);
   }
   for (let i = STRIKE.list.length - 1; i >= 0; i--) {
     const s = STRIKE.list[i];
@@ -1624,7 +1629,7 @@ function updateHud() {
   { const cb = $('corebar'); if (cb) { const on = isDefense(); cb.style.display = on ? 'block' : 'none'; if (on) { cb.querySelector('.bar i').style.width = Math.max(0, state.coreHp / state.coreMax * 100) + '%'; cb.querySelector('.sm').textContent = 'CORE ' + Math.max(0, Math.ceil(state.coreHp)) + ' / ' + state.coreMax; } } }
   $('hpbar').classList.toggle('low', state.hp < state.maxHp * 0.35); document.body.classList.toggle('lowhp', state.hp > 0 && state.hp < state.maxHp * 0.3 && state.phase === 'play');
 }
-function hitMarker(head, kill) { const h = $('hit'); h.style.transform = kill ? 'scale(1.7)' : ''; if (kill) { h.style.borderColor = head ? '#ffd23f' : '#ffffff'; h.style.transform = 'scale(1.7) rotate(45deg)'; h.style.borderRadius = '4px'; h.style.opacity = 1; hitT = 0.28; return; } h.style.borderRadius = '50%'; h.style.opacity = 1; h.style.borderColor = head ? '#ffd23f' : '#ff4d4d'; hitT = 0.15; }
+function hitMarker(head, kill) { const h = $('hit'); h.style.transform = kill ? 'scale(1.7)' : ''; if (kill) { h.style.borderColor = head ? '#ffd23f' : '#ffffff'; h.style.transform = 'scale(1.7) rotate(45deg)'; h.style.borderRadius = '4px'; h.style.opacity = 1; hitT = 0.28; return; } h.style.borderRadius = '50%'; h.style.opacity = 1; h.style.borderColor = head ? '#ffd23f' : ({ xbow: '#ffb040', bow: '#40e8ff', arc: '#b05aff', rail: '#ff3a8a', flame: '#ff7a2a', shotgun: '#ffe060', magnum: '#ffe060', sniper: '#ffffff', minigun: '#ff9a40', gl: '#ff7a2a' }[state.cur] || '#ff4d4d'); hitT = 0.15; }
 const _v = new THREE.Vector3();
 function floatText(point, text, cls = '') {
   const layer = $('fl'); if (layer.childElementCount > 14) return;
@@ -2785,7 +2790,7 @@ function hostSnapshot() {
   for (const p of NET.players.values()) pl.push([p.pid, r2(p.pos.x), r2(p.pos.y), r2(p.pos.z), r2(p.yaw), r2(p.pitch), Math.round(p.hp), p.alive ? 1 : 0, p.mv, p.cur]);
   const dp = deployables.map((d) => [d.id, d.kind === 'turret' ? 1 : 0, r2(d.x), r2(d.z), Math.round(d.life)]);
   const bt = BOTS.map((b) => [r2(b.grp.position.x), r2(b.grp.position.z), r2(b.grp.rotation.y), Math.max(0, Math.round(b.hp / b.maxHp * 100))]);
-  return { t: 's', mp: [LAVA.ph, +LAVA.t.toFixed(2), WELL.sign, +WELL.t.toFixed(2), +BELT.t.toFixed(2), BELT.list.length ? BELT.list[0].dir : 1], w: state.wave, sc: state.score, ts: state.toSpawn + (state.bossPending ? 1 : 0), brk: state.waveBreak ? 1 : 0, ch: isDefense() ? Math.round(state.coreHp) : -1, en, bo, pk, pl, dp, bt, lg: [+LG.cyc.toFixed(2), +LG.ph.toFixed(2)], ac: ACID.pools.map((p) => [p.x, p.z]), zg: ZG.zones.map((p) => [p.x, p.z]), gl: state.goal ? [state.goal.n, state.goal.v, state.goal.t, state.goal.done ? 1 : 0] : 0 };
+  return { t: 's', sk: STRIKE.list.filter((q) => !q.beam).map((q) => [Math.round(q.x * 10) / 10, Math.round(q.z * 10) / 10, +q.t.toFixed(2)]), mp: [LAVA.ph, +LAVA.t.toFixed(2), WELL.sign, +WELL.t.toFixed(2), +BELT.t.toFixed(2), BELT.list.length ? BELT.list[0].dir : 1], w: state.wave, sc: state.score, ts: state.toSpawn + (state.bossPending ? 1 : 0), brk: state.waveBreak ? 1 : 0, ch: isDefense() ? Math.round(state.coreHp) : -1, en, bo, pk, pl, dp, bt, lg: [+LG.cyc.toFixed(2), +LG.ph.toFixed(2)], ac: ACID.pools.map((p) => [p.x, p.z]), zg: ZG.zones.map((p) => [p.x, p.z]), gl: state.goal ? [state.goal.n, state.goal.v, state.goal.t, state.goal.done ? 1 : 0] : 0 };
 }
 function hostTick(dt) {
   if (NET.pvp && NET.started && !state.over && performance.now() > NET.pvp.end) { const L = pvpLeader(); if (L.team != null) pvpEnd(null, L.team); else pvpEnd(L.pid); }
@@ -2885,6 +2890,7 @@ function applySnap(s) {
   for (const [id, o] of NET.bmap) if (!bs.has(id)) { scene.remove(o.m); NET.bmap.delete(id); }
   // pickups
   const ps = new Set();
+  if (s.sk && TH.strikes) { for (const q of s.sk) { { const k = q[0] + ',' + q[1], nw = performance.now(); STRIKE.seen = STRIKE.seen || new Map(); if (!STRIKE.seen.has(k) || nw - STRIKE.seen.get(k) > 4000) { STRIKE.seen.set(k, nw); addStrike(q[0], q[1], q[2]); } } } }
   if (s.mp) { LAVA.ph = s.mp[0]; LAVA.t = s.mp[1]; WELL.sign = s.mp[2]; WELL.t = s.mp[3]; BELT.t = s.mp[4]; BELT.list.forEach((b) => { b.dir = s.mp[5]; }); }
   for (const r of s.pk) { ps.add(r[0]); let p = pickups.find((q) => q.id === r[0]); if (!p) { dropPickup({ x: r[2], z: r[3] }, KINDS[r[1]], r[5], r[0], true); p = pickups[pickups.length - 1]; } p.life = r[4]; }
   for (let i = pickups.length - 1; i >= 0; i--) if (!ps.has(pickups[i].id)) { scene.remove(pickups[i].m); pickups.splice(i, 1); }
