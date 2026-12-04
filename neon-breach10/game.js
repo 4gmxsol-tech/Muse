@@ -208,6 +208,8 @@ addEventListener('resize', () => { camera.aspect = innerWidth / innerHeight; cam
   scene.add(sky); globalThis._nbSky = sky;
   try { const pm = new THREE.PMREMGenerator(renderer); scene.environment = pm.fromEquirectangular(t).texture; scene.environmentIntensity = 0.55; pm.dispose(); } catch (e) {}
 }
+const GLOWTEX = (() => { const c = document.createElement('canvas'); c.width = c.height = 64; const g = c.getContext('2d'); const gr = g.createRadialGradient(32, 32, 0, 32, 32, 32); gr.addColorStop(0, 'rgba(255,255,255,1)'); gr.addColorStop(0.25, 'rgba(255,255,255,.45)'); gr.addColorStop(1, 'rgba(255,255,255,0)'); g.fillStyle = gr; g.fillRect(0, 0, 64, 64); return new THREE.CanvasTexture(c); })();
+const LAMPGLOW = [];
 const FOGS = (() => { if (settings.quality === 'low') return null; const mk = (seed) => { const c = document.createElement('canvas'); c.width = c.height = 256; const g = c.getContext('2d'); g.clearRect(0, 0, 256, 256); for (let i = 0; i < 70; i++) { const x = Math.random() * 256, y = Math.random() * 256, r = 20 + Math.random() * 50; for (const dx of [-256, 0, 256]) for (const dy of [-256, 0, 256]) { const gr = g.createRadialGradient(x + dx, y + dy, 0, x + dx, y + dy, r); gr.addColorStop(0, 'rgba(255,255,255,.16)'); gr.addColorStop(1, 'rgba(255,255,255,0)'); g.fillStyle = gr; g.fillRect(x + dx - r, y + dy - r, r * 2, r * 2); } } const t = new THREE.CanvasTexture(c); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(5, 5); const m = new THREE.Mesh(new THREE.PlaneGeometry(190, 190), new THREE.MeshBasicMaterial({ map: t, color: new THREE.Color(TH.fog[0]).lerp(new THREE.Color(0xffffff), 0.35), transparent: true, opacity: 0.55, depthWrite: false, fog: false })); m.rotation.x = -Math.PI / 2; m.position.y = 0.8 + seed * 0.7; m.renderOrder = 1; scene.add(m); return m; }; return [mk(0), mk(1)]; })();
 const hemiL = new THREE.HemisphereLight(TH.hemi[0], TH.hemi[1], TH.hemi[2]); scene.add(hemiL);
 const sun = new THREE.DirectionalLight(TH.sunL[0], TH.sunL[1]);
@@ -452,6 +454,7 @@ const lights = [];
 TH.lamps.forEach(([x, z], i) => {
   const pl = new THREE.PointLight(TH.lamp, 30, 26, 1.7); pl.position.set(x, 5, z); scene.add(pl); lights.push(pl);
   const bulb = new THREE.Mesh(new THREE.SphereGeometry(0.22, 10, 8), new THREE.MeshBasicMaterial({ color: 0xffd9a0 })); bulb.position.copy(pl.position); scene.add(bulb);
+  { const gs = new THREE.Sprite(new THREE.SpriteMaterial({ map: GLOWTEX, color: TH.lamp, transparent: true, opacity: 0.75, blending: THREE.AdditiveBlending, depthWrite: false, fog: false })); gs.scale.set(5, 5, 1); gs.position.copy(pl.position); scene.add(gs); LAMPGLOW.push(gs); }
   const arm = new THREE.Mesh(new THREE.BoxGeometry(0.1, 0.1, 1), metalMat); arm.position.set(x, 5, z); scene.add(arm);
   const post = new THREE.Mesh(new THREE.CylinderGeometry(0.09, 0.13, 5.4, 8), metalMat); post.position.set(x, 2.7, z + 0.5); post.castShadow = true; scene.add(post);
 });
@@ -1295,6 +1298,7 @@ function updateHud() {
   $('score').textContent = state.score; $('wave').textContent = Math.max(1, state.wave); $('waveMax').textContent = isEndless() ? '/ ∞' : '/ ' + maxWave(); $('coins').innerHTML = I('coin') + ' ' + state.coins + ' &middot; ' + I('bolt') + ' ' + state.salvage;
   const living = enemies.filter((e) => !e.dead).length; $('left').innerHTML = state.wave ? I('enemy') + ' ' + (living + state.toSpawn + (state.bossPending ? 1 : 0)) : '';
   const m = comboMult(); $('combo').innerHTML = state.combo >= 2 ? I('flame') + ' x' + m + ' (' + state.combo + ')' : ''; $('combobar').firstElementChild.style.width = state.combo >= 2 ? (state.comboT / 4 * 100) + '%' : '0';
+  { const hv = document.getElementById('hotv'); if (hv) hv.style.opacity = Math.min(1, Math.max(0, (state.combo - 4) / 10)); }
   { const aa = state.ammo[state.cur]; const mg = WEAPONS[state.cur] ? effMag(state.cur) : 0; document.body.classList.toggle('lowammo', !!(aa && mg > 1 && aa.mag <= Math.max(1, Math.floor(mg * 0.25)) && state.reloadT <= 0)); }
   const a = state.ammo[state.cur]; $('pw').innerHTML = (state.rageT > 0 ? '<b class="r">' + I('rage') + ' ' + Math.ceil(state.rageT) + '</b>' : '') + (state.hasteT > 0 ? '<b class="h">' + I('bolt') + ' ' + Math.ceil(state.hasteT) + '</b>' : ''); $('ammo').textContent = a.mag; $('res').textContent = a.res; $('wname').innerHTML = I(WICON[state.cur] || 'gun') + '<span class="t">' + (SHORT[state.cur] || '') + '</span>' + (state.reloadT > 0 ? ' ' + I('reload') : '');
   $('wl').innerHTML = ORDER.map((k, i) => `<span data-k="${k}" class="${k === state.cur ? 'on' : ''} ${state.unlocked[k] ? '' : 'lock'}"><kbd>${i + 1}</kbd>${I(WICON[k])}<small class="t">${SHORT[k]}</small></span>`).join('');
@@ -1314,6 +1318,7 @@ function showDir(src) {
 }
 function hurt(n, src) {
   if (state.over || n <= 0 || state.down) return;
+  if (DR.absorb()) return;
   if (state.drT > 0) n *= 0.3;
   state.hurtW = true;
   if (state.armor > 0) { const ab = Math.min(state.armor, n * 0.6); state.armor -= ab; n -= ab; }
@@ -1630,6 +1635,13 @@ const ZG = { zones: [], grp: new THREE.Group(), _k: '', set(list) { while (ZG.gr
   inZ(x, z) { return ZG.zones.some((p) => Math.hypot(p.x - x, p.z - z) < 3.4); },
   upd(t) { ZG.grp.visible = state.phase === 'play' && ZG.zones.length > 0; if (ZG.grp.visible) ZG.grp.children.forEach((c, i) => { if (i % 3 === 0) c.material.opacity = 0.13 + Math.sin(t * 2 + i) * 0.04; }); } };
 scene.add(ZG.grp); ZG.grp.visible = false;
+// ---- shield drone: orbiting orbs, each one absorbs a full hit (3 orbs from wave 3, refilled every 3 waves) ----
+const DR = { n: 0, grp: new THREE.Group(), orbs: [], flash: 0,
+  give(k) { DR.n = k; DR.build(); },
+  build() { DR.orbs.forEach((o) => DR.grp.remove(o)); DR.orbs = []; for (let i = 0; i < DR.n; i++) { const o = new THREE.Group(); o.add(new THREE.Mesh(new THREE.OctahedronGeometry(0.16, 0), new THREE.MeshBasicMaterial({ color: 0x7ff0ff, fog: false }))); const halo = new THREE.Sprite(new THREE.SpriteMaterial({ map: GLOWTEX, color: 0x40d8ff, transparent: true, opacity: 0.8, blending: THREE.AdditiveBlending, depthWrite: false, fog: false })); halo.scale.set(1.1, 1.1, 1); o.add(halo); DR.grp.add(o); DR.orbs.push(o); } },
+  absorb() { if (DR.n <= 0) return false; DR.n--; DR.flash = 0.4; sfx('powerup', 0.5); say('SHIELD ORB', 0.8, DR.n + ' left'); DR.build(); return true; },
+  upd(dt, t) { DR.grp.visible = state.phase === 'play' && DR.n > 0; if (!DR.grp.visible) return; DR.flash = Math.max(0, DR.flash - dt); DR.orbs.forEach((o, i) => { const a = t * 1.8 + i * (Math.PI * 2 / DR.orbs.length); o.position.set(player.pos.x + Math.cos(a) * 1.1, player.pos.y - 0.2 + Math.sin(t * 2.5 + i) * 0.15, player.pos.z + Math.sin(a) * 1.1); o.rotation.y = t * 3; }); } };
+scene.add(DR.grp);
 function goalUi() { const g = state.goal, on = g && !isPvp(); for (const id of ['goalL', 'goalP']) { const el = document.getElementById(id); if (!el) continue; if (!on) { el.style.display = 'none'; el.classList.remove('on'); continue; } el.classList.add('on'); el.style.display = id === 'goalL' ? 'inline-block' : ''; el.textContent = (g.done ? '\u2713 ' : '\u25ce ') + g.n + ' ' + Math.min(g.v, g.t) + '/' + g.t; el.style.color = g.done ? '#7dffa0' : '#ffd27a'; } }
 function goalStart(w) { state.goal = null; if (NET.mode === 'client' || isPvp()) { goalUi(); return; } const gs = [{ k: 'head', n: 'Heads', t: 4 }, { k: 'combo', n: 'Combo', t: 5 }]; const g = Object.assign({ v: 0, done: false }, gs[Math.floor(Math.random() * gs.length)]); if (g.k === 'head') g.t = 3 + Math.min(4, Math.floor(w / 3)); state.goal = g; goalUi(); }
 function goalKill(head) { const g = state.goal; if (!g || g.done) return; if (g.k === 'head' && head) g.v++; else if (g.k === 'combo') g.v = Math.max(g.v, state.combo); if (g.v >= g.t) { g.done = true; state.coins += 25; state.goals = (state.goals || 0) + 1; toast('SIDE GOAL done: +25 coins'); sfx('coin', 0.9); updateHud(); } goalUi(); }
@@ -1639,7 +1651,7 @@ function startWave() {
   state.wave++; const w = state.wave; const ev = evFor(w) || {}; WEV.cnt = ev.cnt || 1; WEV.hp = ev.hp || 1; WEV.spd = ev.spd || 1; WEV.name = ev.n || ''; WEV.ambush = ev.ambush || 0; if (isDaily()) { const mu = dailyCfg().mut; WEV.cnt *= mu.cnt || 1; WEV.hp *= mu.hp || 1; WEV.spd *= mu.spd || 1; } state.toSpawn = Math.round(waveTotal(w) * (diff().cnt || 1) * WEV.cnt * (1 + 0.6 * (Math.min(NET.count(), 8) - 1))); state.bossPending = isBossWave(w); state.betweenT = 0; state.waveClear = false;
   const stg = isStory() ? STAGES[stageOf(w)] : null; const stageStart = isStory() && w % 3 === 1;
   if (stageStart) say(stg.n, 4, stg.story); else say(isBossWave(w) ? 'BOSS WAVE ' + w : 'WAVE ' + w + (ev.n ? ': ' + ev.n : ''), 2.4, isBossWave(w) ? bossSub(w) : (ev.sub || 'Eliminate all drones') + wavePreview(w));
-  recEv('w', w, 0); sfx('wave'); updateHud(); spawnT = 0.6; state.nightW = false; state.hurtW = false; goalStart(w); if (NET.mode !== 'client') { if (w >= 4 && !isPvp()) ACID.roll(w); else ACID.set([]); if (w >= 2 && !isPvp()) { ZG.roll(w); toast('LOW GRAVITY zone: jump high, clear laser gates'); } else ZG.set([]); } if (NET.mode !== 'client' && w >= 3 && w % 4 === 3 && !isBossWave(w) && !isPvp()) { state.nightW = true; mevStart('dark', null, 75); if (NET.mode === 'host') netBroadcast({ t: 'mev', k: 'dark', len: 75 }); } netBroadcast({ t: 'wv', w, boss: isBossWave(w), ev: ev.n || '', evs: ev.sub || '', st: stageStart ? stg.n : '', ss: stageStart ? stg.story : '' });
+  recEv('w', w, 0); sfx('wave'); updateHud(); spawnT = 0.6; state.nightW = false; state.hurtW = false; goalStart(w); if (NET.mode !== 'client') { if (w >= 4 && !isPvp()) ACID.roll(w); else ACID.set([]); if (w >= 3 && w % 3 === 0 && !isPvp()) { DR.give(3); toast('SHIELD ORBS x3: each absorbs one hit'); } if (w >= 2 && !isPvp()) { ZG.roll(w); toast('LOW GRAVITY zone: jump high, clear laser gates'); } else ZG.set([]); } if (NET.mode !== 'client' && w >= 3 && w % 4 === 3 && !isBossWave(w) && !isPvp()) { state.nightW = true; mevStart('dark', null, 75); if (NET.mode === 'host') netBroadcast({ t: 'mev', k: 'dark', len: 75 }); } netBroadcast({ t: 'wv', w, boss: isBossWave(w), ev: ev.n || '', evs: ev.sub || '', st: stageStart ? stg.n : '', ss: stageStart ? stg.story : '' });
 }
 function pickType(w) {
   if (WEV.ambush && rnd() < 0.5) return 'stalker';
@@ -1697,7 +1709,7 @@ function resetGame(noWave) {
   enemies.splice(0).forEach((e) => { scene.remove(e.root); if (e.laser) scene.remove(e.laser); if (e.blinkRing) scene.remove(e.blinkRing); if (e.blinkDisc) scene.remove(e.blinkDisc); }); enemyMeshes.length = 0; bolts.splice(0).forEach((b) => scene.remove(b.m)); pickups.splice(0).forEach((p) => scene.remove(p.m)); BOTS.splice(0).forEach((b) => scene.remove(b.grp));
   for (const b of barrels) { if (b.dead) { b.dead = false; b.hp = 30; scene.add(b.grp); solids.push(b.mesh); b.mesh.userData.barrel = b; } }
   Object.assign(state, { heat: 0, heatLock: 0, perfT: 0, perfects: 0, reloadMax: 0, hp: 100, maxHp: 100, armor: 0, coins: 0, score: 0, wave: 0, cur: 'rifle', kills: 0, dodges: 0, elites: 0, lurkers: 0, flawless: 0, goal: null, goals: 0, hurtW: false, drops: 0, over: false, fireT: 0, reloadT: 0, switchT: 0, combo: 0, comboT: 0, bestCombo: 0, dmgLvl: 0, hpLvl: 0, rateLvl: 0, time: 0, shots: 0, hits: 0, headshots: 0, bossPending: false, toSpawn: 0, waveClear: false, betweenT: 0, unlocked: { pistol: true, rifle: true, smg: false, shotgun: false, sniper: false, gl: false, flame: false }, rageT: 0, hasteT: 0 });
-  ACID.set([]); ZG.set([]); state.coreMax = 600; state.coreHp = 600; state.slowT = 0; state._stalkW = 0; buildCore(); state.salvage = 0; state.mods = {};
+  ACID.set([]); ZG.set([]); DR.n = 0; DR.build(); state.coreMax = 600; state.coreHp = 600; state.slowT = 0; state._stalkW = 0; buildCore(); state.salvage = 0; state.mods = {};
   { const cl = CLS[settings.cls] || CLS.assault, P = save.meta.perm; state.cls = CLS[settings.cls] ? settings.cls : 'assault'; state.maxHp = 100 + 10 * P.hp + cl.hp; state.hp = state.maxHp; state.armor = (cl.armor || 0) + 12 * (P.arm || 0); if (cl.sniper) state.unlocked.sniper = true; (cl.kit || []).forEach((k) => { state.unlocked[k] = true; }); state.cloakT = 0; state.abT = 0; state.drT = 0; state.revT = 0; STATS.clear(); _rs = dailyCfg().seed; }
   state.down = false; state.waveBreak = false; refillAmmo(); player.pos.set(spawnX(), 1.7, spawnZ(NET.pid || 0)); player.yaw = 0; player.pitch = 0; player.vel.set(0, 0, 0); clearGhost(); showWeapon(); $('bossbar').style.display = 'none'; updateHud(); if (NET.mode !== 'client') recStart(); if (!noWave && window.__pendingGhost && NET.mode !== 'client') { const _GR = window.__pendingGhost; window.__pendingGhost = null; if (startGhost(_GR)) { say('GHOST RACE', 2.6, 'Beat wave ' + _GR.wave + ' \u00b7 ' + _GR.score + ' pts'); if (_GR.map !== MAP || _GR.mode !== gameMode()) toast('Ghost was recorded on ' + _GR.map + ' (' + _GR.mode + ', ' + _GR.diff + ')'); } } if (!noWave) startWave();
 }
@@ -1956,7 +1968,7 @@ function frame() {
   { const sp = Math.hypot(player.vel.x, player.vel.z); const k = 1 + Math.min(0.6, sp * 0.045) + weaponKick * 0.35; $('cross').style.transform = 'scale(' + k.toFixed(2) + ')'; }
   hudT -= dt; if (hudT <= 0) { updateHud(); hudT = 0.2; }
   if (CORE.grp && CORE.grp.visible) { CORE.inner.rotation.y += dt * 0.8; CORE.flash = Math.max(0, CORE.flash - dt); CORE.mat.emissiveIntensity = 0.8 + Math.sin(t * 3) * 0.25 + CORE.flash * 4; }
-  laserTick(dt, t); swTick(dt, t); FL.tick(dt); ACID.upd(dt, t); ZG.upd(t); if (globalThis._nbSky) globalThis._nbSky.rotation.y += dt * 0.006; if (FOGS) { FOGS[0].material.map.offset.x += dt * 0.004; FOGS[1].material.map.offset.y -= dt * 0.003; }
+  laserTick(dt, t); swTick(dt, t); FL.tick(dt); ACID.upd(dt, t); ZG.upd(t); DR.upd(dt, t); LAMPGLOW.forEach((g, i) => { g.material.opacity = 0.62 + Math.sin(t * 1.7 + i * 2.1) * 0.12; }); if (globalThis._nbSky) globalThis._nbSky.rotation.y += dt * 0.006; if (FOGS) { FOGS[0].material.map.offset.x += dt * 0.004; FOGS[1].material.map.offset.y -= dt * 0.003; }
   { if (state.heatLock > 0) { state.heatLock -= dt; if (state.heatLock <= 0) { state.heatLock = 0; state.heat = 0.3; } } else if (state.heat > 0 && state.fireT <= 0) state.heat = Math.max(0, state.heat - 0.35 * dt);
     const hb = document.getElementById('heatBar'); if (hb) { const on = state.cur !== undefined && WEAPONS[state.cur] && WEAPONS[state.cur].kind === 'arc' && (state.heat > 0 || state.heatLock > 0); hb.style.display = on ? 'block' : 'none'; if (on) { const h = state.heatLock > 0 ? 1 : state.heat; const f = hb.firstChild; f.style.width = (h * 100) + '%'; f.style.background = 'hsl(' + Math.round(275 - 275 * h) + ',90%,60%)'; } } }
   supplyTick(dt, t);
@@ -2630,7 +2642,7 @@ $('shareBtn').addEventListener('click', () => {
   if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(t).then(done, () => { window.prompt('Copy your result:', t); });
   else window.prompt('Copy your result:', t);
 });
-window.__game = { ZG, ACID, goalKill, makeLurk, lurkSeen, FL, SW, SD, LG, colliders, spawnEnemy, MEV, mevStart, deployables, bots: BOTS, spawnBot, deploy, damageEnemy, pauseGame, hurt, shareText, pvpScore, pvpDamage, pvpShot, pvpDown, pvpEnd, isPvp, hostBreak, healPulse, useAbility, CLS, STATS, weapons, camera, net: NET, state, enemies, player, fire, barrels, switchTo, setZoom, keys, startWave, openShop, pickups, save, settings, endGame, pauseGame, spawnEnemy,
+window.__game = { DR, ZG, ACID, goalKill, makeLurk, lurkSeen, FL, SW, SD, LG, colliders, spawnEnemy, MEV, mevStart, deployables, bots: BOTS, spawnBot, deploy, damageEnemy, pauseGame, hurt, shareText, pvpScore, pvpDamage, pvpShot, pvpDown, pvpEnd, isPvp, hostBreak, healPulse, useAbility, CLS, STATS, weapons, camera, net: NET, state, enemies, player, fire, barrels, switchTo, setZoom, keys, startWave, openShop, pickups, save, settings, endGame, pauseGame, spawnEnemy,
   hurt, skipToWave(n) { enemies.splice(0).forEach((e) => { scene.remove(e.root); if (e.laser) scene.remove(e.laser); }); enemyMeshes.length = 0; state.wave = n - 1; state.toSpawn = 0; state.bossPending = false; state.waveClear = false; startWave(); },
   killAll() { enemies.filter((e) => !e.dead).forEach((e) => damageEnemy(e, 99999, false, e.root.position.clone().setY(1.2))); }, ghost: () => GHOST };
 
