@@ -797,6 +797,24 @@ function laserTick(dt, t) {
   LG.dodgeCd = (LG.dodgeCd || 0) - dt; if (LG.dodgeCd <= 0 && state.alive && !state.down && player.pos.y >= 1.7 + 0.9 && hitD(player.pos.x, player.pos.z)) { LG.dodgeCd = 1.5; state.coins += 5; state.score += 50; save.meta.dodges = (save.meta.dodges || 0) + 1; try { persist(); } catch (er) {} floatText(player.pos.clone().setY(1.2), 'GATE DODGE +5', 'k'); sfx('ui', 0.5); updateHud(); }
   if (LG.tickE <= 0 && NET.mode !== 'client') { LG.tickE = 0.4; for (const e of enemies) { if (e.dead) continue; if (hitD(e.root.position.x, e.root.position.z)) damageEnemy(e, 18, false, e.root.position.clone().setY(1), true); } }
 }
+
+// ---------- 12ai: supply drop (local per player; once per wave from wave 2) ----------
+const SD = { t: 0, wave: -1, crate: null, fall: 0, x: 0, z: 0 };
+SD.grp = new THREE.Group(); SD.grp.visible = false; scene.add(SD.grp);
+{ const cr = new THREE.Mesh(new THREE.BoxGeometry(0.9, 0.7, 0.9), new THREE.MeshStandardMaterial({ color: 0x2c4a2a, emissive: 0x39ff7a, emissiveIntensity: 0.5, roughness: 0.6 })); cr.position.y = 0.35; SD.crate = cr; SD.grp.add(cr);
+  const bm = new THREE.Mesh(new THREE.CylinderGeometry(0.12, 0.12, 40, 8, 1, true), new THREE.MeshBasicMaterial({ color: 0x39ff7a, transparent: true, opacity: 0.35, depthWrite: false, blending: THREE.AdditiveBlending })); bm.position.y = 20; SD.beam = bm; SD.grp.add(bm); }
+function supplyTick(dt, t) {
+  const live = !isPvp() && state.phase === 'play' && !state.over && !state.waveBreak && state.alive;
+  if (!live) { SD.grp.visible = false; return; }
+  if (SD.wave !== state.wave) { SD.wave = state.wave; SD.t = state.wave >= 2 ? 20 : -1; SD.grp.visible = false; SD.fall = 0; }
+  if (SD.t > 0) { SD.t -= dt; if (SD.t <= 0) {
+    let x = 0, z = 0; for (let k = 0; k < 30; k++) { x = (Math.random() - 0.5) * 40; z = (Math.random() - 0.5) * 40; if (!colliders.some((c) => c.maxX > x - 1.5 && c.minX < x + 1.5 && c.maxZ > z - 1.5 && c.minZ < z + 1.5) && Math.hypot(x - player.pos.x, z - player.pos.z) > 6) break; }
+    SD.x = x; SD.z = z; SD.fall = 1; SD.grp.position.set(x, 0, z); SD.grp.visible = true; toast('SUPPLY DROP - green beam on the map'); sfx('ui', 0.7); } }
+  if (!SD.grp.visible) return;
+  if (SD.fall > 0) { SD.fall = Math.max(0, SD.fall - dt * 0.5); SD.crate.position.y = 0.35 + SD.fall * 25; }
+  SD.beam.material.opacity = 0.25 + 0.15 * Math.sin(t * 5); SD.crate.rotation.y += dt * 0.6;
+  if (SD.fall <= 0 && Math.hypot(player.pos.x - SD.x, player.pos.z - SD.z) < 1.6) { SD.grp.visible = false; SD.t = -1; refillAmmo(); state.armor = Math.min(100, (state.armor || 0) + 40); state.coins += 25; floatText(player.pos.clone().setY(1.3), 'SUPPLY +AMMO +ARMOR +25c', 'k'); say('SUPPLY DROP', 1.2, 'ammo, armor, coins'); sfx('powerup', 0.6); updateHud(); }
+}
 const weapons = { bow: buildBow(), blade: buildBlade(), turret: buildTurretKit(), mine: buildMineKit(), pistol: buildPistol(), smg: buildSmg(), rifle: buildRifle(), shotgun: buildShotgun(), sniper: buildSniper(), gl: buildGL(), flame: buildFlame(), arc: buildArc() };
 const weaponRoot = new THREE.Group(); camera.add(weaponRoot);
 const vmKey = new THREE.PointLight(0xfff0dc, 5, 3, 1.6); vmKey.position.set(0.1, 0.25, 0.2); camera.add(vmKey);
@@ -1861,6 +1879,7 @@ function frame() {
   hudT -= dt; if (hudT <= 0) { updateHud(); hudT = 0.2; }
   if (CORE.grp && CORE.grp.visible) { CORE.inner.rotation.y += dt * 0.8; CORE.flash = Math.max(0, CORE.flash - dt); CORE.mat.emissiveIntensity = 0.8 + Math.sin(t * 3) * 0.25 + CORE.flash * 4; }
   laserTick(dt, t);
+  supplyTick(dt, t);
   if (WX.grp.visible) WX.upd(dt); reflRender(); drawRadar(); if (NET.mode !== 'client') { updateDeployables(dt); stepBots(dt); } mevTick(dt); if (BLOOM.on && BLOOM.composer) BLOOM.composer.render(); else renderer.render(scene, camera);
 }
 // =====================================================================
@@ -2525,7 +2544,7 @@ $('shareBtn').addEventListener('click', () => {
   if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(t).then(done, () => { window.prompt('Copy your result:', t); });
   else window.prompt('Copy your result:', t);
 });
-window.__game = { LG, colliders, spawnEnemy, MEV, mevStart, deployables, bots: BOTS, spawnBot, deploy, damageEnemy, pauseGame, hurt, shareText, pvpScore, pvpDamage, pvpShot, pvpDown, pvpEnd, isPvp, hostBreak, healPulse, useAbility, CLS, STATS, weapons, camera, net: NET, state, enemies, player, fire, barrels, switchTo, setZoom, keys, startWave, openShop, pickups, save, settings, endGame, pauseGame, spawnEnemy,
+window.__game = { SD, LG, colliders, spawnEnemy, MEV, mevStart, deployables, bots: BOTS, spawnBot, deploy, damageEnemy, pauseGame, hurt, shareText, pvpScore, pvpDamage, pvpShot, pvpDown, pvpEnd, isPvp, hostBreak, healPulse, useAbility, CLS, STATS, weapons, camera, net: NET, state, enemies, player, fire, barrels, switchTo, setZoom, keys, startWave, openShop, pickups, save, settings, endGame, pauseGame, spawnEnemy,
   hurt, skipToWave(n) { enemies.splice(0).forEach((e) => { scene.remove(e.root); if (e.laser) scene.remove(e.laser); }); enemyMeshes.length = 0; state.wave = n - 1; state.toSpawn = 0; state.bossPending = false; state.waveClear = false; startWave(); },
   killAll() { enemies.filter((e) => !e.dead).forEach((e) => damageEnemy(e, 99999, false, e.root.position.clone().setY(1.2))); }, ghost: () => GHOST };
 
