@@ -513,6 +513,8 @@ function sfx(kind, vol = 1) {
   else if (kind === 'arc') { tone(1800, 200, 0.12, 0.5, 'sawtooth'); crack(0.8, 0.05, 4200); noise(0.12, 8000, 900, 0.4); tone(90, 45, 0.18, 0.4, 'square'); }
   else if (kind === 'overheat') { noise(0.9, 7000, 1500, 0.7); tone(900, 200, 0.5, 0.25, 'sawtooth'); tone(120, 60, 0.4, 0.3, 'square'); }
   else if (kind === 'acid') { noise(0.35, 6500, 1800, 0.35); tone(220, 90, 0.25, 0.15, 'sawtooth'); }
+  else if (kind === 'killding') { tone(1500, 1900, 0.09, 0.3, 'triangle'); tone(2300, 2600, 0.12, 0.18, 'sine'); }
+  else if (kind === 'heartbeat') { thump(70, 40, 0.14, 0.9); tone(60, 35, 0.12, 0.6, 'sine', 0.16); }
   else if (kind === 'blade') { noise(0.22, 7000, 900, 0.55); tone(500, 1400, 0.1, 0.25, 'sawtooth'); tone(180, 90, 0.12, 0.3, 'square', 0.02); }
   else if (kind === 'turret' || kind === 'mine') { click(0, 1500, 0.6, 0.03); tone(300, 200, 0.12, 0.3, 'square'); }
   else if (kind === 'lock') { tone(900, 1500, 0.5, 0.18, 'sine'); tone(1500, 1500, 0.04, 0.2, 'square', 0.45); }
@@ -1290,7 +1292,7 @@ function updateHud() {
   { const cb = $('corebar'); if (cb) { const on = isDefense(); cb.style.display = on ? 'block' : 'none'; if (on) { cb.querySelector('.bar i').style.width = Math.max(0, state.coreHp / state.coreMax * 100) + '%'; cb.querySelector('.sm').textContent = 'CORE ' + Math.max(0, Math.ceil(state.coreHp)) + ' / ' + state.coreMax; } } }
   $('hpbar').classList.toggle('low', state.hp < state.maxHp * 0.35); document.body.classList.toggle('lowhp', state.hp > 0 && state.hp < state.maxHp * 0.3 && state.phase === 'play');
 }
-function hitMarker(head) { const h = $('hit'); h.style.opacity = 1; h.style.borderColor = head ? '#ffd23f' : '#ff4d4d'; hitT = 0.15; }
+function hitMarker(head, kill) { const h = $('hit'); h.style.transform = kill ? 'scale(1.7)' : ''; if (kill) { h.style.borderColor = '#ffffff'; h.style.opacity = 1; hitT = 0.28; return; } h.style.opacity = 1; h.style.borderColor = head ? '#ffd23f' : '#ff4d4d'; hitT = 0.15; }
 const _v = new THREE.Vector3();
 function floatText(point, text, cls = '') {
   const layer = $('fl'); if (layer.childElementCount > 14) return;
@@ -1644,7 +1646,7 @@ function onKill(e, head) {
   if (e.type === 'boss') { ACHX.boss = 1; state.bossKills = (state.bossKills || 0) + 1; }
   if (e.type === 'stalker') { save.meta.stalkK = (save.meta.stalkK || 0) + 1; }
   if (e.type === 'splitter' && NET.mode !== 'client' && !state.over) { const px = e.root.position.x, pz = e.root.position.z; for (let k = 0; k < 2; k++) { try { const m = makeEnemy('scout', Math.max(-27, Math.min(27, px + (k ? 1.3 : -1.3))), pz, state.wave); if (m && m.root) { m.root.scale.multiplyScalar(0.8); } } catch (er) {} } floatText(e.root.position.clone().setY(2.2), 'SPLIT!', 'k'); }
-  state.kills++; state.combo++; state.comboT = 4; state.bestCombo = Math.max(state.bestCombo, state.combo); if (head) state.headshots++; goalKill(head); masteryKill();
+  state.kills++; state.combo++; state.comboT = 4; state.bestCombo = Math.max(state.bestCombo, state.combo); if (head) state.headshots++; goalKill(head); masteryKill(); if (NET.mode !== 'client') { hitMarker(head, true); sfx('killding', 0.5); }
   if (!isPvp() && !isTeams()) { if (NET.mode === 'host' && CURSRC) netTo(CURSRC, { t: 'killcred', b: e.type === 'boss' ? 1 : 0, x: r2(e.root.position.x), z: r2(e.root.position.z) }); else killCredit(e.root.position, e.type === 'boss'); }
   recEv('k', e.root.position.x * 10, e.root.position.z * 10); const pts = Math.round(e.T.score * (e.elite ? 3 : 1) * (head ? 1.5 : 1) * comboMult()); if (e.lurker) state.lurkers = (state.lurkers || 0) + 1; if (e.elite) { state.elites = (state.elites || 0) + 1; floatText(e.root.position.clone().setY(2.8 * e.scale), 'ELITE x3', 'k'); } state.score += pts;
   floatText(e.root.position.clone().setY(2.2 * e.scale), '+' + pts + (comboMult() > 1 ? ' x' + comboMult() : ''), 'k'); if (state.combo > 1 && state.combo % 3 === 0) sfx('combo');
@@ -1923,6 +1925,7 @@ function frame() {
   stepWeapon(dt); stepFx(dt); stepSheets(dt);
   { const a = dust.geometry.attributes.position.array; for (let i = 0; i < a.length; i += 3) { a[i] += Math.sin(t * 0.3 + i) * dt * 0.15; a[i + 1] += dt * 0.12; if (a[i + 1] > 9) a[i + 1] = 0; } dust.geometry.attributes.position.needsUpdate = true; }
   if (hitT > 0) { hitT -= dt; if (hitT <= 0) $('hit').style.opacity = 0; }
+  if (state.alive && !state.over && state.phase === 'play' && state.hp > 0 && state.hp < state.maxHp * 0.3) { state._hbT = (state._hbT || 0) - dt; if (state._hbT <= 0) { state._hbT = 0.95; sfx('heartbeat', 0.8); } } else state._hbT = 0;
   if (vigT > 0) { vigT -= dt; if (vigT <= 0) $('vig').style.opacity = 0; }
   if (dirT > 0) { dirT -= dt; if (dirT <= 0) $('dirInd').style.opacity = 0; }
   if (msgT > 0) { msgT -= dt; if (msgT <= 0) { $('msg').style.opacity = 0; $('sub').style.opacity = 0; } }
