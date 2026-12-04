@@ -103,6 +103,7 @@ const CLS = {
   volt: { n: 'Volt', d: 'Starts with the Arc Caster, +10% damage, -10 health, a bit faster. Ability CHAIN: lightning leaps between up to 6 enemies within 16m for 45 each and stuns them for 1.2s.', ab: 'CHAIN', hp: -10, dmg: 1.1, spd: 1.05, kit: ['arc'] },
   warden: { n: 'Warden', d: 'Armored crowd breaker: +30 health, 30 armor, a little slower. Ability NOVA: a shockwave hurls every enemy within 11m back 7m, stuns them 1s and deals 25 damage.', ab: 'NOVA', hp: 30, dmg: 1, spd: 0.97, armor: 30 },
   trapper: { n: 'Trapper', d: 'Starts with Mines, +10 health. Ability MINEFIELD: drops a ring of 6 proximity mines around you.', ab: 'MINEFIELD', hp: 10, dmg: 1, spd: 1, kit: ['mine'] },
+  ranger: { n: 'Ranger', d: 'A fast marksman who starts with the Crossbow: +10% damage, -10 health, a bit quicker. Ability MARK: every enemy within 18m glows gold and takes +30% damage for 6s.', ab: 'MARK', hp: -10, dmg: 1.1, spd: 1.06, kit: ['xbow'] },
   tank: { n: 'Tank', d: 'Starts with 50 armor, +60 health, slower. Ability BULWARK: 6s taking 70% less damage.', ab: 'BULWARK', hp: 60, dmg: 1, spd: 0.92, armor: 50 }
 };
 const PERMS = [
@@ -240,6 +241,11 @@ const MAPS = {
     walls: [[-28, -4, 1.4, 12, 2.8], [28, 4, 1.4, 12, 2.8], [0, 12, 12, 1.4, 2.8], [0, -22, 12, 1.4, 2.8], [-46, -24, 10, 1.4, 2.8], [46, 24, 10, 1.4, 2.8]], pillars: [[-34, -18, 8], [34, 18, 8], [-12, 40, 8], [12, -42, 8], [-50, 20, 8], [50, -20, 8]],
     bags: [[-14, 48, 6, 0.1], [14, -50, 6, 0.1], [-52, -8, 6, 1.5], [52, 8, 6, 1.5]], lamps: [[-40, -40], [40, -40], [-40, 40], [40, 40], [0, 0]], barrels: [[-18, 26], [18, -28], [-40, 10], [40, -10]], pits: [],
     plats: [[-34, 28, 10, 10, 1.2], [34, -28, 10, 10, 1.2], [0, 0, 9, 9, 1.2]], pads: [[-28, 22], [28, -22], [0, 10]] },
+  cyclone: { name: 'Cyclone Flats', desc: 'Huge golden savanna under a big sky. Three dust devils wander the field: step into one and it hurls you into the air for 12 damage, a wild escape route or a lift onto the mesas. Devils also shred enemies for 30 at a time. Watch where they drift.', R: 62, high: true, cyclone: true, floorBase: '#a8854f', floorTint: [1.05, 1, 0.9], wallTint: [1.2, 1.05, 0.85], fog: [0xc8a870, 34, 160], sky: [[0, '#3f78b0'], [0.42, '#8fb8d8'], [0.62, '#e8c878'], [0.74, '#ffb850'], [0.78, '#8a6a3a'], [1, '#5a4526']], sunXY: [600, 340], sunRGB: '255,220,150', hemi: [0xc8d8f0, 0x9a7a46, 1.05], sunL: [0xffe8c0, 2.6, [32, 38, -24]], lamp: 0xffd890, neon: [0xffc860, 0xffe8a0, 0xffc860, 0xffe8a0], dustCol: 0xe8c88a, dustSize: 0.12,
+    crates: [[-14, -10, 2.6], [16, -12, 2.6], [-22, 16, 2.4], [24, 18, 2.6], [8, 34, 2.6], [-6, -36, 2.6], [-44, 4, 2.4], [44, 6, 2.4], [-38, -34, 2.4], [40, -36, 2.4], [-40, 36, 2.4], [42, 34, 2.4], [30, -2, 2.2], [-30, -4, 2.2]],
+    walls: [[-26, -6, 1.4, 12, 2.6], [26, 6, 1.4, 12, 2.6], [0, 14, 12, 1.4, 2.6], [0, -20, 12, 1.4, 2.6], [-44, -22, 10, 1.4, 2.6], [44, 22, 10, 1.4, 2.6]], pillars: [[-32, -18, 7], [32, 18, 7], [-12, 38, 7], [12, -40, 7], [-50, 18, 7], [50, -18, 7]],
+    bags: [[-14, 46, 6, 0.1], [14, -48, 6, 0.1], [-52, -6, 6, 1.5], [52, 6, 6, 1.5]], lamps: [[-40, -40], [40, -40], [-40, 40], [40, 40], [0, -28]], barrels: [[-18, 24], [18, -26], [-38, 8], [38, -8], [6, 40], [-8, -44]], pits: [],
+    plats: [[-32, 26, 10, 10, 1.2], [32, -26, 10, 10, 1.2], [0, -30, 8, 8, 1.0]], pads: [[-26, 20], [26, -20], [0, 12]] },
   wells: { name: 'Gravity Wells', desc: 'Derelict lab around three gravity wells. Wells pull you and enemies in for 6 s, then push everything away for 6 s. The core burns: stay out of the dark centre. Use pulls to gather enemies, pushes to escape.', R: 42, high: true, stars: true, wells: [[-18, -10], [18, -10], [0, 20]], floorBase: '#2a2438', floorTint: [0.9, 0.85, 1.15], wallTint: [0.9, 0.85, 1.2], cloudRGB: '20,10,40', cloudLit: '200,90,255', fog: [0x0a0614, 28, 120], sky: [[0, '#04020c'], [0.45, '#140a30'], [0.62, '#3a1a6a'], [0.74, '#c05aff'], [0.78, '#0a0614'], [1, '#05030a']], sunXY: [600, 320], sunRGB: '200,110,255', hemi: [0xb090ff, 0x180c2a, 0.85], sunL: [0xd0b0ff, 1.8, [20, 30, -26]], lamp: 0xc080ff, neon: [0xb05aff, 0x40e8ff, 0xb05aff, 0x40e8ff], dustCol: 0xd8b8ff, dustSize: 0.09,
     crates: [[-8, -2, 2.4], [8, -2, 2.4], [0, -26, 2.4], [-34, 10, 2.2], [34, 10, 2.2], [-8, 28, 2.2], [8, 28, 2.2]],
     walls: [[-30, -20, 1.4, 7, 2.6], [30, -20, 1.4, 7, 2.6]], pillars: [[-34, -30, 7], [34, -30, 7], [-34, 32, 7], [34, 32, 7]],
@@ -790,6 +796,40 @@ function stepMet(dt) {
         for (let k2 = 0; k2 < 3; k2++) spark(new THREE.Vector3(m.x, 0.5, m.z), 0xffa040, 14, 8);
         if (!isCli) { if (state.alive && !state.down && Math.hypot(player.pos.x - m.x, player.pos.z - m.z) < 4.2) hurt(35 * diff().dmg, new THREE.Vector3(m.x, 0, m.z)); for (const e of enemies) { if (e.dead || e.fly) continue; if (Math.hypot(e.root.position.x - m.x, e.root.position.z - m.z) < 4.2) { damageEnemy(e, 60, false, e.root.position.clone().setY(1), true); if (e.dead) { state.score += 50; say('HAZARD KILL', 1.2, '+50 score'); } } } } }
     } else { m.done -= dt; m.ring.scale.setScalar(1 + (0.5 - m.done) * 1.2); m.ring.material.opacity = Math.max(0, m.done * 1.6); m.fill.material.opacity = Math.max(0, m.done * 0.8); if (m.done <= 0) { for (const o of [m.ring, m.fill]) { scene.remove(o); o.geometry.dispose(); o.material.dispose(); } MET.list.splice(i, 1); } }
+  }
+}
+// ---- cyclone flats: wandering dust devils ----
+const DVL = { list: [], inited: false };
+function initDvl() {
+  DVL.inited = true;
+  const starts = [[-22, -12], [24, -16], [-2, -38]];
+  for (const [sx, sz] of starts) {
+    const grp = new THREE.Group(); scene.add(grp);
+    const mat = new THREE.MeshBasicMaterial({ color: 0xd8b878, transparent: true, opacity: 0.32, blending: THREE.AdditiveBlending, depthWrite: false, fog: false, side: THREE.DoubleSide });
+    for (let i = 0; i < 3; i++) { const c = new THREE.Mesh(new THREE.ConeGeometry(0.9 + i * 0.7, 1.6, 10, 1, true), mat); c.position.y = 0.8 + i * 1.35; c.rotation.x = Math.PI; grp.add(c); }
+    const glow = new THREE.Sprite(new THREE.SpriteMaterial({ map: glowTex, color: 0xffd890, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, opacity: 0.5 })); glow.scale.set(3.4, 3.4, 1); glow.position.y = 0.4; grp.add(glow);
+    grp.position.set(sx, 0, sz);
+    DVL.list.push({ x: sx, z: sz, a: Math.random() * 6.283, grp, cd: 0, ph: Math.random() * 6.283 });
+  }
+}
+function stepDvl(dt) {
+  if (!DVL.inited) initDvl();
+  const isCli = NET.mode === 'client';
+  const RR = (TH.R || 40) - 8;
+  for (const d of DVL.list) {
+    d.ph += dt * 9; d.grp.rotation.y += dt * 7; d.grp.position.set(d.x, Math.sin(d.ph * 0.4) * 0.15, d.z);
+    for (let i = 0; i < 3; i++) { d.grp.children[i].scale.setScalar(1 + Math.sin(d.ph + i * 1.7) * 0.12); }
+    if (!isCli) {
+      d.a += (Math.random() - 0.5) * 6 * dt;
+      d.x += Math.cos(d.a) * 2.4 * dt; d.z += Math.sin(d.a) * 2.4 * dt;
+      if (Math.hypot(d.x, d.z) > RR) d.a = Math.atan2(-d.z, -d.x) + (Math.random() - 0.5);
+    }
+    d.cd -= dt;
+    if (state.alive && !state.down && d.cd <= 0 && player.pos.y < 2.4 && Math.hypot(player.pos.x - d.x, player.pos.z - d.z) < 2.2) {
+      d.cd = 3; player.vel.y = 13; player.onGround = false; const pa = Math.atan2(player.pos.z - d.z, player.pos.x - d.x); player.vel.x += Math.cos(pa) * 4; player.vel.z += Math.sin(pa) * 4;
+      hurt(12, new THREE.Vector3(d.x, 0, d.z)); player.shake = Math.max(player.shake || 0, 0.4); toast('DUST DEVIL'); sfx('boom', 0.35);
+    }
+    if (!isCli && !state.over) for (const e of enemies) { if (e.dead || e.fly || (e.dvT || 0) > performance.now()) continue; if (Math.hypot(e.root.position.x - d.x, e.root.position.z - d.z) < 2.2) { e.dvT = performance.now() + 1200; damageEnemy(e, 30, false, e.root.position.clone().setY(1), true); if (e.dead) { hzKills++; state.score += 50; if (hzKills % 3 === 1) say('HAZARD KILL', 1.2, '+50 score'); } } }
   }
 }
 const SWP = { a: 0, spd: 0.5, inited: false, grp: null, beam: null, glow: null, hitT: 0, turns: 0, said: false };
@@ -1751,6 +1791,7 @@ function stepEnemies(dt) {
     if (e.dodgeLeft > 0) { e.dodgeLeft -= dt; p.x += -fzn * e.dodgeDir * 7.5 * dt; p.z += fxn * e.dodgeDir * 7.5 * dt; collide(p, e.radius, 0); moving = true; }
     separate(e);
     if (e.burn > 0) { e.burn -= dt; e.burnAcc = (e.burnAcc || 0) + dt; if (e.burnAcc >= 0.4) { e.burnAcc = 0; damageEnemy(e, 5, false, p.clone().setY(1.2 * e.scale), true); if (Math.random() < 0.5) spark(p.clone().setY(1.4 * e.scale), 0xff7a20, 2, 2); } }
+    if (e.markT > 0) { e.markT -= dt; if (Math.random() < dt * 5) spark(p.clone().setY(1.8 * e.scale), 0xffe040, 1, 1.5); }
     if (e.shieldMesh) { e.shieldFlash = Math.max(0, (e.shieldFlash || 0) - dt); e.shieldMesh.visible = e.shield > 0 && !(e.empSup > 0); e.shieldMesh.material.opacity = 0.18 + (e.shieldFlash > 0 ? 0.45 : 0) + Math.sin(e.t * 4) * 0.04; }
     if (e.plateMesh) { e.plateFlash = Math.max(0, (e.plateFlash || 0) - dt); const _pf = e.plateMax ? Math.max(0, e.plate / e.plateMax) : 0; const _sup = e.empSup > 0; e.plateEdge.material.opacity = _sup ? 0.08 : 0.4 + (e.plateFlash > 0 ? 0.5 : 0) + Math.sin(e.t * 3) * 0.08; e.plateCore.material.emissive.setHex(_sup ? 0x000000 : (e.plateFlash > 0 ? 0x2a6a9a : 0x0a2038)); if (e.plateCrack) { e.plateCrack.visible = !_sup && e.plate > 0 && _pf < 0.55; e.plateCrack.material.opacity = Math.max(0, (0.55 - _pf)) * 1.5; } }
     if (e.empSup > 0) e.empSup -= dt;
@@ -1832,9 +1873,10 @@ function dropLoot(e) {
 let msgT = 0, hitT = 0, vigT = 0, dirT = 0;
 function say(t, sec = 2, sub = '') { const m = $('msg'); m.textContent = t; m.classList.remove('pop'); void m.offsetWidth; m.classList.add('pop'); m.style.opacity = 1; const s = $('sub'); s.textContent = sub; s.style.opacity = sub ? 1 : 0; msgT = sec; }
 function comboMult() { return 1 + Math.min(4, Math.floor(state.combo / 3)); }
-const CLSICON = { assault: 'gun', medic: 'plus', sniper: 'target', tank: 'shield', engineer: 'turret', ghost: 'eye', volt: 'bolt', warden: 'shield', trapper: 'target', pyro: 'flame' };
+const CLSICON = { assault: 'gun', medic: 'plus', sniper: 'target', tank: 'shield', engineer: 'turret', ghost: 'eye', volt: 'bolt', warden: 'shield', trapper: 'target', pyro: 'flame', ranger: 'bow' };
 const WICON = { vortex: 'bomb', horn: 'bolt', rico: 'gun', xbow: 'bow', baton: 'blade', burst: 'rifle', minigun: 'smg', magnum: 'gun', rail: 'sniper', bow: 'bow', blade: 'blade', turret: 'turret', mine: 'mine', pistol: 'gun', smg: 'smg', rifle: 'rifle', shotgun: 'shotgun', sniper: 'sniper', gl: 'bomb', flame: 'flame', arc: 'bow' };
 const SICON = { 'Medkit': 'medkit', 'Armor plating': 'shield', 'Ammo crate': 'ammo', 'Damage +15%': 'dmg', 'Max health +20': 'heart', 'Fire rate +10%': 'rate', 'Extended mags': 'ammo', 'Match barrel': 'dmg', 'Stabilizer': 'target', 'Combat bot': 'turret' };
+const WCOL = { vortex: '#c060ff', horn: '#ffa040', rico: '#7ce8ff', xbow: '#ffb040', baton: '#40c8ff', burst: '#40ff80', minigun: '#ff9a40', magnum: '#ffe060', rail: '#ff3a8a', bow: '#40e8ff', arc: '#b05aff', flame: '#ff7a2a', gl: '#ff7a2a', shotgun: '#ffe060', sniper: '#ffffff', smg: '#a0e0ff', blade: '#40e8ff' };
 const SHORT = { vortex: 'Vortex', horn: 'Hornet', rico: 'Rico', xbow: 'Xbow', baton: 'Baton', burst: 'Burst', minigun: 'Minigun', magnum: 'Magnum', rail: 'Rail', bow: 'Bow', blade: 'Blade', turret: 'Turret', mine: 'Mine', pistol: 'Pistol', smg: 'SMG', rifle: 'Rifle', shotgun: 'Shotgun', sniper: 'Sniper', gl: 'Grenade', flame: 'Flame', arc: 'Arc' };
 function updateHud() {
   $('hp').textContent = Math.max(0, Math.ceil(state.hp)); const bar = $('hpbar').firstElementChild; bar.style.width = Math.max(0, state.hp / state.maxHp * 100) + '%';
@@ -1846,7 +1888,7 @@ function updateHud() {
   { const hv = document.getElementById('hotv'); if (hv) hv.style.opacity = Math.min(1, Math.max(0, (state.combo - 4) / 10)); }
   { const aa = state.ammo[state.cur]; const mg = WEAPONS[state.cur] ? effMag(state.cur) : 0; document.body.classList.toggle('lowammo', !!(aa && mg > 1 && aa.mag <= Math.max(1, Math.floor(mg * 0.25)) && state.reloadT <= 0)); }
   const a = state.ammo[state.cur]; $('pw').innerHTML = (state.rageT > 0 ? '<b class="r">' + I('rage') + ' ' + Math.ceil(state.rageT) + '</b>' : '') + (state.hasteT > 0 ? '<b class="h">' + I('bolt') + ' ' + Math.ceil(state.hasteT) + '</b>' : '') + (state.magT > 0 ? '<b class="h" style="color:#c060ff">' + I('target') + ' ' + Math.ceil(state.magT) + '</b>' : '') + (state.surgeT > 0 ? '<b class="h" style="color:#ffee40">' + I('star') + ' ' + Math.ceil(state.surgeT) + '</b>' : ''); $('ammo').textContent = a.mag; $('res').textContent = a.res; $('wname').innerHTML = I(WICON[state.cur] || 'gun') + '<span class="t">' + (SHORT[state.cur] || '') + '</span>' + (state.reloadT > 0 ? ' ' + I('reload') : '');
-  $('wl').innerHTML = ORDER.map((k, i) => `<span data-k="${k}" class="${k === state.cur ? 'on' : ''} ${state.unlocked[k] ? '' : 'lock'}"><kbd>${i + 1}</kbd>${I(WICON[k])}<small class="t">${SHORT[k]}</small></span>`).join('');
+  $('wl').innerHTML = ORDER.map((k, i) => { const on = k === state.cur, wc = WCOL[k]; return `<span data-k="${k}" class="${on ? 'on' : ''} ${state.unlocked[k] ? '' : 'lock'}"${on && wc ? ` style="border-color:${wc};box-shadow:0 0 12px ${wc}66"` : ''}><kbd>${i + 1}</kbd>${I(WICON[k])}<small class="t">${SHORT[k]}</small></span>`; }).join('');
   { const cb = $('corebar'); if (cb) { const on = isDefense(); cb.style.display = on ? 'block' : 'none'; if (on) { cb.querySelector('.bar i').style.width = Math.max(0, state.coreHp / state.coreMax * 100) + '%'; cb.querySelector('.sm').textContent = 'CORE ' + Math.max(0, Math.ceil(state.coreHp)) + ' / ' + state.coreMax; } } }
   $('hpbar').classList.toggle('low', state.hp < state.maxHp * 0.35); document.body.classList.toggle('lowhp', state.hp > 0 && state.hp < state.maxHp * 0.3 && state.phase === 'play');
 }
@@ -2266,6 +2308,7 @@ function flameTick(origin, muzzle, W) {
 }
 function damageEnemy(e, dmg, head, point, quiet) {
   if (e.dead) return;
+  if (e.markT > 0 && dmg < 9000) dmg *= 1.3;
   if (NET.mode === 'client') { e.flash = 0.12; spark(point, 0xff7a3d, head ? 9 : 5, 4); hitMarker(head); sfx(head ? 'headshot' : 'hit', 0.6); if (dmg < 9000) floatText(point, Math.round(dmg) + (head ? '!' : ''), head ? 'h' : ''); netSend({ t: 'hit', id: e.id, d: Math.round(dmg), h: head ? 1 : 0 }); return; }
   if (TH.high && dmg < 9000 && player.pos.y > 4.6 && (NET.mode === 'solo' || CURSRC === 0)) { dmg *= 1.25; }
   let _crit = false; if (dmg < 9000 && (NET.mode === 'solo' || CURSRC === 0) && Math.random() < 0.04 * (save.meta.perm.crit || 0)) { dmg *= 1.6; _crit = true; }
@@ -2716,7 +2759,7 @@ podTick(dt, t);
       if (NET.mode !== 'client') for (const e of enemies) { if (e.dead || e.fly || e.type === 'boss') continue; if (e.root.position.y < 0.6 && !(COVERS.some && false)) { const px = e.root.position.x, pz = e.root.position.z; if (!TH.plats.some((p) => Math.abs(px - p[0]) < p[2] / 2 && Math.abs(pz - p[1]) < p[3] / 2)) hazardHit(px, pz, 0.6, 22); } }
     }
   }
-  if (TH.strikes && state.phase === 'play' && !state.over) stepStrike(dt); if (TH.quake && state.phase === 'play' && !state.over) stepQuake(dt); if (TH.nexus && state.phase === 'play' && !state.over) stepEmp(dt); if (TH.sweep && state.phase === 'play' && !state.over) stepSwp(dt); if (TH.meteor && state.phase === 'play' && !state.over) stepMet(dt);
+  if (TH.strikes && state.phase === 'play' && !state.over) stepStrike(dt); if (TH.quake && state.phase === 'play' && !state.over) stepQuake(dt); if (TH.nexus && state.phase === 'play' && !state.over) stepEmp(dt); if (TH.sweep && state.phase === 'play' && !state.over) stepSwp(dt); if (TH.meteor && state.phase === 'play' && !state.over) stepMet(dt); if (TH.cyclone && state.phase === 'play' && !state.over) stepDvl(dt);
   if (TH.wells && !WELL.inited) initWell();
   if (WELL.list.length) {
     if (state.phase === 'play' && !state.over) WELL.t -= dt;
@@ -2892,6 +2935,7 @@ function useAbility() {
   else if (c === 'volt') { voltChain(); }
   else if (c === 'warden') { wardenNova(); }
   else if (c === 'trapper') { const RR = R - 1; for (let i = 0; i < 6; i++) { const a = i / 6 * 6.2832 + Math.random() * 0.3, x = Math.max(-RR, Math.min(RR, player.pos.x + Math.cos(a) * 6)), z = Math.max(-RR, Math.min(RR, player.pos.z + Math.sin(a) * 6)); if (NET.mode === 'client') netSend({ t: 'deploy', k: 'mine', x, z }); else deploy('mine', x, z); } }
+  else if (c === 'ranger') { let n = 0; for (const e of enemies) { if (e.dead) continue; if (Math.hypot(e.root.position.x - player.pos.x, e.root.position.z - player.pos.z) < 18) { e.markT = 6; n++; spark(e.root.position.clone().setY(1.7 * e.scale), 0xffe040, 6, 4); } } say('MARKED ' + n, 1.2, n ? 'marked enemies take +30% damage' : 'no enemies in range'); }
   else if (c === 'ghost') state.cloakT = 5;
   else if (c === 'pyro') { for (const e of enemies) { if (e.dead) continue; if (Math.hypot(e.root.position.x - player.pos.x, e.root.position.z - player.pos.z) < 9) { e.burn = 4; damageEnemy(e, 30 * dmgMul(), false, e.root.position.clone().setY(1.2 * e.scale), true); } } for (let k = 0; k < 24; k++) { const a = k / 24 * 6.283; spark(new THREE.Vector3(player.pos.x + Math.cos(a) * 8, 0.4, player.pos.z + Math.sin(a) * 8), 0xff7a20, 3, 3); } }
   else if (c === 'assault') state.hasteT = 6; else if (c === 'sniper') state.rageT = 6; else if (c === 'tank') state.drT = 6;
@@ -3028,7 +3072,7 @@ function renderCosmetics() {
 }
 (function metaInit() {
   document.querySelectorAll('#clsRow .chip').forEach((b) => b.addEventListener('click', () => { settings.cls = b.dataset.c; persist(); renderMeta(); }));
-  { const CLS_COL = { assault: '#ffb25a', medic: '#6aff9a', sniper: '#a0e0ff', engineer: '#ffd23f', ghost: '#c8c8ff', pyro: '#ff7a2a', volt: '#ffe040', warden: '#66e8ff', trapper: '#ff6a4a', tank: '#8a9ab8' }; document.querySelectorAll('#clsRow .chip').forEach((b) => { const col = CLS_COL[b.dataset.c] || '#8a7aa8'; b.style.borderColor = col; const ic = b.querySelector('.ic'); if (ic) ic.style.color = col; }); }
+  { const CLS_COL = { assault: '#ffb25a', medic: '#6aff9a', sniper: '#a0e0ff', engineer: '#ffd23f', ghost: '#c8c8ff', pyro: '#ff7a2a', volt: '#ffe040', warden: '#66e8ff', trapper: '#ff6a4a', tank: '#8a9ab8', ranger: '#b8e040' }; document.querySelectorAll('#clsRow .chip').forEach((b) => { const col = CLS_COL[b.dataset.c] || '#8a7aa8'; b.style.borderColor = col; const ic = b.querySelector('.ic'); if (ic) ic.style.color = col; }); }
   document.querySelectorAll('#modeRow .chip').forEach((b) => b.addEventListener('click', () => { settings.mode = b.dataset.mo; persist(); if (settings.mode === 'daily') { const d = dailyCfg(); if (MAP !== d.map) { save.map = d.map; persist(); location.reload(); return; } } renderMeta(); }));
   const ab = $('abBtn'); if (ab) { ab.addEventListener('click', useAbility); }
   const rb = $('revBtn'); if (rb) { rb.addEventListener('pointerdown', () => { revHold = true; }); const up = () => { revHold = false; }; rb.addEventListener('pointerup', up); rb.addEventListener('pointerleave', up); rb.addEventListener('pointercancel', up); }
@@ -3164,7 +3208,7 @@ function hostSnapshot() {
   for (const p of NET.players.values()) pl.push([p.pid, r2(p.pos.x), r2(p.pos.y), r2(p.pos.z), r2(p.yaw), r2(p.pitch), Math.round(p.hp), p.alive ? 1 : 0, p.mv, p.cur]);
   const dp = deployables.map((d) => [d.id, d.kind === 'turret' ? 1 : 0, r2(d.x), r2(d.z), Math.round(d.life)]);
   const bt = BOTS.map((b) => [r2(b.grp.position.x), r2(b.grp.position.z), r2(b.grp.rotation.y), Math.max(0, Math.round(b.hp / b.maxHp * 100))]);
-  return { t: 's', qk: TH.quake ? [+QUAKE.t.toFixed(2), +QUAKE.r.toFixed(2), +QUAKE.warn.toFixed(2)] : 0, mt: TH.meteor ? MET.list.filter((m) => m.t > 0).map((m) => [Math.round(m.x * 10) / 10, Math.round(m.z * 10) / 10, +m.t.toFixed(2)]) : 0, sw: TH.sweep ? [+SWP.a.toFixed(2), +SWP.spd.toFixed(2)] : 0, ep: TH.nexus ? [+EMP.t.toFixed(2), +EMP.warn.toFixed(2), +EMP.down.toFixed(2)] : 0, sk: STRIKE.list.filter((q) => !q.beam).map((q) => [Math.round(q.x * 10) / 10, Math.round(q.z * 10) / 10, +q.t.toFixed(2)]), mp: [LAVA.ph, +LAVA.t.toFixed(2), WELL.sign, +WELL.t.toFixed(2), +BELT.t.toFixed(2), BELT.list.length ? BELT.list[0].dir : 1], w: state.wave, sc: state.score, ts: state.toSpawn + (state.bossPending ? 1 : 0), brk: state.waveBreak ? 1 : 0, ch: isDefense() ? Math.round(state.coreHp) : -1, en, bo, pk, pl, dp, bt, lg: [+LG.cyc.toFixed(2), +LG.ph.toFixed(2)], ac: ACID.pools.map((p) => [p.x, p.z]), zg: ZG.zones.map((p) => [p.x, p.z]), gl: state.goal ? [state.goal.n, state.goal.v, state.goal.t, state.goal.done ? 1 : 0] : 0 };
+  return { t: 's', qk: TH.quake ? [+QUAKE.t.toFixed(2), +QUAKE.r.toFixed(2), +QUAKE.warn.toFixed(2)] : 0, mt: TH.meteor ? MET.list.filter((m) => m.t > 0).map((m) => [Math.round(m.x * 10) / 10, Math.round(m.z * 10) / 10, +m.t.toFixed(2)]) : 0, sw: TH.sweep ? [+SWP.a.toFixed(2), +SWP.spd.toFixed(2)] : 0, dv: TH.cyclone ? DVL.list.map((d) => [Math.round(d.x * 10) / 10, Math.round(d.z * 10) / 10]) : 0, ep: TH.nexus ? [+EMP.t.toFixed(2), +EMP.warn.toFixed(2), +EMP.down.toFixed(2)] : 0, sk: STRIKE.list.filter((q) => !q.beam).map((q) => [Math.round(q.x * 10) / 10, Math.round(q.z * 10) / 10, +q.t.toFixed(2)]), mp: [LAVA.ph, +LAVA.t.toFixed(2), WELL.sign, +WELL.t.toFixed(2), +BELT.t.toFixed(2), BELT.list.length ? BELT.list[0].dir : 1], w: state.wave, sc: state.score, ts: state.toSpawn + (state.bossPending ? 1 : 0), brk: state.waveBreak ? 1 : 0, ch: isDefense() ? Math.round(state.coreHp) : -1, en, bo, pk, pl, dp, bt, lg: [+LG.cyc.toFixed(2), +LG.ph.toFixed(2)], ac: ACID.pools.map((p) => [p.x, p.z]), zg: ZG.zones.map((p) => [p.x, p.z]), gl: state.goal ? [state.goal.n, state.goal.v, state.goal.t, state.goal.done ? 1 : 0] : 0 };
 }
 function hostTick(dt) {
   if (NET.pvp && NET.started && !state.over && performance.now() > NET.pvp.end) { const L = pvpLeader(); if (L.team != null) pvpEnd(null, L.team); else pvpEnd(L.pid); }
@@ -3264,7 +3308,7 @@ function applySnap(s) {
   for (const [id, o] of NET.bmap) if (!bs.has(id)) { scene.remove(o.m); NET.bmap.delete(id); }
   // pickups
   const ps = new Set();
-  if (s.sk && TH.strikes) { for (const q of s.sk) { { const k = q[0] + ',' + q[1], nw = performance.now(); STRIKE.seen = STRIKE.seen || new Map(); if (!STRIKE.seen.has(k) || nw - STRIKE.seen.get(k) > 4000) { STRIKE.seen.set(k, nw); addStrike(q[0], q[1], q[2]); } } } } if (s.qk && TH.quake) { QUAKE.t = s.qk[0]; QUAKE.r = s.qk[1]; QUAKE.warn = s.qk[2]; } if (s.mt && TH.meteor) { for (const q of s.mt) { const k = q[0] + ',' + q[1], nw = performance.now(); MET.seen = MET.seen || new Map(); if (!MET.seen.has(k) || nw - MET.seen.get(k) > 4000) { MET.seen.set(k, nw); metShow(q[0], q[1], q[2]); } } } if (s.sw && TH.sweep) { SWP.a = s.sw[0]; SWP.spd = s.sw[1]; } if (s.ep && TH.nexus) { if (s.ep[2] > (EMP.down || 0) + 0.5) empFireFx(); EMP.t = s.ep[0]; EMP.warn = s.ep[1]; EMP.down = s.ep[2]; }
+  if (s.sk && TH.strikes) { for (const q of s.sk) { { const k = q[0] + ',' + q[1], nw = performance.now(); STRIKE.seen = STRIKE.seen || new Map(); if (!STRIKE.seen.has(k) || nw - STRIKE.seen.get(k) > 4000) { STRIKE.seen.set(k, nw); addStrike(q[0], q[1], q[2]); } } } } if (s.qk && TH.quake) { QUAKE.t = s.qk[0]; QUAKE.r = s.qk[1]; QUAKE.warn = s.qk[2]; } if (s.mt && TH.meteor) { for (const q of s.mt) { const k = q[0] + ',' + q[1], nw = performance.now(); MET.seen = MET.seen || new Map(); if (!MET.seen.has(k) || nw - MET.seen.get(k) > 4000) { MET.seen.set(k, nw); metShow(q[0], q[1], q[2]); } } } if (s.sw && TH.sweep) { SWP.a = s.sw[0]; SWP.spd = s.sw[1]; } if (s.dv && TH.cyclone) { if (!DVL.inited) initDvl(); for (let i = 0; i < s.dv.length && i < DVL.list.length; i++) { DVL.list[i].x = s.dv[i][0]; DVL.list[i].z = s.dv[i][1]; } } if (s.ep && TH.nexus) { if (s.ep[2] > (EMP.down || 0) + 0.5) empFireFx(); EMP.t = s.ep[0]; EMP.warn = s.ep[1]; EMP.down = s.ep[2]; }
   if (s.mp) { LAVA.ph = s.mp[0]; LAVA.t = s.mp[1]; WELL.sign = s.mp[2]; WELL.t = s.mp[3]; BELT.t = s.mp[4]; BELT.list.forEach((b) => { b.dir = s.mp[5]; }); }
   for (const r of s.pk) { ps.add(r[0]); let p = pickups.find((q) => q.id === r[0]); if (!p) { dropPickup({ x: r[2], z: r[3] }, KINDS[r[1]], r[5], r[0], true); p = pickups[pickups.length - 1]; } p.life = r[4]; }
   for (let i = pickups.length - 1; i >= 0; i--) if (!ps.has(pickups[i].id)) { scene.remove(pickups[i].m); pickups.splice(i, 1); }
@@ -3395,6 +3439,7 @@ function addClassGear(av, cls) {
     case 'volt': { for (const sx of [-0.28, 0.28]) { bx(0.05, 0.55, 0.05, S(0x2a2e38), sx, 2.2, 0); const tp = new THREE.Mesh(new THREE.SphereGeometry(0.1, 8, 6), B(0xffe040)); tp.position.set(sx, 2.52, 0); g.add(tp); } bx(0.62, 0.1, 0.06, B(0xffe040), 0, 1.64, 0.6); bx(0.5, 0.55, 0.26, S(0x2a2e38), 0, 0.78, -0.36); bx(0.34, 0.08, 0.04, B(0xffe040), 0, 0.9, -0.5); bx(0.34, 0.08, 0.04, B(0x66e8ff), 0, 0.7, -0.5); break; }
     case 'warden': { bx(0.5, 0.26, 0.5, S(0x3a8aa8), -0.64, 1.16, 0); bx(0.5, 0.26, 0.5, S(0x3a8aa8), 0.64, 1.16, 0); bx(0.7, 0.14, 0.7, S(0x2a5a78), 0, 2.02, 0); bx(0.1, 0.4, 0.1, B(0x66e8ff), 0, 2.32, 0.1); bx(0.6, 0.6, 0.12, S(0x2a5a78), 0, 0.82, 0.3); bx(0.3, 0.3, 0.04, B(0x66e8ff), 0, 0.84, 0.37); bx(0.7, 0.09, 0.06, B(0x66e8ff), 0, 1.64, 0.6); break; }
     case 'trapper': { bx(0.8, 0.12, 0.8, S(0x4a3a22), 0, 2.0, 0); bx(0.5, 0.3, 0.5, S(0x4a3a22), 0, 2.14, 0); bx(0.7, 0.09, 0.06, B(0xff4a3a), 0, 1.64, 0.6); for (let i = 0; i < 3; i++) { const mn = new THREE.Mesh(new THREE.CylinderGeometry(0.15, 0.15, 0.07, 10), S(0x2a2e38)); mn.position.set(-0.22 + i * 0.22, 0.72, -0.4); mn.rotation.x = Math.PI / 2; g.add(mn); const ld = new THREE.Mesh(new THREE.SphereGeometry(0.04, 6, 4), B(0xff3a3a)); ld.position.set(-0.22 + i * 0.22, 0.72, -0.45); g.add(ld); } bx(0.64, 0.14, 0.22, S(0x4a3a22), 0, 0.45, 0.25); break; }
+    case 'ranger': { bx(0.5, 0.62, 0.22, S(0x5a4a2a), 0, 1.05, -0.42); for (let i = 0; i < 3; i++) { const ar = new THREE.Mesh(new THREE.CylinderGeometry(0.02, 0.02, 0.5, 5), S(0x8a6a3a)); ar.position.set(-0.1 + i * 0.1, 1.52, -0.44); ar.rotation.z = 0.12; g.add(ar); const tp2 = new THREE.Mesh(new THREE.ConeGeometry(0.04, 0.1, 5), B(0xffe040)); tp2.position.set(-0.1 + i * 0.1 + 0.03, 1.8, -0.44); g.add(tp2); } const band = new THREE.Mesh(new THREE.CylinderGeometry(0.52, 0.56, 0.18, 10), S(0x6a5a34)); band.position.set(0, 2.0, 0); g.add(band); bx(0.66, 0.09, 0.06, B(0xb8e040), 0, 1.64, 0.6); break; }
     case 'tank': { bx(0.45, 0.2, 0.45, S(0x3a3f4c), -0.62, 1.14, 0); bx(0.45, 0.2, 0.45, S(0x3a3f4c), 0.62, 1.14, 0); bx(0.7, 0.5, 0.12, S(0x3a3f4c), 0, 0.85, 0.28); bx(0.75, 0.1, 0.75, S(0x3a3f4c), 0, 2.0, 0); bx(0.55, 0.2, 0.55, S(0x3a3f4c), 0, 2.12, 0); break; }
     default: { bx(0.72, 0.12, 0.32, S(0x8a6a3c), 0, 0.85, 0.05, 0, 0, 0.5); bx(0.14, 0.16, 0.12, S(0x6b5335), -0.18, 0.35, 0.18); bx(0.14, 0.16, 0.12, S(0x6b5335), 0.18, 0.35, 0.18); break; }
   }
@@ -3480,7 +3525,7 @@ $('shareBtn').addEventListener('click', () => {
   if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(t).then(done, () => { window.prompt('Copy your result:', t); });
   else window.prompt('Copy your result:', t);
 });
-window.__game = { MET, metShow, vorts, launchVortex, stepVortex, SWP, STRIKE, pickups, RAIN, SNOW, LAVA, WELL, BELT, QUAKE, EMP, hornets, weapons, sfx, KR, SPORE, switchTo, showWeapon, fire, WEAPONS, state, scene, SNAP, POD, TH, assistDir, stepWeapon, ray, solids, enemyMeshes, AIMX, spreadMul, FROST, BRO3D, STORM, TIDE, VENT, BEACON, landSlam, makeBro, BRO_STYLE, makeEnemy, enemies, damageEnemy, airDash, player, spark, dropPickup, DR, ZG, ACID, goalKill, makeLurk, lurkSeen, FL, SW, SD, LG, colliders, spawnEnemy, MEV, mevStart, deployables, bots: BOTS, spawnBot, deploy, damageEnemy, pauseGame, hurt, shareText, pvpScore, pvpDamage, pvpShot, pvpDown, pvpEnd, isPvp, hostBreak, healPulse, useAbility, CLS, STATS, weapons, camera, net: NET, state, enemies, player, fire, barrels, switchTo, setZoom, keys, startWave, openShop, pickups, save, settings, endGame, pauseGame, spawnEnemy,
+window.__game = { MET, metShow, vorts, DVL, launchVortex, stepVortex, SWP, STRIKE, pickups, RAIN, SNOW, LAVA, WELL, BELT, QUAKE, EMP, hornets, weapons, sfx, KR, SPORE, switchTo, showWeapon, fire, WEAPONS, state, scene, SNAP, POD, TH, assistDir, stepWeapon, ray, solids, enemyMeshes, AIMX, spreadMul, FROST, BRO3D, STORM, TIDE, VENT, BEACON, landSlam, makeBro, BRO_STYLE, makeEnemy, enemies, damageEnemy, airDash, player, spark, dropPickup, DR, ZG, ACID, goalKill, makeLurk, lurkSeen, FL, SW, SD, LG, colliders, spawnEnemy, MEV, mevStart, deployables, bots: BOTS, spawnBot, deploy, damageEnemy, pauseGame, hurt, shareText, pvpScore, pvpDamage, pvpShot, pvpDown, pvpEnd, isPvp, hostBreak, healPulse, useAbility, CLS, STATS, weapons, camera, net: NET, state, enemies, player, fire, barrels, switchTo, setZoom, keys, startWave, openShop, pickups, save, settings, endGame, pauseGame, spawnEnemy,
   hurt, skipToWave(n) { enemies.splice(0).forEach((e) => { scene.remove(e.root); if (e.laser) scene.remove(e.laser); }); enemyMeshes.length = 0; state.wave = n - 1; state.toSpawn = 0; state.bossPending = false; state.waveClear = false; startWave(); },
   killAll() { enemies.filter((e) => !e.dead).forEach((e) => damageEnemy(e, 99999, false, e.root.position.clone().setY(1.2))); }, ghost: () => GHOST };
 
