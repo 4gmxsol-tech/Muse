@@ -84,9 +84,10 @@ const ACH = [
   { id: 'explorer', n: 'Explorer', d: 'Play all 5 arenas', t: () => (save.meta.maps || []).length >= 5 },
   { id: 'daily', n: 'Daily Driver', d: 'Finish a daily challenge', t: () => !!ACHX.daily },
   { id: 'rush', n: 'Boss Hunter', d: 'Finish Boss rush', t: () => !!ACHX.rush },
-  { id: 'stalker', n: 'Ghost Buster', d: 'Kill 10 stalkers (total)', t: () => (save.meta.stalkK || 0) >= 10 }
+  { id: 'stalker', n: 'Ghost Buster', d: 'Kill 10 stalkers (total)', t: () => (save.meta.stalkK || 0) >= 10 },
+  { id: 'dodger', n: 'Laser Dancer', d: 'Dodge 25 laser gate beams (total)', t: () => (save.meta.dodges || 0) >= 25 }
 ];
-const COLS = [{ id: 'default', n: 'Team color', hex: 0 }, { id: 'crimson', n: 'Crimson', hex: 0xff3b4f, ach: 'first_blood' }, { id: 'gold', n: 'Gold', hex: 0xffc94a, ach: 'wave5' }, { id: 'emerald', n: 'Emerald', hex: 0x2ee27a, ach: 'sharpshooter' }, { id: 'ice', n: 'Ice', hex: 0x7fe8ff, ach: 'centurion' }, { id: 'violet', n: 'Violet', hex: 0xa66bff, ach: 'boss' }, { id: 'ember', n: 'Ember', hex: 0xff7a1a, ach: 'combo' }, { id: 'void', n: 'Void', hex: 0x6a2aff, ach: 'victor' }, { id: 'wraith', n: 'Wraith', hex: 0xd05aff, ach: 'stalker' }];
+const COLS = [{ id: 'default', n: 'Team color', hex: 0 }, { id: 'crimson', n: 'Crimson', hex: 0xff3b4f, ach: 'first_blood' }, { id: 'gold', n: 'Gold', hex: 0xffc94a, ach: 'wave5' }, { id: 'emerald', n: 'Emerald', hex: 0x2ee27a, ach: 'sharpshooter' }, { id: 'ice', n: 'Ice', hex: 0x7fe8ff, ach: 'centurion' }, { id: 'violet', n: 'Violet', hex: 0xa66bff, ach: 'boss' }, { id: 'ember', n: 'Ember', hex: 0xff7a1a, ach: 'combo' }, { id: 'void', n: 'Void', hex: 0x6a2aff, ach: 'victor' }, { id: 'wraith', n: 'Wraith', hex: 0xd05aff, ach: 'stalker' }, { id: 'rose', n: 'Neon Rose', hex: 0xff4fa3, ach: 'dodger' }];
 const SKINS = [{ id: 'stock', n: 'Stock' }, { id: 'tint', n: 'Color tint', ach: 'first_blood' }, { id: 'gold', n: 'Gold plated', ach: 'wave10' }, { id: 'neon', n: 'Neon glow', ach: 'victor' }];
 const hasAch = (a) => !a || !!save.meta.ach[a];
 const colHex = (id) => { const c = COLS.find((x) => x.id === id); return c && c.hex && hasAch(c.ach) ? c.hex : 0; };
@@ -793,7 +794,7 @@ function laserTick(dt, t) {
   LG.tickP -= dt; LG.tickE -= dt;
   const hitD = (px, pz) => { for (const A of [LG.ph, LG.ph + Math.PI]) { const dx = -Math.sin(A), dz = -Math.cos(A); const rx = px - LG.px, rz = pz - LG.pz; const along = rx * dx + rz * dz; if (along < 0 || along > LG.len) continue; const perp = Math.abs(rx * dz - rz * dx); if (perp < 0.6) return true; } return false; };
   if (LG.tickP <= 0 && state.alive && !state.down && player.pos.y < 1.7 + 0.9 && hitD(player.pos.x, player.pos.z)) { LG.tickP = 0.45; hurt(14, 'laser'); player.shake = Math.max(player.shake, 0.2); toast('LASER GATE - jump it'); }
-  LG.dodgeCd = (LG.dodgeCd || 0) - dt; if (LG.dodgeCd <= 0 && state.alive && !state.down && player.pos.y >= 1.7 + 0.9 && hitD(player.pos.x, player.pos.z)) { LG.dodgeCd = 1.5; state.coins += 5; state.score += 50; floatText(player.pos.clone().setY(1.2), 'GATE DODGE +5', 'k'); sfx('ui', 0.5); updateHud(); }
+  LG.dodgeCd = (LG.dodgeCd || 0) - dt; if (LG.dodgeCd <= 0 && state.alive && !state.down && player.pos.y >= 1.7 + 0.9 && hitD(player.pos.x, player.pos.z)) { LG.dodgeCd = 1.5; state.coins += 5; state.score += 50; save.meta.dodges = (save.meta.dodges || 0) + 1; try { persist(); } catch (er) {} floatText(player.pos.clone().setY(1.2), 'GATE DODGE +5', 'k'); sfx('ui', 0.5); updateHud(); }
   if (LG.tickE <= 0 && NET.mode !== 'client') { LG.tickE = 0.4; for (const e of enemies) { if (e.dead) continue; if (hitD(e.root.position.x, e.root.position.z)) damageEnemy(e, 18, false, e.root.position.clone().setY(1), true); } }
 }
 const weapons = { bow: buildBow(), blade: buildBlade(), turret: buildTurretKit(), mine: buildMineKit(), pistol: buildPistol(), smg: buildSmg(), rifle: buildRifle(), shotgun: buildShotgun(), sniper: buildSniper(), gl: buildGL(), flame: buildFlame(), arc: buildArc() };
