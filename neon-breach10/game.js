@@ -213,6 +213,10 @@ const MAPS = {
     crates: [[-10, -10, 2.4], [10, -10, 2.4], [-10, 10, 2.4], [10, 10, 2.4], [-22, 0, 2.2], [22, 0, 2.2], [0, -22, 2.2], [0, 22, 2.2]],
     walls: [[-16, -16, 6, 1.4, 2.6], [16, -16, 6, 1.4, 2.6], [-16, 16, 6, 1.4, 2.6], [16, 16, 6, 1.4, 2.6]], pillars: [[-26, -26, 7], [26, -26, 7], [-26, 26, 7], [26, 26, 7], [0, -30, 6], [0, 30, 6]],
     bags: [[-6, 30, 5, 0], [6, -30, 5, 0]], lamps: [[-22, -22], [22, -22], [-22, 22], [22, 22]], barrels: [[-14, 20], [14, -20], [-26, 10], [26, -10]], pits: [] },
+  sun: { name: 'Sunforge', desc: 'Solar furnace ring around a rotating beam tower. A blazing beam sweeps the arena like a clock hand: jump over it or take 22 damage. It cuts enemies too (hazard kills +50). Every full turn the beam speeds up a little.', R: 38, high: true, sweep: true, floorBase: '#3a2a22', floorTint: [1.15, 0.95, 0.8], wallTint: [1.2, 0.95, 0.7], cloudRGB: '50,26,10', cloudLit: '255,200,90', fog: [0x2a1608, 24, 108], sky: [[0, '#1a0a04'], [0.45, '#5a2a10'], [0.62, '#c8661c'], [0.74, '#ffe070'], [0.78, '#2a1408'], [1, '#160a04']], sunXY: [520, 330], sunRGB: '255,220,120', hemi: [0xffd090, 0x2a1408, 0.95], sunL: [0xffd890, 2.1, [26, 32, -24]], lamp: 0xffc060, neon: [0xffd040, 0xff7a20, 0xffd040, 0xff7a20], dustCol: 0xffe0a0, dustSize: 0.1,
+    crates: [[-12, -10, 2.4], [12, 10, 2.4], [-14, 12, 2.2], [14, -12, 2.2], [0, -26, 2.4], [0, 26, 2.2], [-28, 0, 2.2], [28, 0, 2.2]],
+    walls: [[-20, -20, 7, 1.4, 2.6], [20, 20, 7, 1.4, 2.6], [-20, 20, 1.4, 7, 2.6], [20, -20, 1.4, 7, 2.6]], pillars: [[-30, -30, 7], [30, -30, 7], [-30, 30, 7], [30, 30, 7]],
+    bags: [[-8, 32, 6, 0.1], [8, -32, 6, 0.1]], lamps: [[-26, -26], [26, -26], [-26, 26], [26, 26]], barrels: [[-16, 20], [16, -20], [-24, 8], [24, -8]], pits: [], plats: [[-22, 0, 6, 8, 1.2], [22, 0, 6, 8, 1.2]], pads: [] },
   wells: { name: 'Gravity Wells', desc: 'Derelict lab around three gravity wells. Wells pull you and enemies in for 6 s, then push everything away for 6 s. The core burns: stay out of the dark centre. Use pulls to gather enemies, pushes to escape.', R: 42, high: true, stars: true, wells: [[-18, -10], [18, -10], [0, 20]], floorBase: '#2a2438', floorTint: [0.9, 0.85, 1.15], wallTint: [0.9, 0.85, 1.2], cloudRGB: '20,10,40', cloudLit: '200,90,255', fog: [0x0a0614, 28, 120], sky: [[0, '#04020c'], [0.45, '#140a30'], [0.62, '#3a1a6a'], [0.74, '#c05aff'], [0.78, '#0a0614'], [1, '#05030a']], sunXY: [600, 320], sunRGB: '200,110,255', hemi: [0xb090ff, 0x180c2a, 0.85], sunL: [0xd0b0ff, 1.8, [20, 30, -26]], lamp: 0xc080ff, neon: [0xb05aff, 0x40e8ff, 0xb05aff, 0x40e8ff], dustCol: 0xd8b8ff, dustSize: 0.09,
     crates: [[-8, -2, 2.4], [8, -2, 2.4], [0, -26, 2.4], [-34, 10, 2.2], [34, 10, 2.2], [-8, 28, 2.2], [8, 28, 2.2]],
     walls: [[-30, -20, 1.4, 7, 2.6], [30, -20, 1.4, 7, 2.6]], pillars: [[-34, -30, 7], [34, -30, 7], [-34, 32, 7], [34, 32, 7]],
@@ -744,6 +748,30 @@ function stepEmp(dt) {
   if (EMP.down > 0) { EMP.down = Math.max(0, EMP.down - dt); }
   const _off = EMP.down > 0; if (EMP._rad !== _off) { EMP._rad = _off; const _rc = $('radar'); if (_rc) _rc.style.opacity = _off ? '0.12' : ''; }
   if (EMP.flash > 0) { EMP.flash += dt * 26; const R0 = (TH.R || 38) * 1.5; EMP.flashRing.visible = true; EMP.flashRing.scale.setScalar(Math.max(0.05, EMP.flash)); EMP.flashRing.material.opacity = Math.max(0, 0.9 * (1 - EMP.flash / R0)); if (EMP.flash >= R0) { EMP.flash = 0; EMP.flashRing.visible = false; } }
+}
+const SWP = { a: 0, spd: 0.5, inited: false, grp: null, beam: null, glow: null, hitT: 0, turns: 0, said: false };
+function initSwp() {
+  SWP.inited = true; const L = (TH.R || 38) - 3;
+  const py = new THREE.Mesh(new THREE.CylinderGeometry(1.3, 1.7, 6, 10), new THREE.MeshStandardMaterial({ color: 0x2a1a10, metalness: 0.8, roughness: 0.35, emissive: 0x401800 }));
+  py.position.set(0, 3, 0); py.castShadow = true; scene.add(py); solids.push(py); colliders.push({ minX: -1.7, maxX: 1.7, minZ: -1.7, maxZ: 1.7, h: 6 });
+  const orb = new THREE.Mesh(new THREE.SphereGeometry(0.9, 18, 12), new THREE.MeshBasicMaterial({ color: 0xffe070, fog: false })); orb.position.set(0, 6.6, 0); scene.add(orb);
+  const g = new THREE.Group(); g.position.y = 0.85; scene.add(g); SWP.grp = g;
+  const b = new THREE.Mesh(new THREE.BoxGeometry(0.7, 0.55, L - 1.5), new THREE.MeshBasicMaterial({ color: 0xffb030, transparent: true, opacity: 0.85, blending: THREE.AdditiveBlending, depthWrite: false, fog: false })); b.position.z = 1.5 + (L - 1.5) / 2; g.add(b); SWP.beam = b;
+  const c = new THREE.Mesh(new THREE.BoxGeometry(0.25, 0.3, L - 1.5), new THREE.MeshBasicMaterial({ color: 0xfff4c0, fog: false })); c.position.z = b.position.z; g.add(c);
+  const f = new THREE.Mesh(new THREE.PlaneGeometry(2.6, L - 1.5), new THREE.MeshBasicMaterial({ color: 0xff8a20, transparent: true, opacity: 0.22, blending: THREE.AdditiveBlending, depthWrite: false, fog: false, side: THREE.DoubleSide })); f.rotation.x = -Math.PI / 2; f.position.set(0, -0.78, b.position.z); g.add(f); SWP.glow = f;
+}
+function stepSwp(dt) {
+  if (!SWP.inited) initSwp(); const isCli = NET.mode === 'client'; const L = (TH.R || 38) - 3;
+  if (!SWP.said) { SWP.said = true; say('SOLAR BEAM', 2, 'jump over the sweeping beam'); }
+  const prev = SWP.a; SWP.a += dt * SWP.spd; if (Math.floor(SWP.a / 6.2832) > Math.floor(prev / 6.2832) && !isCli) { SWP.turns++; SWP.spd = Math.min(1.1, 0.5 + SWP.turns * 0.06); }
+  SWP.grp.rotation.y = SWP.a; SWP.beam.material.opacity = 0.75 + Math.sin(performance.now() / 90) * 0.12;
+  const sa = Math.sin(SWP.a), ca = Math.cos(SWP.a);
+  const hit = (x, z, w) => { const al = x * sa + z * ca, pp = x * ca - z * sa; return al > 1.5 && al < L && Math.abs(pp) < w; };
+  SWP.hitT -= dt;
+  if (SWP.hitT <= 0 && state.alive && !state.down && hit(player.pos.x, player.pos.z, 0.75) && player.pos.y - 1.7 < 1.1) { SWP.hitT = 0.9; hurt(22 * diff().dmg, new THREE.Vector3(Math.sin(SWP.a), 0, Math.cos(SWP.a))); player.shake = Math.max(player.shake || 0, 0.35); }
+  else if (SWP.hitT <= 0 && state.alive && hit(player.pos.x, player.pos.z, 0.75) && player.pos.y - 1.7 >= 1.1 && !SWP.jt) { SWP.jt = 1; state.score += 15; floatText(player.pos.clone().setY(2.2), 'BEAM HOP +15', 'k'); }
+  if (SWP.jt && !hit(player.pos.x, player.pos.z, 1.6)) SWP.jt = 0;
+  if (!isCli) for (const e of enemies) { if (e.dead || e.fly || (e.swT || 0) > performance.now()) continue; if (hit(e.root.position.x, e.root.position.z, 0.9)) { e.swT = performance.now() + 900; damageEnemy(e, 25, false, e.root.position.clone().setY(1), true); spark(e.root.position.clone().setY(1), 0xffc040, 6, 5); if (e.dead) { state.score += 50; say('HAZARD KILL', 1.2, '+50 score'); } } }
 }
 const LAVA = { t: 10, ph: 0, lvl: 0, mesh: null, tick: 0.5, inited: false };
 function initLava() {
@@ -2578,7 +2606,7 @@ podTick(dt, t);
       if (NET.mode !== 'client') for (const e of enemies) { if (e.dead || e.fly || e.type === 'boss') continue; if (e.root.position.y < 0.6 && !(COVERS.some && false)) { const px = e.root.position.x, pz = e.root.position.z; if (!TH.plats.some((p) => Math.abs(px - p[0]) < p[2] / 2 && Math.abs(pz - p[1]) < p[3] / 2)) hazardHit(px, pz, 0.6, 22); } }
     }
   }
-  if (TH.strikes && state.phase === 'play' && !state.over) stepStrike(dt); if (TH.quake && state.phase === 'play' && !state.over) stepQuake(dt); if (TH.nexus && state.phase === 'play' && !state.over) stepEmp(dt);
+  if (TH.strikes && state.phase === 'play' && !state.over) stepStrike(dt); if (TH.quake && state.phase === 'play' && !state.over) stepQuake(dt); if (TH.nexus && state.phase === 'play' && !state.over) stepEmp(dt); if (TH.sweep && state.phase === 'play' && !state.over) stepSwp(dt);
   if (TH.wells && !WELL.inited) initWell();
   if (WELL.list.length) {
     if (state.phase === 'play' && !state.over) WELL.t -= dt;
@@ -3311,7 +3339,7 @@ $('shareBtn').addEventListener('click', () => {
   if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(t).then(done, () => { window.prompt('Copy your result:', t); });
   else window.prompt('Copy your result:', t);
 });
-window.__game = { STRIKE, pickups, RAIN, SNOW, LAVA, WELL, BELT, QUAKE, EMP, hornets, weapons, sfx, KR, SPORE, switchTo, showWeapon, fire, WEAPONS, state, scene, SNAP, POD, TH, assistDir, stepWeapon, ray, solids, enemyMeshes, AIMX, spreadMul, FROST, BRO3D, STORM, TIDE, VENT, BEACON, landSlam, makeBro, BRO_STYLE, makeEnemy, enemies, damageEnemy, airDash, player, spark, dropPickup, DR, ZG, ACID, goalKill, makeLurk, lurkSeen, FL, SW, SD, LG, colliders, spawnEnemy, MEV, mevStart, deployables, bots: BOTS, spawnBot, deploy, damageEnemy, pauseGame, hurt, shareText, pvpScore, pvpDamage, pvpShot, pvpDown, pvpEnd, isPvp, hostBreak, healPulse, useAbility, CLS, STATS, weapons, camera, net: NET, state, enemies, player, fire, barrels, switchTo, setZoom, keys, startWave, openShop, pickups, save, settings, endGame, pauseGame, spawnEnemy,
+window.__game = { SWP, STRIKE, pickups, RAIN, SNOW, LAVA, WELL, BELT, QUAKE, EMP, hornets, weapons, sfx, KR, SPORE, switchTo, showWeapon, fire, WEAPONS, state, scene, SNAP, POD, TH, assistDir, stepWeapon, ray, solids, enemyMeshes, AIMX, spreadMul, FROST, BRO3D, STORM, TIDE, VENT, BEACON, landSlam, makeBro, BRO_STYLE, makeEnemy, enemies, damageEnemy, airDash, player, spark, dropPickup, DR, ZG, ACID, goalKill, makeLurk, lurkSeen, FL, SW, SD, LG, colliders, spawnEnemy, MEV, mevStart, deployables, bots: BOTS, spawnBot, deploy, damageEnemy, pauseGame, hurt, shareText, pvpScore, pvpDamage, pvpShot, pvpDown, pvpEnd, isPvp, hostBreak, healPulse, useAbility, CLS, STATS, weapons, camera, net: NET, state, enemies, player, fire, barrels, switchTo, setZoom, keys, startWave, openShop, pickups, save, settings, endGame, pauseGame, spawnEnemy,
   hurt, skipToWave(n) { enemies.splice(0).forEach((e) => { scene.remove(e.root); if (e.laser) scene.remove(e.laser); }); enemyMeshes.length = 0; state.wave = n - 1; state.toSpawn = 0; state.bossPending = false; state.waveClear = false; startWave(); },
   killAll() { enemies.filter((e) => !e.dead).forEach((e) => damageEnemy(e, 99999, false, e.root.position.clone().setY(1.2))); }, ghost: () => GHOST };
 
