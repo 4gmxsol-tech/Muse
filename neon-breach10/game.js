@@ -14,7 +14,7 @@ let save = {}; try { save = JSON.parse(localStorage.getItem(SKEY) || '{}') || {}
 save = Object.assign({ hi: 0, kills: 0, bestWave: 0, games: 0, wins: 0, bestCombo: 0, settings: {} }, save);
 save.meta = Object.assign({ cores: 0, perm: {}, board: [] }, save.meta || {}); save.meta.perm = Object.assign({ hp: 0, dmg: 0, coin: 0, spd: 0, crit: 0, rld: 0, arm: 0, reg: 0, mag: 0 }, save.meta.perm); if (!Array.isArray(save.meta.board)) save.meta.board = []; save.meta.ach = save.meta.ach || {}; save.meta.maps = save.meta.maps || [];
 const _firstRun = !(save.settings && save.settings.quality);
-const settings = Object.assign({ col: 'default', skin: 'stock', cls: 'assault', mode: 'campaign', vol: 0.6, sens: 1, music: true, diff: 'normal', quality: 'high', fov: 75, shake: true, fps: false, sfx: 1 }, save.settings); save.settings = settings;
+const settings = Object.assign({ col: 'default', skin: 'stock', cls: 'assault', mode: 'campaign', vol: 0.6, sens: 1, music: true, diff: 'normal', quality: 'high', fov: 75, shake: true, fps: false, sfx: 1, assist: true }, save.settings); save.settings = settings;
 function persist() { try { localStorage.setItem(SKEY, JSON.stringify(save)); } catch (e) {} }
 const DIFF = { easy: { dmg: 0.6, hp: 0.8, coin: 1.3 }, normal: { dmg: 1, hp: 1, coin: 1 }, hard: { dmg: 1.5, hp: 1.35, coin: 0.8 }, nightmare: { dmg: 2.1, hp: 1.9, coin: 0.65, cnt: 1.3, spd: 1.12 } };
 const diff = () => (gameMode() === 'daily' ? DIFF.hard : DIFF[settings.diff] || DIFF.normal);
@@ -1560,12 +1560,15 @@ $('nextWave').addEventListener('click', () => { audioInit(); if (AC && AC.state 
 function dmgMul() { return (BEACON.all === state.wave && state.wave > 0 ? 1.2 : 1) * (state.mods && state.mods.barrel ? 1.15 : 1) * (1 + 0.15 * state.dmgLvl) * (state.rageT > 0 ? 2 : 1) * (state.perfT > 0 ? 1.1 : 1) * (1 + 0.04 * save.meta.perm.dmg) * (CLS[state.cls] || CLS.assault).dmg; }
 const ray = new THREE.Raycaster();
 let pendingWeapon = null, weaponKick = 0, flashT = 0;
+const AIMX = { bloom: 0, last: 0, assistN: 0 };
+function spreadMul(W) { const spd = Math.hypot(player.vel.x, player.vel.z); let m = spd < 0.6 && player.onGround ? 0.6 : 1 + Math.min(1, spd / 9) * 0.7; if (!player.onGround) m *= 1.7; if (state.zoomed) m *= 0.4; if (W === WEAPONS.sniper && !state.zoomed) m *= 6; return m * (W.pellets > 1 ? 1 + AIMX.bloom * 0.2 : 1 + AIMX.bloom); }
+function assistDir(dir, origin) { if (settings.assist === false || isPvp()) return dir; const touch = 'ontouchstart' in window; const cone = touch ? 0.06 : 0.032, pull = touch ? 0.6 : 0.4; let best = null, bd = cone; for (const e of enemies) { if (e.dead) continue; const px = e.root.position.x - origin.x, py = e.root.position.y + 1.2 * (e.scale || 1) - origin.y, pz = e.root.position.z - origin.z; const dl = Math.hypot(px, py, pz); if (dl > 70 || dl < 1.5) continue; const dx = px / dl, dy = py / dl, dz = pz / dl; const ang = Math.acos(Math.min(1, dir.x * dx + dir.y * dy + dir.z * dz)); if (ang < bd) { bd = ang; best = new THREE.Vector3(dx, dy, dz); } } if (!best) return dir; AIMX.assistN++; return dir.clone().lerp(best, pull).normalize(); }
 function fire() { recEv('s', 0, 0);
   const W = WEAPONS[state.cur], a = state.ammo[state.cur];
   if (state.reloadT > 0 || state.switchT > 0 || state.fireT > 0 || state.over) return;
   if (W.kind === 'arc' && state.heatLock > 0) return;
   if (a.mag <= 0) { sfx('empty'); state.fireT = 0.25; if (a.res > 0) reload(); return; }
-  a.mag--; if (W.kind === 'blade') a.mag++; state.shots++; state.fireT = W.rate / ((1 + 0.1 * state.rateLvl) * (state.hasteT > 0 ? 1.6 : 1)); const _fl = W.kind === 'flame'; state.flameN = (state.flameN || 0) + 1; const _snd = !_fl || state.flameN % 3 === 1; if (_snd) { sfx(state.cur); if (NET.mode === 'client') netSend({ t: 'fire', cur: state.cur }); else if (NET.mode === 'host') netBroadcast({ t: 'fire', pid: 0, cur: state.cur }); } player.kick += W.recoil; player.pitch += W.recoil * 0.35; weaponKick = 1;
+  a.mag--; if (W.kind === 'blade') a.mag++; state.shots++; state.fireT = W.rate / ((1 + 0.1 * state.rateLvl) * (state.hasteT > 0 ? 1.6 : 1)); const _fl = W.kind === 'flame'; state.flameN = (state.flameN || 0) + 1; const _snd = !_fl || state.flameN % 3 === 1; if (_snd) { sfx(state.cur); if (NET.mode === 'client') netSend({ t: 'fire', cur: state.cur }); else if (NET.mode === 'host') netBroadcast({ t: 'fire', pid: 0, cur: state.cur }); } player.kick += W.recoil; { const rp = W.recoil * 0.18; player.pitch += rp; player.rcl = Math.min(0.5, (player.rcl || 0) + rp); } AIMX.bloom = Math.min(1.6, AIMX.bloom + (W.pellets > 1 ? 0.05 : 0.16)); AIMX.last = performance.now(); weaponKick = 1;
   const wp = weapons[state.cur]; flashT = DEMO ? 0.3 : 0.06;
   const fl = wp.userData.flash; fl.visible = true; fl.userData.light.intensity = 9;
   fl.userData.tex.offset.set(Math.floor(Math.random() * 4) / 4, 0); fl.rotation.z = Math.random() * 6;
@@ -1610,7 +1613,7 @@ function fire() { recEv('s', 0, 0);
   if (W.kind === 'flame') { flameTick(origin, muzzle, W); updateHud(); if (a.mag === 0 && a.res > 0) setTimeout(() => { if (!state.over && state.alive) reload(); }, 250); return; }
   let hitAny = false;
   for (let i = 0; i < W.pellets; i++) {
-    const dir = new THREE.Vector3(0, 0, -1).applyQuaternion(camera.quaternion); const _sp = W.spread * (state.mods && state.mods.stab ? 0.6 : 1); dir.x += (Math.random() - 0.5) * _sp * 2; dir.y += (Math.random() - 0.5) * _sp * 2; dir.z += (Math.random() - 0.5) * _sp * 2; dir.normalize();
+    let dir = new THREE.Vector3(0, 0, -1).applyEuler(new THREE.Euler(player.pitch + player.kick, player.yaw, 0, 'YXZ')); if (W.pellets === 1) dir = assistDir(dir, origin); const _sp = W.spread * (state.mods && state.mods.stab ? 0.6 : 1) * spreadMul(W); { const ra = Math.random() * 6.2832, rr = Math.sqrt(Math.random()) * _sp * 2; const up = new THREE.Vector3(0, 1, 0), rt = new THREE.Vector3().crossVectors(dir, up).normalize(); const u2 = new THREE.Vector3().crossVectors(rt, dir).normalize(); dir.addScaledVector(rt, Math.cos(ra) * rr).addScaledVector(u2, Math.sin(ra) * rr).normalize(); }
     ray.set(origin, dir); ray.far = 160;
     const hitsE = ray.intersectObjects(enemyMeshes, false).filter((h) => !h.object.userData.enemy.dead);
     const hitsS = ray.intersectObjects(solids, false); const hitsF = ray.intersectObject(floor, false);
@@ -1943,6 +1946,7 @@ document.querySelectorAll('#mapRow .mapc').forEach((b) => { b.classList.toggle('
 document.querySelectorAll('#diffRow .chip').forEach((b) => b.addEventListener('click', () => { settings.diff = b.dataset.d; persist(); document.querySelectorAll('#diffRow .chip').forEach((x) => x.classList.toggle('on', x === b)); }));
 $('sVol').value = Math.round(settings.vol * 100); $('sSens').value = Math.round(settings.sens * 100); $('sMus').checked = settings.music;
 $('sVol').addEventListener('input', () => { settings.vol = $('sVol').value / 100; if (master) master.gain.value = settings.vol; persist(); });
+{ const ca = $('sAssist'); if (ca) { ca.checked = settings.assist !== false; ca.addEventListener('change', () => { settings.assist = ca.checked; persist(); }); } }
 $('sSens').addEventListener('input', () => { settings.sens = $('sSens').value / 100; persist(); });
 function applyQuality() { const q = settings.quality; const pr = q === 'low' ? 0.7 : q === 'med' ? Math.min(devicePixelRatio, 1.25) : Math.min(devicePixelRatio, 2); renderer.setPixelRatio(pr); renderer.setSize(innerWidth, innerHeight); const sh = q !== 'low'; if (renderer.shadowMap.enabled !== sh) { renderer.shadowMap.enabled = sh; scene.traverse((o) => { if (o.material) { (Array.isArray(o.material) ? o.material : [o.material]).forEach((m) => { m.needsUpdate = true; }); } }); } BLOOM.on = q === 'high' && !IS_TOUCH; if (BLOOM.on) ensureBloom();
   lights.forEach((l, i) => { l.visible = q !== 'low' || i < 2; }); vmRim.visible = q !== 'low'; const sm = q === 'high' ? (IS_TOUCH ? 1024 : 2048) : 1024; if (sun.shadow.mapSize.x !== sm) { sun.shadow.mapSize.set(sm, sm); if (sun.shadow.map) { sun.shadow.map.dispose(); sun.shadow.map = null; } } dust.visible = q !== 'low'; WX.grp.visible = q !== 'low'; REFL.on = q === 'high'; if (!REFL.on) REFL.u.reflK.value = 0; document.querySelectorAll('#qRow .chip').forEach((b) => b.classList.toggle('on', b.dataset.q === q)); }
@@ -1986,7 +1990,7 @@ addEventListener('touchmove', (e) => {
       const l = Math.hypot(dx, dy); if (l > 1) { dx /= l; dy /= l; }
       tc.mx = dx; tc.mz = dy; positionJoy(tc.joyCX, tc.joyCY, dx, dy);
     } else if (t.identifier === tc.lookId) {
-      const sens = state.zoomed ? 0.002 : 0.005;
+      const sens = (state.zoomed ? 0.002 : 0.005) * settings.sens;
       player.yaw -= (t.clientX - tc.lookX) * sens; player.pitch -= (t.clientY - tc.lookY) * sens;
       player.pitch = Math.max(-1.45, Math.min(1.45, player.pitch));
       tc.lookX = t.clientX; tc.lookY = t.clientY;
@@ -2011,7 +2015,7 @@ const clock = new THREE.Clock(); let t = 0;
 function stepPlayer(dt) {
   let f = (keys[BINDS.fwd] ? 1 : 0) - (keys[BINDS.back] ? 1 : 0), s = (keys[BINDS.right] ? 1 : 0) - (keys[BINDS.left] ? 1 : 0);
   if (tc.joyId !== null) { f = -tc.mz; s = tc.mx; }
-  const sprint = ((keys[BINDS.sprint] && f > 0) || Math.hypot(tc.mx, tc.mz) > 0.92) ? 1.55 : 1, sp = 6.2 * (1 + 0.03 * save.meta.perm.spd) * (CLS[state.cls] || CLS.assault).spd * sprint * (state.zoomed ? 0.55 : 1) * (state.hasteT > 0 ? 1.25 : 1) * (TIDE.inW ? 0.6 : 1);
+  const sprint = ((keys[BINDS.sprint] && f > 0) || Math.hypot(tc.mx, tc.mz) > 0.92) ? 1.55 : 1, sp = 6.2 * (1 + 0.03 * save.meta.perm.spd) * (CLS[state.cls] || CLS.assault).spd * sprint * (state.zoomed ? 0.55 : 1) * (state.hasteT > 0 ? 1.25 : 1) * (TIDE.inW ? 0.6 : 1) * (performance.now() - AIMX.last < 170 && sprint === 1 ? 0.9 : 1);
   player.sprint = sprint > 1 && (f !== 0 || s !== 0);
   const sin = Math.sin(player.yaw), cos = Math.cos(player.yaw);
   const wish = new THREE.Vector3(-sin * f + cos * s, 0, -cos * f - sin * s); if (wish.lengthSq() > 0) wish.normalize().multiplyScalar(sp);
@@ -2064,7 +2068,7 @@ function stepWeapon(dt) {
   if (state.perfT > 0) state.perfT -= dt;
   { const rb = document.getElementById('rlBar'); if (rb) { const on = state.reloadT > 0 && state.reloadMax > 0.5 && !state.reloadDone; rb.style.display = on ? 'block' : 'none'; if (on) { const pr = 1 - state.reloadT / state.reloadMax; rb.firstChild.style.width = (pr * 100) + '%'; rb.children[1].style.background = pr >= 0.55 && pr <= 0.75 ? '#7dffa0' : '#ffffff55'; } } }
   if (state.switchT > 0) { state.switchT -= dt; if (state.switchT <= 0.175 && pendingWeapon) { state.cur = pendingWeapon; pendingWeapon = null; showWeapon(); updateHud(); } }
-  weaponKick = Math.max(0, weaponKick - dt * 9); player.kick *= Math.pow(0.0004, dt);
+  weaponKick = Math.max(0, weaponKick - dt * 9); player.kick *= Math.pow(0.0004, dt); AIMX.bloom = Math.max(0, AIMX.bloom - dt * 3.2); if (player.rcl > 0) { const dp = Math.min(player.rcl, player.rcl * Math.min(1, dt * (performance.now() - AIMX.last > 90 ? 6 : 1.6)) + 0.0002); player.pitch -= dp; player.rcl -= dp; }
   const W = WEAPONS[state.cur]; const spd = Math.hypot(player.vel.x, player.vel.z);
   const bobX = Math.sin(player.bob) * 0.022 * Math.min(1, spd / 4), bobY = Math.abs(Math.cos(player.bob)) * 0.02 * Math.min(1, spd / 4);
   let rx = 0, ry = 0, rz = 0;
@@ -2080,7 +2084,7 @@ function stepWeapon(dt) {
   weaponRoot.rotation.z += (tilt - weaponRoot.rotation.z) * Math.min(1, dt * 8);
   const zoomK = state.zoomed ? -0.14 : 0;
   weaponRoot.position.set(BASE.x + bobX + swayX, BASE.y + bobY + ry + swayY + Math.sin(t * 1.6) * 0.004, BASE.z + weaponKick * 0.1 + rz * 0.1 + zoomK);
-  weaponRoot.rotation.x = rx + weaponKick * 0.1 * (state.cur === 'shotgun' || state.cur === 'sniper' ? 2 : 1);
+  weaponRoot.rotation.x = rx + weaponKick * 0.14 * (state.cur === 'shotgun' || state.cur === 'sniper' ? 2 : 1);
   weaponRoot.rotation.y = -0.02 + bobX * 2;
   // part anims
   const wp = weapons[state.cur];
@@ -2142,7 +2146,7 @@ function frame() {
   camera.rotation.set(player.pitch + player.kick, player.yaw + (Math.random() - 0.5) * player.shake * 0.03 * (settings.shake ? 1 : 0), Math.sin(player.bob) * 0.004); }
   lights.forEach((l, i) => { l.intensity = 28 + Math.sin(t * 1.5 + i) * 4; });
   lavaMat.emissiveIntensity = 1.1 + Math.sin(t * 2.2) * 0.25;
-  { const sp = Math.hypot(player.vel.x, player.vel.z); const k = 1 + Math.min(0.6, sp * 0.045) + weaponKick * 0.35; $('cross').style.transform = 'scale(' + k.toFixed(2) + ')'; }
+  { const sp = Math.hypot(player.vel.x, player.vel.z); const k = 1 + Math.min(0.6, sp * 0.045) + AIMX.bloom * 0.3 + weaponKick * 0.2; $('cross').style.transform = 'scale(' + k.toFixed(2) + ')'; }
   hudT -= dt; if (hudT <= 0) { updateHud(); hudT = 0.2; }
   if (CORE.grp && CORE.grp.visible) { CORE.inner.rotation.y += dt * 0.8; CORE.flash = Math.max(0, CORE.flash - dt); CORE.mat.emissiveIntensity = 0.8 + Math.sin(t * 3) * 0.25 + CORE.flash * 4; }
   laserTick(dt, t); swTick(dt, t); FL.tick(dt); ACID.upd(dt, t); ZG.upd(t); BRO3D.tick(t, dt); for (const e of enemies) if (e.bro && e.broHead && !e.dead) { e.broHead.material.rotation = Math.sin(t * 7 + (e.id || 0)) * 0.07; const bb = 1 + Math.abs(Math.sin(t * 7 + (e.id || 0))) * 0.05; e.broHead.scale.set(1.5 * e.broK, 2.63 * e.broK * bb, 1); if (e.flash > 0) e.broHead.material.color.setRGB(1, 0.45, 0.45); else e.broHead.material.color.setRGB(1, 1, 1); e.tauntT = (e.tauntT == null ? 3 : e.tauntT) - dt; if (e.tauntT <= 0 && NET.mode !== 'client') { e.tauntT = 7 + Math.random() * 5; toast((e.bigBro ? 'Big Bro: ' : 'Little Bro: ') + BRO_LINES[(Math.random() * BRO_LINES.length) | 0]); } } DR.upd(dt, t); LAMPGLOW.forEach((g, i) => { g.material.opacity = 0.62 + Math.sin(t * 1.7 + i * 2.1) * 0.12; }); if (TIDE.mesh) { const wl = 0.5 + 0.5 * Math.sin(state.time * 0.2 - 1); TIDE.wl = wl; TIDE.mesh.visible = wl > 0.04; TIDE.mesh.position.y = Math.max(0.02, wl); TIDE.mesh.material.opacity = 0.5 + Math.sin(t * 1.3) * 0.05; TIDE.inW = state.phase === 'play' && wl > 0.2 && player.pos.y - 1.7 < wl - 0.12; const hi = wl > 0.6; if (hi !== TIDE.hi && state.phase === 'play') { TIDE.hi = hi; toast(hi ? 'HIGH TIDE: water slows you. Climb the stone.' : 'Tide is falling'); } }
@@ -2850,7 +2854,7 @@ $('shareBtn').addEventListener('click', () => {
   if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(t).then(done, () => { window.prompt('Copy your result:', t); });
   else window.prompt('Copy your result:', t);
 });
-window.__game = { scene, FROST, BRO3D, STORM, TIDE, VENT, BEACON, landSlam, makeBro, BRO_STYLE, makeEnemy, enemies, damageEnemy, airDash, player, spark, dropPickup, DR, ZG, ACID, goalKill, makeLurk, lurkSeen, FL, SW, SD, LG, colliders, spawnEnemy, MEV, mevStart, deployables, bots: BOTS, spawnBot, deploy, damageEnemy, pauseGame, hurt, shareText, pvpScore, pvpDamage, pvpShot, pvpDown, pvpEnd, isPvp, hostBreak, healPulse, useAbility, CLS, STATS, weapons, camera, net: NET, state, enemies, player, fire, barrels, switchTo, setZoom, keys, startWave, openShop, pickups, save, settings, endGame, pauseGame, spawnEnemy,
+window.__game = { scene, assistDir, stepWeapon, ray, solids, enemyMeshes, AIMX, spreadMul, FROST, BRO3D, STORM, TIDE, VENT, BEACON, landSlam, makeBro, BRO_STYLE, makeEnemy, enemies, damageEnemy, airDash, player, spark, dropPickup, DR, ZG, ACID, goalKill, makeLurk, lurkSeen, FL, SW, SD, LG, colliders, spawnEnemy, MEV, mevStart, deployables, bots: BOTS, spawnBot, deploy, damageEnemy, pauseGame, hurt, shareText, pvpScore, pvpDamage, pvpShot, pvpDown, pvpEnd, isPvp, hostBreak, healPulse, useAbility, CLS, STATS, weapons, camera, net: NET, state, enemies, player, fire, barrels, switchTo, setZoom, keys, startWave, openShop, pickups, save, settings, endGame, pauseGame, spawnEnemy,
   hurt, skipToWave(n) { enemies.splice(0).forEach((e) => { scene.remove(e.root); if (e.laser) scene.remove(e.laser); }); enemyMeshes.length = 0; state.wave = n - 1; state.toSpawn = 0; state.bossPending = false; state.waveClear = false; startWave(); },
   killAll() { enemies.filter((e) => !e.dead).forEach((e) => damageEnemy(e, 99999, false, e.root.position.clone().setY(1.2))); }, ghost: () => GHOST };
 
