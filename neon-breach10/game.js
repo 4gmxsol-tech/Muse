@@ -511,6 +511,7 @@ function sfx(kind, vol = 1) {
   else if (kind === 'snipeshot') { tone(2200, 300, 0.3, 0.5, 'sawtooth'); noise(0.3, 4000, 300, 0.7); tone(120, 40, 0.3, 0.7); }
   else if (kind === 'bow') { tone(1400, 300, 0.18, 0.5, 'sawtooth'); tone(300, 120, 0.2, 0.5, 'sine'); noise(0.15, 5000, 1200, 0.3); }
   else if (kind === 'arc') { tone(1800, 200, 0.12, 0.5, 'sawtooth'); crack(0.8, 0.05, 4200); noise(0.12, 8000, 900, 0.4); tone(90, 45, 0.18, 0.4, 'square'); }
+  else if (kind === 'overheat') { noise(0.9, 7000, 1500, 0.7); tone(900, 200, 0.5, 0.25, 'sawtooth'); tone(120, 60, 0.4, 0.3, 'square'); }
   else if (kind === 'blade') { noise(0.22, 7000, 900, 0.55); tone(500, 1400, 0.1, 0.25, 'sawtooth'); tone(180, 90, 0.12, 0.3, 'square', 0.02); }
   else if (kind === 'turret' || kind === 'mine') { click(0, 1500, 0.6, 0.03); tone(300, 200, 0.12, 0.3, 'square'); }
   else if (kind === 'lock') { tone(900, 1500, 0.5, 0.18, 'sine'); tone(1500, 1500, 0.04, 0.2, 'square', 0.45); }
@@ -1403,7 +1404,7 @@ function fire() { recEv('s', 0, 0);
     { const pvB = pvpShot(origin, dir, dS); if (pvB) { pvpDamage(pvB, W.dmg * dmgMul() * (pvB.head ? 2 : 1)); n++; } } tracer(muzzle, origin.clone().addScaledVector(dir, dS), 0x40e8ff); spark(origin.clone().addScaledVector(dir, dS), 0x40e8ff, 5, 3); if (n) state.hits++; updateHud(); if (a.mag === 0 && a.res > 0) setTimeout(() => { if (!state.over && state.alive) reload(); }, 250); return;
   }
   if (W.kind === 'arc') {
-    state.heat = (state.heat || 0) + 0.22; if (state.heat >= 1) { state.heat = 1; state.heatLock = 1.5; toast('OVERHEAT'); }
+    state.heat = (state.heat || 0) + 0.22; if (state.heat >= 1) { state.heat = 1; state.heatLock = 1.5; toast('OVERHEAT'); sfx('overheat'); spark(muzzle.clone(), 0xdddddd, 14, 2.5); spark(muzzle.clone(), 0xff5030, 6, 3); }
     const dirA = new THREE.Vector3(0, 0, -1).applyQuaternion(camera.quaternion); ray.set(origin, dirA); ray.far = 120;
     const hS = ray.intersectObjects(solids, false), hF = ray.intersectObject(floor, false); const dS = Math.min(hS.length ? hS[0].distance : 120, hF.length ? hF[0].distance : 120);
     const hE = ray.intersectObjects(enemyMeshes, false).filter((h) => !h.object.userData.enemy.dead);
