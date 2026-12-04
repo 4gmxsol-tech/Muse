@@ -180,6 +180,10 @@ const MAPS = {
     walls: [[-10, -14, 1.4, 8, 2.8], [10, -14, 1.4, 8, 2.8], [-10, 8, 8, 1.4, 2.8], [10, 8, 8, 1.4, 2.8], [0, 26, 10, 1.4, 2.8]], pillars: [[-24, -22, 8], [24, -22, 8], [-30, 22, 8], [30, 22, 8], [0, -4, 7]],
     bags: [[-6, 18, 5, 0.1], [6, 18, 5, -0.1], [0, -24, 6, 0]], lamps: [[-26, -26], [26, -26], [-26, 26], [26, 26]], barrels: [[-14, 2], [14, 2], [-4, 14], [4, 14], [-22, -14], [22, -14]], pits: [],
     plats: [[0, -18, 8, 8, 0.8], [-20, 12, 8, 8, 0.8], [20, 12, 8, 8, 0.8]] },
+  frost: { name: 'Frostbite Lake', desc: 'Frozen lake under an aurora. Glassy ice sheets have almost no grip: you slide. Hit an enemy at speed on the ice for an Ice Ram (40 damage).', R: 38, ice: [[0, 0, 15], [-24, -16, 9], [24, -16, 9], [-22, 20, 8], [22, 20, 8]], floorBase: '#4a5a70', floorTint: [0.85, 0.95, 1.1], wallTint: [0.95, 1.15, 1.4], cloudRGB: '16,40,50', cloudLit: '120,255,200', fog: [0x0e1e30, 24, 105], sky: [[0, '#040a1c'], [0.45, '#0c2a48'], [0.62, '#1a6a78'], [0.74, '#7affd0'], [0.78, '#0c1c2c'], [1, '#08121c']], sunXY: [640, 335], sunRGB: '140,255,210', hemi: [0x90c8ff, 0x203040, 0.95], sunL: [0xb8e0ff, 1.8, [26, 32, -26]], lamp: 0x90e8ff, neon: [0x70e8ff, 0x90ffd0, 0x70e8ff, 0x90ffd0], dustCol: 0xe8faff, dustSize: 0.1,
+    crates: [[-8, -10, 2.4], [10, -8, 2.4], [-14, 8, 2.2], [14, 10, 2.4], [0, 24, 2.4], [0, -26, 2.4], [-30, 2, 2.2], [30, -2, 2.2]],
+    walls: [[-12, 0, 1.4, 8, 2.6], [12, 0, 1.4, 8, 2.6], [0, -12, 8, 1.4, 2.6], [0, 14, 8, 1.4, 2.6]], pillars: [[-28, -26, 7], [28, -26, 7], [-30, 28, 7], [30, 28, 7], [0, 0, 5]],
+    bags: [[-8, 30, 6, 0.1], [8, -32, 6, 0.1]], lamps: [[-26, -26], [26, -26], [-26, 26], [26, 26]], barrels: [[-18, 6], [18, -6], [-4, 18], [4, -18]], pits: [] },
 };
 const MAP = (() => { const q = new URLSearchParams(location.search).get('map'); if (q && MAPS[q]) return q; return MAPS[save.map] ? save.map : 'depot'; })();
 const TH = MAPS[MAP];
@@ -539,6 +543,9 @@ const PADS = [];
 });
 const TIDE = { wl: 0, inW: false, last: 0, mesh: null };
 if (TH.tide) { const wm = new THREE.Mesh(new THREE.PlaneGeometry(R * 2, R * 2), new THREE.MeshStandardMaterial({ color: 0x2aa8a0, emissive: 0x0a4a48, emissiveIntensity: 0.5, transparent: true, opacity: 0.55, roughness: 0.15, metalness: 0.3, depthWrite: false })); wm.rotation.x = -Math.PI / 2; wm.position.y = 0.02; wm.renderOrder = 1; wm.visible = false; scene.add(wm); TIDE.mesh = wm; }
+const FROST = { on: false, ramT: 0 };
+if (TH.ice) for (const [ix, iz, ir] of TH.ice) { const m = new THREE.Mesh(new THREE.CircleGeometry(ir, 40), new THREE.MeshStandardMaterial({ color: 0xb8ecff, roughness: 0.06, metalness: 0.55, transparent: true, opacity: 0.8, emissive: 0x3a7a9a, emissiveIntensity: 0.35 })); m.rotation.x = -Math.PI / 2; m.position.set(ix, 0.03, iz); m.renderOrder = 1; scene.add(m); const rg2 = new THREE.Mesh(new THREE.RingGeometry(ir - 0.25, ir, 40), new THREE.MeshBasicMaterial({ color: 0xd8f8ff, transparent: true, opacity: 0.45, side: THREE.DoubleSide, blending: THREE.AdditiveBlending, depthWrite: false })); rg2.rotation.x = -Math.PI / 2; rg2.position.set(ix, 0.05, iz); scene.add(rg2); }
+const onIce = (x, z) => { if (!TH.ice) return false; for (const [ix, iz, ir] of TH.ice) if (Math.hypot(x - ix, z - iz) < ir) return true; return false; };
 const BEACON = { list: [], all: -1, said: false };
 let hzKills = 0;
 function hazardHit(x, z, r, dmg) { if (NET.mode === 'client') return; for (const e of enemies) { if (e.dead) continue; if (Math.hypot(e.root.position.x - x, e.root.position.z - z) < r) { damageEnemy(e, dmg, false, e.root.position.clone().setY(1), true); if (e.dead) { hzKills++; state.score += 50; if (hzKills % 3 === 1) say('HAZARD KILL', 1.2, '+50 score'); } } } }
@@ -2008,7 +2015,8 @@ function stepPlayer(dt) {
   player.sprint = sprint > 1 && (f !== 0 || s !== 0);
   const sin = Math.sin(player.yaw), cos = Math.cos(player.yaw);
   const wish = new THREE.Vector3(-sin * f + cos * s, 0, -cos * f - sin * s); if (wish.lengthSq() > 0) wish.normalize().multiplyScalar(sp);
-  player.vel.x += (wish.x - player.vel.x) * Math.min(1, dt * 11); player.vel.z += (wish.z - player.vel.z) * Math.min(1, dt * 11);
+  FROST.on = TH.ice && player.onGround && onIce(player.pos.x, player.pos.z); const fr = FROST.on ? (wish.lengthSq() > 0 ? 1.7 : 0.45) : 11; player.vel.x += (wish.x - player.vel.x) * Math.min(1, dt * fr); player.vel.z += (wish.z - player.vel.z) * Math.min(1, dt * fr);
+  if (FROST.on) { FROST.ramT -= dt; const spd = Math.hypot(player.vel.x, player.vel.z); if (spd > 8.5 && FROST.ramT <= 0 && state.phase === 'play' && state.alive) { let hit = false; for (const e of enemies) if (!e.dead && Math.hypot(e.root.position.x - player.pos.x, e.root.position.z - player.pos.z) < 1.5) hit = true; if (hit) { FROST.ramT = 0.6; hazardHit(player.pos.x, player.pos.z, 1.5, 40); spark(player.pos.clone().setY(1), 0xbff0ff, 10, 5); sfx('hit', 0.6); say('ICE RAM', 0.8, '40 damage'); } } }
   if (keys[BINDS.jump] && player.onGround) { player.vel.y = 6.4; player.onGround = false; }
   player.vel.y -= (ZG.inZ(player.pos.x, player.pos.z) ? 6 : 18) * dt; player.pos.x += player.vel.x * dt; player.pos.z += player.vel.z * dt; player.pos.y += player.vel.y * dt;
   const _gy = 1.7 + (PADS.length || TH.plats ? platTop(player.pos.x, player.pos.z, player.pos.y - 1.7) : 0);
@@ -2842,7 +2850,7 @@ $('shareBtn').addEventListener('click', () => {
   if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(t).then(done, () => { window.prompt('Copy your result:', t); });
   else window.prompt('Copy your result:', t);
 });
-window.__game = { scene, BRO3D, STORM, TIDE, VENT, BEACON, landSlam, makeBro, BRO_STYLE, makeEnemy, enemies, damageEnemy, airDash, player, spark, dropPickup, DR, ZG, ACID, goalKill, makeLurk, lurkSeen, FL, SW, SD, LG, colliders, spawnEnemy, MEV, mevStart, deployables, bots: BOTS, spawnBot, deploy, damageEnemy, pauseGame, hurt, shareText, pvpScore, pvpDamage, pvpShot, pvpDown, pvpEnd, isPvp, hostBreak, healPulse, useAbility, CLS, STATS, weapons, camera, net: NET, state, enemies, player, fire, barrels, switchTo, setZoom, keys, startWave, openShop, pickups, save, settings, endGame, pauseGame, spawnEnemy,
+window.__game = { scene, FROST, BRO3D, STORM, TIDE, VENT, BEACON, landSlam, makeBro, BRO_STYLE, makeEnemy, enemies, damageEnemy, airDash, player, spark, dropPickup, DR, ZG, ACID, goalKill, makeLurk, lurkSeen, FL, SW, SD, LG, colliders, spawnEnemy, MEV, mevStart, deployables, bots: BOTS, spawnBot, deploy, damageEnemy, pauseGame, hurt, shareText, pvpScore, pvpDamage, pvpShot, pvpDown, pvpEnd, isPvp, hostBreak, healPulse, useAbility, CLS, STATS, weapons, camera, net: NET, state, enemies, player, fire, barrels, switchTo, setZoom, keys, startWave, openShop, pickups, save, settings, endGame, pauseGame, spawnEnemy,
   hurt, skipToWave(n) { enemies.splice(0).forEach((e) => { scene.remove(e.root); if (e.laser) scene.remove(e.laser); }); enemyMeshes.length = 0; state.wave = n - 1; state.toSpawn = 0; state.bossPending = false; state.waveClear = false; startWave(); },
   killAll() { enemies.filter((e) => !e.dead).forEach((e) => damageEnemy(e, 99999, false, e.root.position.clone().setY(1.2))); }, ghost: () => GHOST };
 
