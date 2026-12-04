@@ -1743,7 +1743,8 @@ const BINDS = window.__binds || {};
 for (const k in DEFAULT_BINDS) if (typeof BINDS[k] !== 'string') BINDS[k] = DEFAULT_BINDS[k];
 try { const b = JSON.parse(localStorage.getItem('nb10keys') || 'null'); if (b) for (const k in DEFAULT_BINDS) if (typeof b[k] === 'string') BINDS[k] = b[k]; } catch (e) {}
 window.__binds = BINDS; window.__defaultBinds = DEFAULT_BINDS;
-function airDash() { if (state.over || state.down || state.phase !== 'play' || player.onGround || player.dashed) return; player.dashed = true; player.dashT = 0.35; let dx = player.vel.x, dz = player.vel.z; const sp = Math.hypot(dx, dz); if (sp > 2) { dx /= sp; dz /= sp; } else { dx = -Math.sin(player.yaw); dz = -Math.cos(player.yaw); } player.vel.x = dx * 15; player.vel.z = dz * 15; player.vel.y = Math.max(player.vel.y, 2.5); sfx('powerup', 0.35); spark(new THREE.Vector3(player.pos.x, player.pos.y - 0.8, player.pos.z), 0xbff4ff, 8, 5); }
+function airDash() { if (state.over || state.down || state.phase !== 'play' || player.onGround || player.dashed) return; player.dashed = true; player.dashT = 0.35; let dx = player.vel.x, dz = player.vel.z; const sp = Math.hypot(dx, dz); if (sp > 2) { dx /= sp; dz /= sp; } else { dx = -Math.sin(player.yaw); dz = -Math.cos(player.yaw); } player.vel.x = dx * 15; player.vel.z = dz * 15; player.vel.y = Math.max(player.vel.y, 2.5); sfx('powerup', 0.35); spark(new THREE.Vector3(player.pos.x, player.pos.y - 0.8, player.pos.z), 0xbff4ff, 8, 5);
+  if (NET.mode !== 'client') { let hit = 0; for (const e of enemies) { if (e.dead) continue; const ex = e.root.position.x - player.pos.x, ez = e.root.position.z - player.pos.z, d = Math.hypot(ex, ez); if (d < 6 && d > 0.01 && (ex * dx + ez * dz) / d > 0.8) { damageEnemy(e, 45, false, e.root.position.clone().setY(1)); hit++; } } if (hit) say('DASH STRIKE', 0.8, 'x' + hit); } }
 addEventListener('keydown', (e) => {
   if (e.code === 'Escape') { pauseGame(); return; }
   if (e.code === BINDS.jump && !e.repeat) airDash();
@@ -1907,6 +1908,7 @@ function stepWeapon(dt) {
   player.lookDX *= Math.pow(0.001, dt); player.lookDY *= Math.pow(0.001, dt);
   const swayX = Math.max(-0.02, Math.min(0.02, -player.lookDX * 0.0006)), swayY = Math.max(-0.015, Math.min(0.015, player.lookDY * 0.0006));
   // sprint tilt
+  { if (player.dashT > 0 && settings.quality !== 'low') { const gs = new THREE.Sprite(new THREE.SpriteMaterial({ map: GLOWTEX, color: 0x7ff0ff, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, opacity: 0.7, fog: false })); gs.position.set(player.pos.x, player.pos.y - 0.4, player.pos.z); gs.scale.setScalar(0.8); scene.add(gs); fx.push({ m: gs, v: new THREE.Vector3(), life: 0.4, grav: 0, still: true, fadeT: 0.4, s0: 0.8 }); } const di = document.getElementById('dashI'); if (di) di.className = (!player.onGround && !player.dashed) ? 'on' : ''; }
   { player.dashT = Math.max(0, (player.dashT || 0) - dt); const sv = document.getElementById('spd'); if (sv) sv.style.opacity = player.dashT > 0 ? 0.9 : player.sprint ? 0.28 : 0; }
   const tilt = player.sprint ? 0.3 : 0;
   weaponRoot.rotation.z += (tilt - weaponRoot.rotation.z) * Math.min(1, dt * 8);
@@ -2651,7 +2653,7 @@ $('shareBtn').addEventListener('click', () => {
   if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(t).then(done, () => { window.prompt('Copy your result:', t); });
   else window.prompt('Copy your result:', t);
 });
-window.__game = { airDash, player, spark, dropPickup, DR, ZG, ACID, goalKill, makeLurk, lurkSeen, FL, SW, SD, LG, colliders, spawnEnemy, MEV, mevStart, deployables, bots: BOTS, spawnBot, deploy, damageEnemy, pauseGame, hurt, shareText, pvpScore, pvpDamage, pvpShot, pvpDown, pvpEnd, isPvp, hostBreak, healPulse, useAbility, CLS, STATS, weapons, camera, net: NET, state, enemies, player, fire, barrels, switchTo, setZoom, keys, startWave, openShop, pickups, save, settings, endGame, pauseGame, spawnEnemy,
+window.__game = { enemies, damageEnemy, airDash, player, spark, dropPickup, DR, ZG, ACID, goalKill, makeLurk, lurkSeen, FL, SW, SD, LG, colliders, spawnEnemy, MEV, mevStart, deployables, bots: BOTS, spawnBot, deploy, damageEnemy, pauseGame, hurt, shareText, pvpScore, pvpDamage, pvpShot, pvpDown, pvpEnd, isPvp, hostBreak, healPulse, useAbility, CLS, STATS, weapons, camera, net: NET, state, enemies, player, fire, barrels, switchTo, setZoom, keys, startWave, openShop, pickups, save, settings, endGame, pauseGame, spawnEnemy,
   hurt, skipToWave(n) { enemies.splice(0).forEach((e) => { scene.remove(e.root); if (e.laser) scene.remove(e.laser); }); enemyMeshes.length = 0; state.wave = n - 1; state.toSpawn = 0; state.bossPending = false; state.waveClear = false; startWave(); },
   killAll() { enemies.filter((e) => !e.dead).forEach((e) => damageEnemy(e, 99999, false, e.root.position.clone().setY(1.2))); }, ghost: () => GHOST };
 
