@@ -1527,6 +1527,7 @@ function dropPickup(pos, kind, val = 0, id = 0, exact = false) {
   if (exact) m.position.set(pos.x, 0.8, pos.z); else m.position.set(pos.x + (Math.random() - 0.5) * 1.4, 0.8, pos.z + (Math.random() - 0.5) * 1.4);
   if (!coin) { const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: glowTex, color: col, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, opacity: 0.8 })); sp.scale.set(1.6, 1.6, 1); m.add(sp); }
   const grp = new THREE.Group(); grp.add(m); grp.position.copy(m.position); m.position.set(0, 0, 0); scene.add(grp);
+  { const gr = new THREE.Mesh(new THREE.RingGeometry(0.42, 0.55, 24), new THREE.MeshBasicMaterial({ color: col, transparent: true, opacity: 0.55, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide })); gr.rotation.x = -Math.PI / 2; gr.position.y = -0.74; grp.add(gr); }
   if (!coin && kind !== 'health' && kind !== 'armor' && kind !== 'ammo') { const pil = new THREE.Mesh(new THREE.CylinderGeometry(0.07, 0.07, 9, 6, 1, true), new THREE.MeshBasicMaterial({ color: col, transparent: true, opacity: 0.28, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide })); pil.position.y = 3.8; grp.add(pil); }
   pickups.push({ id: id || NET.nextId++, m: grp, inner: m, kind, val, t: 0, life: coin ? 30 : 26, coin });
 }
@@ -1589,7 +1590,7 @@ function updateHud() {
   { const cb = $('corebar'); if (cb) { const on = isDefense(); cb.style.display = on ? 'block' : 'none'; if (on) { cb.querySelector('.bar i').style.width = Math.max(0, state.coreHp / state.coreMax * 100) + '%'; cb.querySelector('.sm').textContent = 'CORE ' + Math.max(0, Math.ceil(state.coreHp)) + ' / ' + state.coreMax; } } }
   $('hpbar').classList.toggle('low', state.hp < state.maxHp * 0.35); document.body.classList.toggle('lowhp', state.hp > 0 && state.hp < state.maxHp * 0.3 && state.phase === 'play');
 }
-function hitMarker(head, kill) { const h = $('hit'); h.style.transform = kill ? 'scale(1.7)' : ''; if (kill) { h.style.borderColor = '#ffffff'; h.style.opacity = 1; hitT = 0.28; return; } h.style.opacity = 1; h.style.borderColor = head ? '#ffd23f' : '#ff4d4d'; hitT = 0.15; }
+function hitMarker(head, kill) { const h = $('hit'); h.style.transform = kill ? 'scale(1.7)' : ''; if (kill) { h.style.borderColor = head ? '#ffd23f' : '#ffffff'; h.style.transform = 'scale(1.7) rotate(45deg)'; h.style.borderRadius = '4px'; h.style.opacity = 1; hitT = 0.28; return; } h.style.borderRadius = '50%'; h.style.opacity = 1; h.style.borderColor = head ? '#ffd23f' : '#ff4d4d'; hitT = 0.15; }
 const _v = new THREE.Vector3();
 function floatText(point, text, cls = '') {
   const layer = $('fl'); if (layer.childElementCount > 14) return;
@@ -1971,6 +1972,7 @@ const KR = { list: [] };
 function killRing(e, head) { if (settings.fx === false) return; try { const big = e.type === 'boss' ? 2.2 : e.elite ? 1.4 : 1; const wc = { minigun: 0xff9a40, magnum: 0xffe060, rail: 0xff3a8a, smg: 0xa0e0ff, bow: 0x40e8ff, arc: 0xb05aff, flame: 0xff6a20 }[state.cur]; const col = head ? 0xffd23f : (wc || 0xffffff); const m = new THREE.Mesh(new THREE.RingGeometry(0.85, 1, 28), new THREE.MeshBasicMaterial({ color: col, transparent: true, opacity: 0.9, side: THREE.DoubleSide, blending: THREE.AdditiveBlending, depthWrite: false, fog: false })); m.position.copy(e.root.position); m.position.y += 0.9; m.lookAt(camera.getWorldPosition(new THREE.Vector3())); scene.add(m); KR.list.push({ m, t: 0, big }); } catch (er) {} }
 function onKill(e, head) {
   killRing(e, head);
+  if (NET.mode !== 'client' && !isPvp()) { if (head) { state.hsRun = (state.hsRun || 0) + 1; if (state.hsRun === 3) { state.hsRun = 0; state.coins += 40; const a = state.ammo[state.cur]; if (a && WEAPONS[state.cur].mag < 900) a.mag = effMag(state.cur); say('HEAD HUNTER', 1.4, '+40 coins, mag refilled'); sfx('powerup', 0.6); updateHud(); } } else state.hsRun = 0; }
   if (head && NET.mode !== 'client' && !isPvp() && Math.random() < 0.25) { for (let i = 0; i < 3; i++) dropPickup(e.root.position, 'coin', 6); floatText(e.root.position.clone().setY(2.4), 'HEADSHOT BOUNTY', 'c'); }
   if (e.bro && !isPvp()) { state.coins += 50; say('LITTLE BRO DOWN', 1.2, '+50 coins'); }
   if (e.type === 'boss' && NET.mode !== 'client' && !isPvp()) { state.hp = Math.min(state.maxHp, state.hp + 40); const bp = e.root.position; dropPickup(bp, 'orb'); for (let i = 0; i < 6; i++) dropPickup(bp, 'coin', 20); spark(bp.clone().setY(1), 0xffd23f, 40, 9); toast('BOSS DOWN: +40 health, shield orb, coin shower'); }
@@ -1983,6 +1985,7 @@ function onKill(e, head) {
   floatText(e.root.position.clone().setY(2.2 * e.scale), '+' + pts + (comboMult() > 1 ? ' x' + comboMult() : ''), 'k'); if (state.combo > 1 && state.combo % 3 === 0) sfx('combo');
   { const SK = { 3: ['TRIPLE', 0, 'ui'], 7: ['RAMPAGE', 0, 'powerup'], 20: ['UNSTOPPABLE', 30, 'wave'], 30: ['GODLIKE', 60, 'boss'], 40: ['LEGEND', 100, 'boss'] }[state.combo]; if (SK && !isPvp()) { if (SK[1]) { state.coins += SK[1]; } say(SK[0], 1.2, SK[1] ? '+' + SK[1] + ' coins' : 'x' + state.combo + ' streak'); sfx(SK[2], 0.6); } }
   if (state.combo === 5) { state.hp = Math.min(state.maxHp, state.hp + 25); say('STREAK x5', 1.4, '+25 health'); sfx('powerup', 0.6); }
+  else if (state.combo === 25 && !isPvp()) { state.armor = Math.min(state.maxArmor || 100, (state.armor || 0) + 50); say('IRON WILL', 1.6, '+50 armor'); sfx('powerup', 0.7); }
   else if (state.combo === 10) { ORDER.forEach((k) => { if (state.unlocked[k]) { state.ammo[k].res += Math.ceil(WEAPONS[k].res * 0.3); } }); say('STREAK x10', 1.4, '+ammo'); sfx('powerup', 0.7); }
   else if (state.combo === 15) { say('STREAK x15', 1.6, 'AIRSTRIKE'); sfx('boss', 0.6); enemies.forEach((o, i) => { if (o.dead || o === e) return; const sx = o.root.position.x, sz = o.root.position.z; setTimeout(() => { if (state.over) return; mevBlast({ x: sx, z: sz }); }, 300 + i * 150); }); }
   dropLoot(e); if (e.type === 'boss') { say('BOSS DEFEATED', 2.6, 'Big coin drop'); sfx('win', 0.8); if (NET.mode === 'solo') { state.slowT = 1.3; player.shake = Math.max(player.shake, 0.5); } }
