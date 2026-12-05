@@ -292,7 +292,7 @@ const MAPS = {
 
   maze: { name: 'Pinwheel Maze', desc: 'Four rotating wall arms form a pinwheel maze around a crate in the middle. No hazards: use the corners to break line of sight and force enemies to come around the arms.', R: 42, stars: true, floorBase: '#2f4a52', floorTint: [0.8, 1.1, 1.2], wallTint: [0.8, 1.2, 1.1], cloudRGB: '24,14,44', cloudLit: '255,226,120', fog: [0x1a1428, 30, 160], sky: [[0, '#0a0818'], [0.42, '#1c1440'], [0.62, '#8fb0d8'], [0.74, '#ffd0a0'], [0.78, '#181224'], [1, '#080610']], sunXY: [540, 330], sunRGB: '255,230,120', hemi: [0xb8a0e8, 0x14101e, 0.9], sunL: [0xffe890, 1.8, [-30, 40, -26]], lamp: 0x70ffe0, neon: [0x60ffe0, 0x40c8ff, 0x60ffe0, 0x40c8ff], dustCol: 0x90ffe8, dustSize: 0.08,
     crates: [[0, 0, 2.4], [-26, -26, 1.8], [26, 26, 1.8]],
-    walls: [[-6, -10, 12, 1.4, 3], [10, -6, 1.4, 12, 3], [6, 10, 12, 1.4, 3], [-10, 6, 1.4, 12, 3], [-12, -22, 16, 1.4, 3], [22, -12, 1.4, 16, 3], [12, 22, 16, 1.4, 3], [-22, 12, 1.4, 16, 3], [0, -16, 1.4, 5, 3], [0, 16, 1.4, 5, 3], [-16, 0, 5, 1.4, 3], [16, 0, 5, 1.4, 3]], pillars: [],
+    walls: [[-4, -10, 16, 1.4, 3], [10, -4, 1.4, 16, 3], [4, 10, 16, 1.4, 3], [-10, 4, 1.4, 16, 3], [-12, -22, 16, 1.4, 3], [22, -12, 1.4, 16, 3], [12, 22, 16, 1.4, 3], [-22, 12, 1.4, 16, 3], [0, -16, 1.4, 5, 3], [0, 16, 1.4, 5, 3], [-16, 0, 5, 1.4, 3], [16, 0, 5, 1.4, 3]], pillars: [],
     bags: [], lamps: [[-30, -30], [30, -30], [-30, 30], [30, 30]], barrels: [[-16, 0], [16, 0]], pits: [] },
   colonnade: { name: 'Colonnade', desc: 'A marble hall packed with 30 tall columns in three rings. No hazards, just cover: columns block bullets, so you can hide, peek and flank. Enemies funnel between the columns.', R: 48, stars: true, floorBase: '#8a7f6a', floorTint: [1.2, 1.15, 1.0], wallTint: [1.0, 0.95, 1.3], cloudRGB: '24,14,44', cloudLit: '255,226,120', fog: [0x1a1428, 30, 160], sky: [[0, '#0a0818'], [0.42, '#1c1440'], [0.62, '#8fb0d8'], [0.74, '#ffd0a0'], [0.78, '#181224'], [1, '#080610']], sunXY: [540, 330], sunRGB: '255,230,120', hemi: [0xb8a0e8, 0x14101e, 0.9], sunL: [0xffe890, 1.8, [-30, 40, -26]], lamp: 0xffe070, neon: [0xffe2a0, 0xffc860, 0xffe2a0, 0xffc860], dustCol: 0xffe8a0, dustSize: 0.08,
     crates: [[0, 0, 2.4], [-6, 6, 1.8], [6, -6, 1.8]],
@@ -2039,13 +2039,13 @@ function stepEnemies(dt) {
     } else if (e.type === 'berserk') {
       // melee brawler: at half health it enrages, 1.8x faster and hits harder
       if (!state._bersW) { state._bersW = 1; say('BERSERKER', 1.4, 'Enrages at half health: much faster, hits harder'); }
-      if (!e.enr && e.hp <= e.maxHp * 0.5 && NET.mode !== 'client') { e.enr = 1; spark(p.clone().setY(1.4 * e.scale), 0xff4a3a, 20, 6); floatText(p.clone().setY(3.2 * e.scale), 'ENRAGED!', 'k'); sfx('shieldbreak', 0.5); }
+      if (!e.enr && e.hp <= e.maxHp * 0.5 && NET.mode !== 'client') { e.enr = 1; spark(p.clone().setY(1.4 * e.scale), 0xff4a3a, 20, 6); floatText(p.clone().setY(3.2 * e.scale), 'ENRAGED!', 'k'); if (dist < 22) player.shake = Math.max(player.shake || 0, 0.35); sfx('shieldbreak', 0.5); }
       if (e.enr && e.flash <= 0) e.mat.emissive.setHex(Math.floor(e.t * 10) % 2 ? 0x6a0a0a : 0x2a0000);
       const bspd = e.speed * (e.enr ? 1.8 : 1); let mx = 0, mz = 0;
       if (dist > 1.8) { mx = fxn; mz = fzn; }
       const ml = Math.hypot(mx, mz); if (ml > 0.05) { p.x += (mx / ml) * bspd * dt; p.z += (mz / ml) * bspd * dt; collide(p, e.radius, 0); moving = true; }
       if (e.meleeT === undefined) e.meleeT = 0.6;
-      e.meleeT -= dt; if (e.meleeT <= 0 && dist < 2.4 && NET.mode !== 'client') { e.meleeT = e.enr ? 0.7 : 1.1; hurt(e.enr ? 26 : 16, p.clone()); spark(p.clone().setY(1.4 * e.scale), 0xff6a3a, 10, 5); { const ka = Math.atan2(player.pos.z - p.z, player.pos.x - p.x), kf = e.enr ? 11 : 7; player.vel.x += Math.cos(ka) * kf; player.vel.z += Math.sin(ka) * kf; } }
+      e.meleeT -= dt; if (e.meleeT <= 0 && dist < 2.4 && NET.mode !== 'client') { e.meleeT = e.enr ? 0.7 : 1.1; hurt(e.enr ? 26 : 16, p.clone()); spark(p.clone().setY(1.4 * e.scale), 0xff6a3a, 10, 5); player.shake = Math.max(player.shake || 0, e.enr ? 0.3 : 0.18); { const ka = Math.atan2(player.pos.z - p.z, player.pos.x - p.x), kf = e.enr ? 11 : 7; player.vel.x += Math.cos(ka) * kf; player.vel.z += Math.sin(ka) * kf; } }
     } else if (e.type === 'weaver') {
       // skirmisher: never stops, weaves side to side and fires snapshots on the move
       if (!state._weavW) { state._weavW = 1; say('WEAVER', 1.2, 'Fast skirmishers - they shoot on the move'); }
