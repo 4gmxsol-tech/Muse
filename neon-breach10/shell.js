@@ -468,3 +468,10 @@ html body.touch #netChip[id]{position:fixed;left:50%;right:auto;top:auto;bottom:
     document.head.appendChild(st);
   }
 }
+
+// ---- v12e59: buff chip position ----
+{
+  const st = document.createElement('style'); st.id = 'buffCss';
+  st.textContent = `#buffChip{display:none;position:fixed;left:50%;transform:translateX(-50%);top:calc(64px + env(safe-area-inset-top));z-index:56;pointer-events:none;font:800 11px/1.2 system-ui,sans-serif;letter-spacing:.06em;padding:4px 10px;border-radius:12px;background:rgba(15,12,24,.72);border:1px solid #9aa8ff;color:#e6e9ff;white-space:nowrap}body.menuopen #buffChip{display:none!important}@media (orientation:portrait){#buffChip{top:calc(112px + env(safe-area-inset-top))}}`;
+  document.head.appendChild(st);
+}
