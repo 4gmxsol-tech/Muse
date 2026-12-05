@@ -2170,6 +2170,7 @@ function dropLoot(e) {
   const T = e.T, pos = e.root.position; let coins = Math.round(T.coin * diff().coin * (e.elite ? 3 : 1) * (e.bigBro ? 3 : 1));
   const n = e.type === 'boss' ? 10 : e.type === 'heavy' ? 3 : 2; for (let i = 0; i < n; i++) { const v = Math.max(1, Math.round(coins / (n - i))); coins -= v; dropPickup(pos, 'coin', v); }
   const lowHp = state.hp < state.maxHp * 0.4; const drops = e.type === 'boss' ? 3 : (Math.random() < 0.6 ? 1 : 0) + (Math.random() < 0.15 ? 1 : 0); if (lowHp && !isPvp() && Math.random() < 0.45) dropPickup(pos, 'health');
+  if (e.type === 'mender' && !isPvp()) dropPickup({ x: pos.x + 0.7, z: pos.z }, 'health');
   if (e.type === 'berserk' && !isPvp()) { if (e.enr) ACHX.bersE = 1; ACHX.bersN = (state._bersN = (state._bersN || 0) + 1); dropPickup({ x: pos.x + 0.7, z: pos.z }, 'health'); if (e.enr) dropPickup({ x: pos.x - 0.7, z: pos.z }, 'armor'); }
   if (e.type !== 'boss' && Math.random() < 0.07) dropPickup(pos, Math.random() < 0.5 ? 'rage' : 'haste');
   if (!isPvp() && (e.type === 'boss' || Math.random() < 0.035)) dropPickup(pos, ['nuke', 'magnet', 'surge', 'emp', 'od', 'ct'][Math.floor(Math.random() * 6)]);
@@ -2248,7 +2249,7 @@ function drawRadar() {
   if (SD.grp.visible) { let [a, b] = tr(SD.x, SD.z); const d = Math.hypot(a - c, b - c), lim = c - 7; if (d > lim) { a = c + (a - c) / d * lim; b = c + (b - c) / d * lim; } rg.fillStyle = '#39ff7a'; rg.strokeStyle = '#ffffff'; rg.lineWidth = 1; rg.beginPath(); rg.rect(a - 4, b - 4, 8, 8); rg.fill(); rg.stroke(); }
   enemies.forEach((e) => {
     if (e.dead) return; if (e.type === 'stalker' && e.cloaked !== false) return; let [a, b] = tr(e.root.position.x, e.root.position.z); const d = Math.hypot(a - c, b - c), lim = c - 7; if (d > lim) { a = c + (a - c) / d * lim; b = c + (b - c) / d * lim; }
-    rg.fillStyle = e.type === 'boss' ? '#ff4fd8' : e.type === 'heavy' ? '#ff3d3d' : e.type === 'scout' ? '#7cff6b' : e.type === 'drone' ? '#b69cff' : e.type === 'hexer' ? '#d060ff' : e.type === 'jammer' ? '#3dffe0' : e.type === 'berserk' ? (e.enr ? '#ff2a1a' : '#ff6a4a') : e.type === 'burrower' ? '#c89a50' : '#ff9a4a'; rg.beginPath(); rg.arc(a, b, e.type === 'boss' ? 5 : (e.type === 'berserk' && e.enr) ? 4.6 : 3.2, 0, 7); rg.fill();
+    rg.fillStyle = e.type === 'boss' ? '#ff4fd8' : e.type === 'heavy' ? '#ff3d3d' : e.type === 'scout' ? '#7cff6b' : e.type === 'drone' ? '#b69cff' : e.type === 'hexer' ? '#d060ff' : e.type === 'jammer' ? '#3dffe0' : e.type === 'berserk' ? (e.enr ? '#ff2a1a' : '#ff6a4a') : e.type === 'mender' ? '#6aff9a' : e.type === 'burrower' ? '#c89a50' : '#ff9a4a'; rg.beginPath(); rg.arc(a, b, e.type === 'boss' ? 5 : (e.type === 'berserk' && e.enr) ? 4.6 : 3.2, 0, 7); rg.fill();
   });
   if (NET.mode !== 'solo') for (const pl of NET.players.values()) { if (pl.pid === NET.pid) continue; let [a, b] = tr(pl.pos.x, pl.pos.z); const d = Math.hypot(a - c, b - c), lim = c - 7; if (d > lim) { a = c + (a - c) / d * lim; b = c + (b - c) / d * lim; } rg.fillStyle = isPvp() ? '#ff5e62' : '#4fd1ff'; rg.strokeStyle = '#fff'; rg.lineWidth = 1.5; rg.beginPath(); rg.rect(a - 3.5, b - 3.5, 7, 7); rg.fill(); rg.stroke(); }
   { const now = performance.now(); for (let i = pings.length - 1; i >= 0; i--) { const pg = pings[i], age = (now - pg.t) / 1000; if (age > 7) { scene.remove(pg.m); pings.splice(i, 1); continue; } pg.m.children[0].material.opacity = 0.9 * Math.min(1, (7 - age) / 1.5); pg.m.scale.setScalar(1 + 0.15 * Math.sin(age * 6));
@@ -2811,6 +2812,7 @@ function damageEnemy(e, dmg, head, point, quiet) {
   if (e.dead) return;
   if (e.under && dmg < 9000) return;
   if (dmg < 9000 && NET.mode !== 'client' && ((e.type === 'charger' && e.chgS === 'dazed') || (e.type === 'ravager' && e.ravS === 'land'))) dmg *= e.type === 'charger' ? 1.3 : 1.25;
+  if (e.type === 'mender' && head && dmg < 9000 && NET.mode !== 'client' && e.healT !== undefined) { e.healT += 1.5; floatText(e.root.position.clone().setY(2.4), 'HEAL DELAYED', 'k'); }
   if (e.type === 'berserk' && dmg < 9000 && NET.mode !== 'client') { if (e.enr) dmg *= 1.2; if (head && e.meleeT !== undefined) e.meleeT = Math.max(e.meleeT, 0) + 0.45; }
   if (e.markT > 0 && dmg < 9000) dmg *= (state.skills && state.skills.ranger_bonus) ? 1.45 : 1.3;
   if (NET.mode === 'client') { e.flash = 0.12; spark(point, 0xff7a3d, head ? 9 : 5, 4); hitMarker(head); sfx(head ? 'headshot' : 'hit', 0.6); if (dmg < 9000) floatText(point, Math.round(dmg) + (head ? '!' : ''), head ? 'h' : ''); netSend({ t: 'hit', id: e.id, d: Math.round(dmg), h: head ? 1 : 0 }); return; }
