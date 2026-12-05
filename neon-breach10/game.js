@@ -1092,7 +1092,7 @@ function sfx(kind, vol = 1) {
 }
 
 
-document.addEventListener('click', (e) => { if (e.target.closest && e.target.closest('.btn,.chip,.mapc,.item,summary')) { audioInit(); if (AC) sfx('ui', 0.5); } }, true);
+document.addEventListener('click', (e) => { if (e.target.closest && e.target.closest('.btn,.chip,.mapc,.item,summary,.nv,#menuTools button')) { audioInit(); if (AC) sfx('ui', 0.5); } }, true);
 // ---------- procedural music (step sequencer) ----------
 const MUS = { step: 0, next: 0, run: false };
 const ROOTS = [55, 43.65, 65.41, 49];
@@ -2902,7 +2902,7 @@ function shareText() {
 function showMenu(title, text, btn, fresh) {
   { const _mp = document.getElementById('mutPill'); if (_mp) _mp.style.display = 'none'; const _mi = document.getElementById('musInd'); if (_mi) _mi.classList.remove('on', 'boss'); } $('mp').style.display = (fresh && NET.mode === 'solo') ? 'block' : 'none'; $('mTitle').textContent = title; $('play').style.display = ''; $('mText').innerHTML = text; $('mText').classList.toggle('res', !!state.over); $('play').innerHTML = I('play') + '<span class="t"> ' + ((NET.mode !== 'solo' && state.over) ? 'BACK TO LOBBY' : btn) + '</span>'; $('shareBtn').style.display = state.over ? '' : 'none'; $('watchBtn').style.display = (state.over && save.meta.replay) ? '' : 'none'; $('copyRpBtn').style.display = (state.over && save.meta.replay) ? '' : 'none'; $('loadRpBtn').style.display = (!state.over) ? '' : 'none'; $('bestBtn').style.display = (save.meta.bestGhost && save.meta.bestGhost[MAP + '|' + gameMode()]) ? '' : 'none'; $('diffRow').style.display = fresh ? 'block' : 'none';
   $('abBtn').style.display = 'none'; $('revP').style.display = 'none'; $('revBtn').style.display = 'none';
-  renderMeta(); $('mStats').textContent = 'High score ' + save.hi + '  |  Best wave ' + save.bestWave + '  |  Total kills ' + save.kills + '  |  Games ' + save.games + '  |  Wins ' + save.wins;
+  renderMeta(); $('mStats').textContent = 'HIGH ' + save.hi + ' · WAVE ' + save.bestWave + ' · KILLS ' + save.kills + ' · GAMES ' + save.games + ' · WINS ' + save.wins;
   document.querySelectorAll('#diffRow .chip').forEach((b) => b.classList.toggle('on', b.dataset.d === settings.diff)); $('mapRow').style.display = (fresh && NET.mode === 'solo') ? 'block' : 'none'; $('menu').style.display = 'grid';
 }
 function endGame(win) {
