@@ -3341,6 +3341,9 @@ function netTo(pid, m) { const c = NET.conns.get(pid); if (c && c.open) { try { 
 function spawnX() { return NET.mode === 'solo' ? 0 : ((NET.pid % 8) - 3.5) * 3; }
 function spawnZ(pid) { return 22 - Math.floor(pid / 8) * 3; }
 function mpStatus(t) { $('mpStatus').textContent = t; }
+// invite links must be public web addresses: inside the Android app the page origin is localhost, which no friend can open
+const LIVE_BASE = 'https://4gmxsol-tech.github.io/Muse/neon-breach10/';
+function roomBase() { const o = location, pub = /^https?:$/.test(o.protocol) && !/^(localhost|127\.|0\.0\.0\.0|\[::1\]|10\.|192\.168\.|172\.(1[6-9]|2\d|3[01])\.)/.test(o.hostname); return pub ? o.origin + o.pathname : LIVE_BASE; }
 function genCode() { const A = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789'; let s = ''; for (let i = 0; i < 5; i++) s += A[Math.floor(Math.random() * A.length)]; return s; }
 function myName() { const n = ($('nick').value || '').trim().slice(0, 12) || 'Player'; try { localStorage.setItem('nb5name', n); } catch (e) {} return n; }
 function refreshLobby() {
@@ -3349,7 +3352,7 @@ function refreshLobby() {
   $('plist').innerHTML = 'Players (' + names.length + '/' + MAXP + '): ' + names.map((n) => '<b>' + n.replace(/[<>&]/g, '') + '</b>').join(', ');
   if (NET.mode === 'host') $('play').textContent = 'START CO-OP GAME (' + names.length + ' player' + (names.length > 1 ? 's' : '') + ')';
 }
-function lobbyShow() { $('mp').open = true; $('lobby').style.display = 'block'; $('roomCode').textContent = NET.room; const link = location.origin + location.pathname + '?room=' + NET.room + '&map=' + MAP; $('roomLink').value = link; $('mpBtns').style.display = 'none'; $('mapRow').style.display = 'none'; $('diffRow').style.display = NET.mode === 'host' ? 'block' : 'none'; refreshLobby(); }
+function lobbyShow() { $('mp').open = true; $('lobby').style.display = 'block'; $('roomCode').textContent = NET.room; const link = roomBase() + '?room=' + NET.room + '&map=' + MAP; $('roomLink').value = link; $('mpBtns').style.display = 'none'; $('mapRow').style.display = 'none'; $('diffRow').style.display = NET.mode === 'host' ? 'block' : 'none'; refreshLobby(); }
 
 // =====================================================================
 // VOICE CHAT (WebRTC audio mesh between humans; signalling goes through the game channel)
@@ -3648,7 +3651,7 @@ function hostCreate() {
   const code = genCode(); let opened = false;
   const openLobby = () => { if (opened) return; opened = true; NET.mode = 'host'; NET.room = code; NET.pid = 0; lobbyShow(); relayUiShow(); };
   const tryPeer = (n) => {
-    const peer = new Peer('nbr7-' + code, { config: ICE }); NET.peer = peer;
+    const peer = new Peer('nbr7-' + code, { config: VICE }); NET.peer = peer;
     peer.on('open', () => { relayUi.direct = 'ok'; if (!opened) openLobby(); relayUiShow(); });
     peer.on('connection', hostAccept);
     peer.on('error', (err) => { if (err.type === 'unavailable-id' && n < 3) { try { peer.destroy(); } catch (e) {} tryPeer(n + 1); } else { relayUi.direct = 'unavailable (' + err.type + ')'; relayUiShow(); } });
@@ -3773,12 +3776,12 @@ function joinRoom(code) {
     const c = new RConn((m) => mq.publish('nb7/' + code + '/h', JSON.stringify({ c: cid, m }))); c.open = true; c.on('close', onClose);
     c.send({ t: 'hi', name: NET.name, cls: settings.cls, col: colHex(settings.col) }); const hi = setInterval(() => { if (!got) c.send({ t: 'hi', name: NET.name, cls: settings.cls, col: colHex(settings.col) }); }, 1500);
     const pg = setInterval(() => { c.send({ t: 'ping' }); if (got && performance.now() - last > 45000 && c.open) { c.open = false; clearInterval(pg); onClose(); } }, 2000);
-    setTimeout(() => { if (!got) { clearInterval(hi); clearInterval(pg); c.open = false; try { mq.close(); } catch (e) {} NET.hostConn = null; NET.joining = false; NET.mode = 'solo'; mpStatus('Room ' + code + ' not found or the host is offline. Check the code and press Join to retry.'); } }, 9000);
+    setTimeout(() => { if (!got) { clearInterval(hi); clearInterval(pg); c.open = false; try { mq.close(); } catch (e) {} NET.hostConn = null; NET.joining = false; NET.mode = 'solo'; mpStatus('Room ' + code + ' not found or the host is offline (relay servers reached: ' + live.length + '/' + BROKERS.length + '). Check the code, make sure the host still has the lobby open, and press Join to retry.'); } }, 20000);
     finishOk(c, 'relay'); mpStatus('Relay connected. Contacting host...');
   };
   mpStatus('Connecting to room ' + code + ' directly...');
   let settled = false, peer; const fallback = (why) => { if (settled) return; settled = true; try { peer && peer.destroy(); } catch (e) {} NET.peer = null; relay(why); };
-  try { peer = new Peer({ config: ICE }); } catch (e) { fallback('Direct connection unavailable.'); return; }
+  try { peer = new Peer({ config: VICE }); } catch (e) { fallback('Direct connection unavailable.'); return; }
   NET.peer = peer;
   peer.on('error', (err) => fallback(err.type === 'peer-unavailable' ? 'Not found on direct network.' : 'Direct connection failed (' + err.type + ').'));
   const gto = setTimeout(() => fallback('Direct connection is slow or blocked.'), 9000);
@@ -4030,7 +4033,7 @@ function updateTeamHud() {
 setInterval(updateTeamHud, 300);
 // ---------- UI wiring ----------
 try { $('nick').value = localStorage.getItem('nb5name') || ''; } catch (e) {}
-{ const q = new URLSearchParams(location.search).get('room'); if (q) { $('roomIn').value = q.toUpperCase().slice(0, 5); $('mp').open = true; mpStatus('Room ' + q.toUpperCase() + ': enter a name and press Join.'); } }
+{ const q = new URLSearchParams(location.search).get('room'); if (q) { $('roomIn').value = q.toUpperCase().slice(0, 5); $('mp').open = true; mpStatus('Room ' + q.toUpperCase() + ': joining automatically...'); if (q.trim().length >= 4) setTimeout(() => { if (!NET.joining && NET.mode === 'solo' && !state.over) $('mpJoin').click(); }, 1500); } }
 $('mpHost').addEventListener('click', hostCreate);
 $('mpJoin').addEventListener('click', () => joinRoom($('roomIn').value));
 $('copyLink').addEventListener('click', () => { const l = $('roomLink'); l.select(); try { navigator.clipboard.writeText(l.value); } catch (e) { document.execCommand('copy'); } $('copyLink').textContent = 'Copied'; });
