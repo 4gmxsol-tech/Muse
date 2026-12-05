@@ -589,7 +589,8 @@ TH.crates.forEach(([x, z, w]) => addBox(x, z, w, w, w, crateMat));
 // containers / walls
 TH.walls.forEach(([x, z, w, d, h]) => addBox(x, z, w, d, h, contMat));
 // pillars
-TH.pillars.forEach(([x, z, h]) => addBox(x, z, 1.6, 1.6, h, metalMat));
+const marbleMat = new THREE.MeshStandardMaterial({ color: 0xf2e6c8, roughness: 0.35, metalness: 0.05, emissive: 0x3a2a10, emissiveIntensity: 0.5 }), marbleBase = new THREE.MeshStandardMaterial({ color: 0xb8923c, roughness: 0.4, metalness: 0.3, emissive: 0x4a3410, emissiveIntensity: 0.6 });
+TH.pillars.forEach(([x, z, h]) => { if (MAP === 'colonnade') { addBox(x, z, 1.6, 1.6, h, marbleMat); addBox(x, z, 2.3, 2.3, 0.7, marbleBase); addBox(x, z, 2.3, 2.3, 0.5, marbleBase).position.y += h - 0.5; } else addBox(x, z, 1.6, 1.6, h, metalMat); });
 // sandbag lines
 function sandbags(x, z, n, rot) {
   for (let i = 0; i < n; i++) for (let r = 0; r < 2; r++) {
