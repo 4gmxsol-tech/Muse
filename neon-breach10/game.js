@@ -943,6 +943,7 @@ function sfx(kind, vol = 1) {
   else if (kind === 'lose') { tone(330, 70, 1.1, 0.6, 'sawtooth'); noise(0.8, 900, 80, 0.5); }
   else if (kind === 'win') { [523, 659, 784, 1047].forEach((f, i) => tone(f, f * 1.01, 0.35, 0.45, 'triangle', i * 0.16)); }
   else if (kind === 'combo') tone(700, 1000, 0.07, 0.25, 'square');
+  else if (kind === 'phase') { tone(400, 100, 0.7, 0.5, 'sawtooth'); tone(600, 150, 0.5, 0.3, 'square', 0.08); noise(0.7, 2500, 200, 0.4); }
 
 }
 
@@ -962,7 +963,7 @@ function musNoise(t, dur, gain, hp) {
 }
 function musicTick() {
   if (!AC || !MUS.run || AC.state !== 'running') return;
-  const boss = state.wave > 0 && state.wave % 5 === 0, bpm = boss ? 142 : 112, eighth = 30 / bpm;
+  const bossE = enemies.find((o) => o.type === 'boss' && !o.dead); const boss = !!bossE || (state.wave > 0 && isBossWave(state.wave)); const ph = bossE ? (bossE.chanT ? 3 : (bossE.phase2 || bossE.enraged) ? 2 : bossE.warn2 ? 1 : 0) : 0; const low = state.alive && state.hp < state.maxHp * 0.3; const bpm = ph === 3 ? 168 : boss ? (ph >= 1 ? 152 : 142) : 112, eighth = 30 / bpm;
   if (MUS.next < AC.currentTime) MUS.next = AC.currentTime + 0.05;
   while (MUS.next < AC.currentTime + 0.3) {
     const s = MUS.step, t = MUS.next, bar = Math.floor(s / 8) % 4, pos = s % 8, root = ROOTS[bar] * (MAP === 'foundry' ? 0.84 : MAP === 'dunes' ? 1.12 : MAP === 'neon' ? 1.2 : MAP === 'glacier' ? 0.94 : 1);
@@ -975,6 +976,15 @@ function musicTick() {
     if (MAP === 'neon' && pos % 4 === 2) musOsc(t, root * 4 * ARP[(s + bar) % 4], eighth * 0.6, 'square', 0.04, 3200);
     if (MAP === 'glacier' && pos === 0) musOsc(t, root * 2, eighth * 7, 'sine', 0.09, 1800);
     if (MAP === 'foundry' && pos === 0) musOsc(t, root * 0.5, eighth * 6, 'sawtooth', 0.22, 160);
+    if (MAP === 'frost' && pos === 0) musOsc(t, root * 6 * ARP[bar % 4], eighth * 5, 'sine', 0.07, 2600);
+    if (MAP === 'storm' && pos === 6) musNoise(t, 0.3, 0.08, 900);
+    if (MAP === 'lava' && pos === 0) musOsc(t, root * 0.5, eighth * 6, 'sawtooth', 0.2, 140);
+    if (MAP === 'tide' && pos === 4) musOsc(t, root * 3 * ARP[(s + 1) % 4], eighth * 1.4, 'sine', 0.08, 2200);
+    if (MAP === 'nexus' && pos % 4 === 1) musOsc(t, root * 4 * ARP[(s * 2 + bar) % 4], eighth * 0.5, 'square', 0.035, 3400);
+    if (ph >= 1 && pos % 2 === 0) musOsc(t, root * 0.5, eighth * 0.9, 'sawtooth', 0.14, 200);
+    if (ph === 3 && pos % 2 === 1) musOsc(t, root * 2, eighth * 0.5, 'square', 0.07, 1600);
+    if (ph === 3) musNoise(t, 0.03, 0.1, 5000);
+    if (low && (pos === 0 || pos === 3)) musOsc(t, pos === 0 ? 78 : 62, eighth * 0.8, 'sine', 0.5, 300);
     if (state.wave >= 7 && pos % 2 === 1) musOsc(t, root * 8 * ARP[(s * 5 + bar) % 4], eighth * 0.5, 'square', 0.025, 3200);
     if (state.wave >= 5 && pos % 4 === 2) musNoise(t, 0.05, 0.1, 7000);
     MUS.next += eighth; MUS.step++;
@@ -1691,10 +1701,10 @@ function stepEnemies(dt) {
         else if (dist < 10) { stepToward(e, p.x - fxn * 5, p.z - fzn * 5, e.speed, dt); moving = true; }
         else { stepToward(e, p.x - fzn * e.strafe * 4, p.z + fxn * e.strafe * 4, e.speed * 0.6, dt); moving = true; }
         e.strafeT -= dt; if (e.strafeT < 0) { e.strafe = -e.strafe; e.strafeT = 2 + Math.random() * 2; }
-        if (!e.warn2 && e.hp < e.maxHp * 0.6) { e.warn2 = true; say('THE RIFT DESTABILIZES', 1.6, 'The boss is about to tear the arena open'); sfx('lock', 0.7); }
-        if (!e.phase2 && e.hp < e.maxHp * 0.5 && NET.mode !== 'client') { e.phase2 = true; say('BREACH SHIFT', 2, 'The arena tears open - rift cracks burn'); sfx('boss', 0.9); player.shake = Math.max(player.shake, 0.7); spark(p.clone().setY(2), 0xff5030, 40, 10); const _rl = []; for (let k = 0; k < 5; k++) { const _ra = Math.random() * 6.2832, _rd = 5 + Math.random() * Math.max(4, R - 12); const _rx = Math.max(-R + 3, Math.min(R - 3, Math.cos(_ra) * _rd)), _rz = Math.max(-R + 3, Math.min(R - 3, Math.sin(_ra) * _rd)); if (Math.hypot(_rx - player.pos.x, _rz - player.pos.z) > 3.5) _rl.push([Math.round(_rx * 10) / 10, Math.round(_rz * 10) / 10]); } RIFT.set(_rl); for (let k = 0; k < 3; k++) spawnEnemy('drone'); }
-        if (!e.enraged && e.hp < e.maxHp * 0.3) { e.enraged = true; e.speed *= 1.3; e.volleyT = Math.min(e.volleyT, 0.8); say('BOSS ENRAGED', 1.3, 'It moves and shoots faster'); sfx('boss', 0.8); spark(p.clone().setY(2), 0xff3050, 26, 7); }
-        if (!e.phase3 && e.hp < e.maxHp * 0.2 && NET.mode !== 'client') { e.phase3 = true; e.chanT = 6; e.chanHp = e.hp; const _cr = new THREE.Mesh(new THREE.RingGeometry(25, 26, 56), new THREE.MeshBasicMaterial({ color: 0xff4030, transparent: true, opacity: 0.85, side: THREE.DoubleSide, blending: THREE.AdditiveBlending, depthWrite: false, fog: false })); _cr.rotation.x = -Math.PI / 2; _cr.position.y = 0.08; const _cd = new THREE.Mesh(new THREE.CircleGeometry(1, 40), new THREE.MeshBasicMaterial({ color: 0xff5030, transparent: true, opacity: 0.3, blending: THREE.AdditiveBlending, depthWrite: false, fog: false })); _cd.rotation.x = -Math.PI / 2; _cd.position.y = 0.07; e.root.add(_cr); e.root.add(_cd); e.chanRing = _cr; e.chanDisc = _cd; say('FINAL STAND', 2, 'Break the channel with damage, or jump the blast!'); sfx('boss', 1); spark(p.clone().setY(2), 0xffffff, 30, 8); }
+        if (!e.warn2 && e.hp < e.maxHp * 0.6) { e.warn2 = true; say('THE RIFT DESTABILIZES', 1.6, 'The boss is about to tear the arena open'); sfx('lock', 0.7); sfx('phase', 0.7); }
+        if (!e.phase2 && e.hp < e.maxHp * 0.5 && NET.mode !== 'client') { e.phase2 = true; say('BREACH SHIFT', 2, 'The arena tears open - rift cracks burn'); sfx('boss', 0.9); sfx('phase', 0.8); player.shake = Math.max(player.shake, 0.7); spark(p.clone().setY(2), 0xff5030, 40, 10); const _rl = []; for (let k = 0; k < 5; k++) { const _ra = Math.random() * 6.2832, _rd = 5 + Math.random() * Math.max(4, R - 12); const _rx = Math.max(-R + 3, Math.min(R - 3, Math.cos(_ra) * _rd)), _rz = Math.max(-R + 3, Math.min(R - 3, Math.sin(_ra) * _rd)); if (Math.hypot(_rx - player.pos.x, _rz - player.pos.z) > 3.5) _rl.push([Math.round(_rx * 10) / 10, Math.round(_rz * 10) / 10]); } RIFT.set(_rl); for (let k = 0; k < 3; k++) spawnEnemy('drone'); }
+        if (!e.enraged && e.hp < e.maxHp * 0.3) { e.enraged = true; e.speed *= 1.3; e.volleyT = Math.min(e.volleyT, 0.8); say('BOSS ENRAGED', 1.3, 'It moves and shoots faster'); sfx('boss', 0.8); sfx('phase', 0.8); spark(p.clone().setY(2), 0xff3050, 26, 7); }
+        if (!e.phase3 && e.hp < e.maxHp * 0.2 && NET.mode !== 'client') { e.phase3 = true; e.chanT = 6; e.chanHp = e.hp; const _cr = new THREE.Mesh(new THREE.RingGeometry(25, 26, 56), new THREE.MeshBasicMaterial({ color: 0xff4030, transparent: true, opacity: 0.85, side: THREE.DoubleSide, blending: THREE.AdditiveBlending, depthWrite: false, fog: false })); _cr.rotation.x = -Math.PI / 2; _cr.position.y = 0.08; const _cd = new THREE.Mesh(new THREE.CircleGeometry(1, 40), new THREE.MeshBasicMaterial({ color: 0xff5030, transparent: true, opacity: 0.3, blending: THREE.AdditiveBlending, depthWrite: false, fog: false })); _cd.rotation.x = -Math.PI / 2; _cd.position.y = 0.07; e.root.add(_cr); e.root.add(_cd); e.chanRing = _cr; e.chanDisc = _cd; say('FINAL STAND', 2, 'Break the channel with damage, or jump the blast!'); sfx('boss', 1); sfx('phase', 0.9); spark(p.clone().setY(2), 0xffffff, 30, 8); }
         e.volleyT -= dt; if (e.volleyT <= 0) { for (let k = -2; k <= 2; k++) enemyShoot(e, k * 0.14, 14, 0.02); e.volleyT = e.enraged ? 1.3 : hpf < 0.5 ? 1.8 : 2.5; }
         if (NET.mode !== 'client') {
           if (e.phase2) { e.novaT = (e.novaT === undefined ? 4 : e.novaT) - dt; if (e.novaT <= 0 && dist < 42) { e.novaT = 7; for (let k = 0; k < 14; k++) enemyShoot(e, k * 0.4488, 12, 0); say('RIFT NOVA', 0.8, ''); sfx('boss', 0.5); } }
@@ -2024,6 +2034,7 @@ function renderShop() {
   });
 }
 function openShop() {
+  sfx('sting', 0.4);
   state.phase = 'shop'; state.alive = false; if (NET.mode === 'solo') $('nextWave').textContent = 'START NEXT WAVE'; setZoom(false); if (document.exitPointerLock) document.exitPointerLock(); tc.fire = false; mouseDown = false;
   $('shopTitle').textContent = 'Wave ' + state.wave + ' cleared. Next: wave ' + (state.wave + 1) + (isBossWave(state.wave + 1) ? ' (BOSS)' : '') + (evFor(state.wave + 1) ? ' - ' + evFor(state.wave + 1).n : '') + '.';
   $('abBtn').style.display = 'none'; if (NET.mode === 'solo') $('sbBox').innerHTML = ''; state.hp = Math.min(state.maxHp, state.hp + 15); $('repairCore').style.display = isDefense() ? '' : 'none'; coreShopTxt(); updateHud(); renderShop(); $('shop').style.display = 'grid';
@@ -3062,6 +3073,7 @@ function classTick(dt) {
   const rp = $('revP'); if (rp) { rp.style.display = tgt ? 'block' : 'none'; if (tgt) { rp.firstElementChild.textContent = (IS_TOUCH ? 'Hold REVIVE: ' : 'Hold E to revive ') + tgt.name; rp.lastElementChild.firstElementChild.style.width = Math.round(state.revT * 100) + '%'; } }
   const rb = $('revBtn'); if (rb) rb.style.display = tgt && IS_TOUCH ? 'block' : 'none';
   const ab = $('abBtn'); if (ab) { ab.style.display = state.phase === 'play' ? 'flex' : 'none'; const c = CLS[state.cls] || CLS.assault; $('abName').textContent = c.ab; const t = state.abT > 0 ? Math.ceil(state.abT) + 's' : (state.drT > 0 ? 'ACTIVE' : 'READY'); if ($('abCd').textContent !== t) $('abCd').textContent = t; ab.classList.toggle('rdy', state.abT <= 0); const _sk = state.skills || {}; ab.classList.toggle('skilled', Object.keys(_sk).some((k) => k.indexOf((state.cls || '') + '_') === 0)); const _k = state.abT > 0 ? 1 - state.abT / (state.abMax || 25) : 1; const _bg = _k >= 1 ? 'rgba(15,12,24,.8)' : 'conic-gradient(rgba(255,178,90,.55) ' + Math.round(_k * 360) + 'deg, rgba(15,12,24,.85) 0deg)'; if (ab.style.background !== _bg) ab.style.background = _bg; }
+  const mi = $('musInd'); if (mi) { mi.classList.toggle('on', !!(settings.music && AC && AC.state === 'running')); mi.classList.toggle('boss', !!enemies.find((o) => o.type === 'boss' && !o.dead)); }
 }
 function pvpShot(origin, dir, maxD) {
   if (!isPvp()) return null; let best = null;
@@ -3635,7 +3647,7 @@ $('shareBtn').addEventListener('click', () => {
 });
 window.__game = { MET, metShow, vorts, DVL, launchVortex, stepVortex, SWP, STRIKE, pickups, RAIN, SNOW, LAVA, WELL, BELT, QUAKE, EMP, hornets, weapons, sfx, KR, SPORE, switchTo, showWeapon, fire, WEAPONS, state, scene, SNAP, POD, TH, assistDir, stepWeapon, ray, solids, enemyMeshes, AIMX, spreadMul, FROST, BRO3D, STORM, TIDE, VENT, BEACON, landSlam, makeBro, BRO_STYLE, makeEnemy, enemies, damageEnemy, airDash, player, spark, dropPickup, DR, ZG, ACID, RIFT, goalKill, makeLurk, lurkSeen, FL, SW, SD, LG, colliders, spawnEnemy, MEV, mevStart, deployables, bots: BOTS, spawnBot, deploy, damageEnemy, pauseGame, hurt, shareText, pvpScore, pvpDamage, pvpShot, pvpDown, pvpEnd, isPvp, hostBreak, healPulse, useAbility, CLS, STATS, weapons, camera, net: NET, state, enemies, player, fire, barrels, switchTo, setZoom, keys, startWave, openShop, pickups, save, settings, endGame, pauseGame, spawnEnemy,
   hurt, skipToWave(n) { enemies.splice(0).forEach((e) => { scene.remove(e.root); if (e.laser) scene.remove(e.laser); }); enemyMeshes.length = 0; state.wave = n - 1; state.toSpawn = 0; state.bossPending = false; state.waveClear = false; startWave(); },
-  killAll() { enemies.filter((e) => !e.dead).forEach((e) => damageEnemy(e, 99999, false, e.root.position.clone().setY(1.2))); }, ghost: () => GHOST };
+  killAll() { enemies.filter((e) => !e.dead).forEach((e) => damageEnemy(e, 99999, false, e.root.position.clone().setY(1.2))); }, MUS, getMusicGain: () => musicGain, getAC: () => AC, ghost: () => GHOST };
 
 if ('serviceWorker' in navigator) { const reg = () => navigator.serviceWorker.register('sw.js').catch(() => {}); if (document.readyState === 'complete') reg(); else { addEventListener('load', reg); setTimeout(reg, 4000); } }
 let _pwaEv = null; addEventListener('beforeinstallprompt', (e) => { e.preventDefault(); _pwaEv = e; const b = document.getElementById('pwaBtn'); if (b) b.style.display = 'inline-block'; });
