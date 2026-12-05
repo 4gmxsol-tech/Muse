@@ -1502,6 +1502,7 @@ const TYPES = {
   shifter: { s: 0.95, body: 0x3a2a6a, visor: 0xc080ff, hp: 85, hpw: 8, speed: 3.0, ranged: true, coin: 20, score: 260, label: 'Shifter' },
   mender: { s: 1.0, body: 0x2a5c4a, visor: 0x7dff9a, hp: 65, hpw: 5, speed: 2.6, ranged: false, coin: 16, score: 220, label: 'Mender' },
   burrower: { s: 1.05, body: 0x6a4a24, visor: 0xffc860, hp: 90, hpw: 7, speed: 3.4, ranged: false, coin: 24, score: 260, label: 'Burrower' },
+  jammer: { s: 1.0, body: 0x103a3a, visor: 0x3dffe0, hp: 60, hpw: 5, speed: 3.0, ranged: false, coin: 20, score: 220, label: 'Jammer' },
   hexer: { s: 1.0, body: 0x3a1a5a, visor: 0xd060ff, hp: 75, hpw: 6, speed: 2.4, ranged: false, coin: 20, score: 240, label: 'Hexer' },
   anchor: { s: 1.45, body: 0x14404a, visor: 0xffb060, hp: 180, hpw: 14, speed: 1.7, ranged: false, coin: 26, score: 300, label: 'Anchor' },
   boss: { s: 2.4, body: 0x3a1f5c, visor: 0xff2bd6, hp: 1500, hpw: 0, speed: 2.3, ranged: true, coin: 300, score: 2500, label: 'Boss' }
@@ -1514,7 +1515,7 @@ try {
   const gltf = await new GLTFLoader().loadAsync('./models/RobotExpressive.glb');
   const bb = new THREE.Box3().setFromObject(gltf.scene); ROBOT = { scene: gltf.scene, clips: gltf.animations, h: bb.max.y - bb.min.y, minY: bb.min.y };
 } catch (err) { console.warn('robot model failed, using blocky fallback', err); }
-const ROBOT_TINT = { p0: 0x4fd1ff, p1: 0xffd23f, p2: 0x7cff6b, p3: 0xff7ad9, p4: 0xff8a3d, p5: 0xa98bff, p6: 0xf2f2f2, p7: 0x3dffd0, grunt: 0x6f94ff, scout: 0x6bff8a, heavy: 0xff7a6a, boss: 0xc27bff, bomber: 0xff6a2a, sentinel: 0x40d0ff, guardian: 0xd8c040, stalker: 0xc05aff, splitter: 0x8cff4a, weaver: 0xff6bd0, bulwark: 0x5aa8ff, mender: 0x6aff9a, charger: 0xff7a3a, ravager: 0xff4ad0, shifter: 0xc080ff, anchor: 0x2ad0c0, hexer: 0xb04aff, burrower: 0xc89a50 };
+const ROBOT_TINT = { p0: 0x4fd1ff, p1: 0xffd23f, p2: 0x7cff6b, p3: 0xff7ad9, p4: 0xff8a3d, p5: 0xa98bff, p6: 0xf2f2f2, p7: 0x3dffd0, grunt: 0x6f94ff, scout: 0x6bff8a, heavy: 0xff7a6a, boss: 0xc27bff, bomber: 0xff6a2a, sentinel: 0x40d0ff, guardian: 0xd8c040, stalker: 0xc05aff, splitter: 0x8cff4a, weaver: 0xff6bd0, bulwark: 0x5aa8ff, mender: 0x6aff9a, charger: 0xff7a3a, ravager: 0xff4ad0, shifter: 0xc080ff, anchor: 0x2ad0c0, hexer: 0xb04aff, jammer: 0x3dffe0, burrower: 0xc89a50 };
 function buildRobot(e, type, T, s) {
   const model = SkeletonUtils.clone(ROBOT.scene); const k = (2.05 * s) / ROBOT.h; model.scale.setScalar(k); model.position.y = -ROBOT.minY * k;
   const main = new THREE.MeshStandardMaterial({ color: ROBOT_TINT[type], roughness: 0.45, metalness: 0.5, emissive: 0x000000 });
@@ -1976,6 +1977,15 @@ function stepEnemies(dt) {
           if (state.alive && !state.down && player.pos.y < 2.4 && dist < 5) { hurt(14 * diff().dmg, e.root.position.clone()); player.vel.y = Math.max(player.vel.y, 4); player.onGround = false; }
         }
       }
+    } else if (e.type === 'jammer') {
+      // support caster: keeps its distance and beams you; while the beam holds, your ability cooldown is frozen. Kill it to cut the link
+      if (!state._jamW) { state._jamW = 1; say('JAMMER', 1.4, 'Its beam freezes your ability cooldown - kill it'); }
+      const want = 17; let mx = 0, mz = 0;
+      if (dist > want + 3) { mx = fxn; mz = fzn; } else if (dist < want - 4) { mx = -fxn; mz = -fzn; }
+      const ml = Math.hypot(mx, mz); if (ml > 0.05) { p.x += (mx / ml) * e.speed * dt; p.z += (mz / ml) * e.speed * dt; collide(p, e.radius, 0); moving = true; }
+      if (!e.jline) { const jg = new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(), new THREE.Vector3(0, 0, 1)]); e.jline = new THREE.Line(jg, new THREE.LineBasicMaterial({ color: 0x3dffe0, transparent: true, opacity: 0.8, blending: THREE.AdditiveBlending, depthWrite: false, fog: false })); e.jline.frustumCulled = false; scene.add(e.jline); }
+      const on = dist < 26 && state.alive && !state.down && state.phase === 'play'; e.jline.visible = on;
+      if (on) { state.jamT = 0.5; const a = e.jline.geometry.attributes.position; a.setXYZ(0, p.x, 1.6 * e.scale, p.z); a.setXYZ(1, player.pos.x, player.pos.y - 0.4, player.pos.z); a.needsUpdate = true; e.jline.material.opacity = 0.5 + 0.4 * Math.abs(Math.sin(performance.now() / 120)); }
     } else if (e.type === 'hexer') {
       // caster: keeps its distance and plants a hex ring on your position that detonates after a short delay
       if (!state._hexW) { state._hexW = 1; say('HEXER', 1.4, 'It marks your spot - step out of the ring'); }
@@ -2202,7 +2212,7 @@ function drawRadar() {
   if (SD.grp.visible) { let [a, b] = tr(SD.x, SD.z); const d = Math.hypot(a - c, b - c), lim = c - 7; if (d > lim) { a = c + (a - c) / d * lim; b = c + (b - c) / d * lim; } rg.fillStyle = '#39ff7a'; rg.strokeStyle = '#ffffff'; rg.lineWidth = 1; rg.beginPath(); rg.rect(a - 4, b - 4, 8, 8); rg.fill(); rg.stroke(); }
   enemies.forEach((e) => {
     if (e.dead) return; if (e.type === 'stalker' && e.cloaked !== false) return; let [a, b] = tr(e.root.position.x, e.root.position.z); const d = Math.hypot(a - c, b - c), lim = c - 7; if (d > lim) { a = c + (a - c) / d * lim; b = c + (b - c) / d * lim; }
-    rg.fillStyle = e.type === 'boss' ? '#ff4fd8' : e.type === 'heavy' ? '#ff3d3d' : e.type === 'scout' ? '#7cff6b' : e.type === 'drone' ? '#b69cff' : e.type === 'hexer' ? '#d060ff' : e.type === 'burrower' ? '#c89a50' : '#ff9a4a'; rg.beginPath(); rg.arc(a, b, e.type === 'boss' ? 5 : 3.2, 0, 7); rg.fill();
+    rg.fillStyle = e.type === 'boss' ? '#ff4fd8' : e.type === 'heavy' ? '#ff3d3d' : e.type === 'scout' ? '#7cff6b' : e.type === 'drone' ? '#b69cff' : e.type === 'hexer' ? '#d060ff' : e.type === 'jammer' ? '#3dffe0' : e.type === 'burrower' ? '#c89a50' : '#ff9a4a'; rg.beginPath(); rg.arc(a, b, e.type === 'boss' ? 5 : 3.2, 0, 7); rg.fill();
   });
   if (NET.mode !== 'solo') for (const pl of NET.players.values()) { if (pl.pid === NET.pid) continue; let [a, b] = tr(pl.pos.x, pl.pos.z); const d = Math.hypot(a - c, b - c), lim = c - 7; if (d > lim) { a = c + (a - c) / d * lim; b = c + (b - c) / d * lim; } rg.fillStyle = isPvp() ? '#ff5e62' : '#4fd1ff'; rg.strokeStyle = '#fff'; rg.lineWidth = 1.5; rg.beginPath(); rg.rect(a - 3.5, b - 3.5, 7, 7); rg.fill(); rg.stroke(); }
   { const now = performance.now(); for (let i = pings.length - 1; i >= 0; i--) { const pg = pings[i], age = (now - pg.t) / 1000; if (age > 7) { scene.remove(pg.m); pings.splice(i, 1); continue; } pg.m.children[0].material.opacity = 0.9 * Math.min(1, (7 - age) / 1.5); pg.m.scale.setScalar(1 + 0.15 * Math.sin(age * 6));
@@ -2850,7 +2860,7 @@ function startWave() {
 function pickType(w) {
   if (WEV.ambush && rnd() < 0.5) return 'stalker';
   if (NET.mode === 'solo' && w >= 3 && rnd() < 0.12) return 'drone';
-  { const q = rnd(); if (w >= 6 && q >= 0.86 && q < 0.90) return 'shifter'; if (w >= 5 && q >= 0.90 && q < 0.93) return 'hexer'; if (w >= 4 && q >= 0.93 && q < 0.96) return 'burrower'; if (w >= 3 && q >= 0.93) return 'splitter'; if (w >= 5 && q < 0.07) return 'stalker'; if (w >= 6 && q >= 0.07 && q < 0.14) return 'guardian'; if (w >= 4 && q >= 0.14 && q < 0.26) return 'sentinel'; if (w >= 2 && q < 0.26 + Math.min(0.1 + w * 0.015, 0.22) * 0.8 && q >= 0.26) return 'bomber'; if (w >= 4 && q >= 0.44 && q < 0.52) return 'weaver'; if (w >= 5 && q >= 0.52 && q < 0.6) return 'bulwark'; if (w >= 4 && q >= 0.6 && q < 0.67) return 'mender'; if (w >= 5 && q >= 0.67 && q < 0.74) return 'charger'; if (w >= 5 && q >= 0.74 && q < 0.79) return 'anchor'; if (w >= 6 && q >= 0.79 && q < 0.86) return 'ravager'; }
+  { const q = rnd(); if (w >= 6 && q >= 0.86 && q < 0.90) return 'shifter'; if (w >= 5 && q >= 0.90 && q < 0.93) return 'hexer'; if (w >= 4 && q >= 0.93 && q < 0.96) return 'burrower'; if (w >= 6 && q >= 0.96 && q < 0.985) return 'jammer'; if (w >= 3 && q >= 0.93) return 'splitter'; if (w >= 5 && q < 0.07) return 'stalker'; if (w >= 6 && q >= 0.07 && q < 0.14) return 'guardian'; if (w >= 4 && q >= 0.14 && q < 0.26) return 'sentinel'; if (w >= 2 && q < 0.26 + Math.min(0.1 + w * 0.015, 0.22) * 0.8 && q >= 0.26) return 'bomber'; if (w >= 4 && q >= 0.44 && q < 0.52) return 'weaver'; if (w >= 5 && q >= 0.52 && q < 0.6) return 'bulwark'; if (w >= 4 && q >= 0.6 && q < 0.67) return 'mender'; if (w >= 5 && q >= 0.67 && q < 0.74) return 'charger'; if (w >= 5 && q >= 0.74 && q < 0.79) return 'anchor'; if (w >= 6 && q >= 0.79 && q < 0.86) return 'ravager'; }
   const r = rnd(); const heavyP = w >= 3 ? Math.min(0.12 + (w - 3) * 0.025, 0.28) : 0; const scoutP = Math.min(0.28 + w * 0.02, 0.42);
   if (r < heavyP) return 'heavy'; if (r < heavyP + scoutP) return 'scout'; return 'grunt';
 }
@@ -2868,6 +2878,7 @@ const KR = { list: [] };
 function killRing(e, head) { if (settings.fx === false) return; try { const big = (e.type === 'boss' ? 2.2 : e.elite ? 1.4 : 1) * (state.odT > 0 ? 1.5 : 1); const wc = { glaive: 0xc080ff, nova: 0xff8a40, vortex: 0xc060ff, horn: 0xffa040, rico: 0x7ce8ff, minigun: 0xff9a40, magnum: 0xffe060, rail: 0xff3a8a, smg: 0xa0e0ff, bow: 0x40e8ff, arc: 0xb05aff, flame: 0xff6a20 }[state.cur]; const col = head || state.odT > 0 ? 0xffd23f : (wc || 0xffffff); const m = new THREE.Mesh(new THREE.RingGeometry(0.85, 1, 28), new THREE.MeshBasicMaterial({ color: col, transparent: true, opacity: 0.9, side: THREE.DoubleSide, blending: THREE.AdditiveBlending, depthWrite: false, fog: false })); m.position.copy(e.root.position); m.position.y += 0.9; m.lookAt(camera.getWorldPosition(new THREE.Vector3())); scene.add(m); KR.list.push({ m, t: 0, big }); } catch (er) {} }
 function onKill(e, head) {
   killRing(e, head);
+  if (e.jline) { scene.remove(e.jline); e.jline = null; }
   if (e.mound) { scene.remove(e.mound); e.mound = null; }
   if (e.hex) { scene.remove(e.hex.m); e.hex.m.material.dispose(); e.hex = null; }
   if (e.elite && NET.mode !== 'client' && !isPvp()) { try { const ep = e.root.position.clone().setY(0.15); say('VOLATILE ELITE', 0.9, 'it blows'); spark(ep.clone().setY(1), 0xff8a2a, 22, 8); const rr = new THREE.Mesh(ringGeo, new THREE.MeshBasicMaterial({ color: 0xff8a2a, transparent: true, opacity: 0.85, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide })); rr.rotation.x = -Math.PI / 2; rr.position.copy(ep); rr.scale.setScalar(2); scene.add(rr); fx.push({ m: rr, v: new THREE.Vector3(), life: 0.45, grav: 0, still: true, fadeT: 0.45, s0: 2 }); sfx('gl', 0.5); for (const o of enemies) { if (o.dead || o === e) continue; if (Math.hypot(o.root.position.x - ep.x, o.root.position.z - ep.z) < 5) damageEnemy(o, 60, false, o.root.position.clone().setY(1)); } if (Math.hypot(player.pos.x - ep.x, player.pos.z - ep.z) < 4 && state.alive) hurt(14, ep); } catch (er) {} }
@@ -2885,7 +2896,7 @@ function onKill(e, head) {
   deathBurst(e); recEv('k', e.root.position.x * 10, e.root.position.z * 10); const pts = Math.round(e.T.score * (e.elite ? 3 : 1) * (e.bigBro ? 3 : 1) * (head ? 1.5 : 1) * comboMult()); if (e.lurker) state.lurkers = (state.lurkers || 0) + 1; if (e.elite) { state.elites = (state.elites || 0) + 1; floatText(e.root.position.clone().setY(2.8 * e.scale), 'ELITE x3', 'k'); } if (e.bigBro) floatText(e.root.position.clone().setY(3.6 * e.scale), 'BIG BRO x3', 'k'); state.score += pts;
   floatText(e.root.position.clone().setY(2.2 * e.scale), '+' + pts + (comboMult() > 1 ? ' x' + comboMult() : ''), 'k'); if (state.combo > 1 && state.combo % 3 === 0) sfx('combo');
   if (state.alive && !state.down && !isPvp() && state.hp > 0 && state.hp < state.maxHp * 0.3) { const _h = Math.min(4, state.maxHp - state.hp); state.hp += _h; floatText(player.pos.clone().setY(1.9), '+' + Math.round(_h) + ' ADRENALINE', 'k'); }
-  if (state.abT > 0 && !isPvp()) state.abT = Math.max(0, state.abT - 1 - (state.odT > 0 ? 1 : 0));
+  if (state.abT > 0 && !isPvp() && !(state.jamT > 0)) state.abT = Math.max(0, state.abT - 1 - (state.odT > 0 ? 1 : 0));
   if (state.odT > 0 && state.alive && !isPvp()) { state.hp = Math.min(state.maxHp, state.hp + 3); }
   { const SK = { 3: ['TRIPLE', 0, 'ui'], 7: ['RAMPAGE', 0, 'powerup'], 20: ['UNSTOPPABLE', 30, 'wave'], 30: ['GODLIKE', 60, 'boss'], 40: ['LEGEND', 100, 'boss'] }[state.combo]; if (SK && !isPvp()) { let _bn = ''; if (SK[1]) { state.coins += SK[1]; } if (state.combo === 7 && state.armor < 100) { state.armor = Math.min(100, state.armor + 20); _bn = '+20 armor'; } if (state.combo === 20) { state.hp = Math.min(state.maxHp || 100, state.hp + 25); _bn = (SK[1] ? '+' + SK[1] + ' coins, ' : '') + '+25 health'; } if (state.combo === 30) { state.armor = 100; state.hp = Math.min(state.maxHp || 100, state.hp + 40); _bn = '+60 coins, full armor, +40 health'; } if (state.combo === 40) { state.armor = 100; state.hp = state.maxHp || 100; _bn = '+100 coins, full health and armor'; } if (settings.fx !== false && state.combo >= 7) { const _pp = player.pos.clone(); _pp.y -= 1.2; spark(_pp, state.combo >= 30 ? 0xffe060 : 0xffa040, 18, 7); } updateHud(); say(SK[0], 1.2, _bn || (SK[1] ? '+' + SK[1] + ' coins' : 'x' + state.combo + ' streak')); sfx(SK[2], 0.6); } }
   if (state.combo === 5) { state.hp = Math.min(state.maxHp, state.hp + 25); say('STREAK x5', 1.4, '+25 health'); sfx('powerup', 0.6); }
@@ -3307,7 +3318,7 @@ PADS.forEach((pd, i) => { pd.ring.material.opacity = 0.55 + Math.sin(t * 3 + i) 
 // =====================================================================
 // CO-OP MULTIPLAYER (WebRTC via PeerJS, host-authoritative)
 // =====================================================================
-const KINDS = ['health', 'armor', 'ammo', 'coin', 'rage', 'haste', 'orb', 'nuke', 'magnet', 'surge'], TYPE_NAMES = ['grunt', 'scout', 'heavy', 'boss', 'bomber', 'sentinel', 'guardian', 'drone', 'stalker', 'splitter', 'weaver', 'bulwark', 'mender', 'charger', 'ravager', 'shifter', 'anchor', 'hexer', 'burrower'], ANIMS = ['Idle', 'Walking', 'Running', 'Punch', 'Death'];
+const KINDS = ['health', 'armor', 'ammo', 'coin', 'rage', 'haste', 'orb', 'nuke', 'magnet', 'surge'], TYPE_NAMES = ['grunt', 'scout', 'heavy', 'boss', 'bomber', 'sentinel', 'guardian', 'drone', 'stalker', 'splitter', 'weaver', 'bulwark', 'mender', 'charger', 'ravager', 'shifter', 'anchor', 'hexer', 'burrower', 'jammer'], ANIMS = ['Idle', 'Walking', 'Running', 'Punch', 'Death'];
 const r2 = (v) => Math.round(v * 100) / 100;
 function netSend(m) { if (NET.hostConn && NET.hostConn.open) { try { NET.hostConn.send(m); } catch (e) {} } }
 function netBroadcast(m) { if (NET.mode !== 'host') return; for (const c of NET.conns.values()) if (c.open) { try { c.send(m); } catch (e) {} } }
@@ -3457,7 +3468,7 @@ function classTick(dt) {
     if (state._stormK <= 0) { state._stormK = 0.14; const _sa = Math.random() * 6.283; spark(new THREE.Vector3(player.pos.x + Math.cos(_sa) * 2.2, 1.1 + Math.random(), player.pos.z + Math.sin(_sa) * 2.2), 0xff5a8a, 3, 3); sfx('blade', 0.22); }
     if (state.stormT <= 0) say('STORM OVER', 0.9);
   }
-  if (state.abT > 0) state.abT -= dt; if (state.drT > 0) state.drT -= dt; if (state.cloakT > 0) state.cloakT -= dt; document.body.classList.toggle('cloak', state.cloakT > 0); document.body.classList.toggle('abact', state.drT > 0 || state.hasteT > 0 || state.rageT > 0 || state.cloakT > 0);
+  if (state.jamT > 0) state.jamT -= dt; if (state.abT > 0 && !(state.jamT > 0)) state.abT -= dt; if (state.drT > 0) state.drT -= dt; if (state.cloakT > 0) state.cloakT -= dt; document.body.classList.toggle('cloak', state.cloakT > 0); document.body.classList.toggle('abact', state.drT > 0 || state.hasteT > 0 || state.rageT > 0 || state.cloakT > 0);
   if (state.cls === 'medic' && state.hp > 0 && state.hp < state.maxHp) state.hp = Math.min(state.maxHp, state.hp + dt);
   if ((save.meta.perm.reg || 0) > 0 && state.hp > 0 && state.hp < state.maxHp) state.hp = Math.min(state.maxHp, state.hp + dt * 0.3 * save.meta.perm.reg);
   let tgt = null;
@@ -3465,7 +3476,7 @@ function classTick(dt) {
   if (tgt && (keys[BINDS.revive] || revHold)) { state.revT += dt / (state.cls === 'medic' ? 1.5 : 3); if (state.revT >= 1) { state.revT = 0; tgt.alive = true; ACHX.rev = 1; if (NET.mode === 'client') netSend({ t: 'rev', pid: tgt.pid }); else hostRevive(tgt.pid, 0); } } else state.revT = Math.max(0, state.revT - dt * 2);
   const rp = $('revP'); if (rp) { rp.style.display = tgt ? 'block' : 'none'; if (tgt) { rp.firstElementChild.textContent = (IS_TOUCH ? 'Hold REVIVE: ' : 'Hold E to revive ') + tgt.name; rp.lastElementChild.firstElementChild.style.width = Math.round(state.revT * 100) + '%'; } }
   const rb = $('revBtn'); if (rb) rb.style.display = tgt && IS_TOUCH ? 'block' : 'none';
-  const ab = $('abBtn'); if (ab) { ab.style.display = state.phase === 'play' ? 'flex' : 'none'; const c = CLS[state.cls] || CLS.assault; $('abName').textContent = c.ab; const t = state.abT > 0 ? Math.ceil(state.abT) + 's' : (state.drT > 0 ? 'ACTIVE' : 'READY'); if ($('abCd').textContent !== t) $('abCd').textContent = t; ab.classList.toggle('rdy', state.abT <= 0); const _sk = state.skills || {}; ab.classList.toggle('skilled', Object.keys(_sk).some((k) => k.indexOf((state.cls || '') + '_') === 0)); const _k = state.abT > 0 ? 1 - state.abT / (state.abMax || 25) : 1; const _bg = _k >= 1 ? 'rgba(15,12,24,.8)' : 'conic-gradient(rgba(255,178,90,.55) ' + Math.round(_k * 360) + 'deg, rgba(15,12,24,.85) 0deg)'; if (ab.style.background !== _bg) ab.style.background = _bg; }
+  const ab = $('abBtn'); if (ab) { ab.style.display = state.phase === 'play' ? 'flex' : 'none'; const c = CLS[state.cls] || CLS.assault; $('abName').textContent = c.ab; const t = state.abT > 0 ? (state.jamT > 0 ? 'JAMMED' : Math.ceil(state.abT) + 's') : (state.drT > 0 ? 'ACTIVE' : 'READY'); if ($('abCd').textContent !== t) $('abCd').textContent = t; ab.classList.toggle('rdy', state.abT <= 0); const _sk = state.skills || {}; ab.classList.toggle('skilled', Object.keys(_sk).some((k) => k.indexOf((state.cls || '') + '_') === 0)); const _k = state.abT > 0 ? 1 - state.abT / (state.abMax || 25) : 1; const _bg = _k >= 1 ? 'rgba(15,12,24,.8)' : 'conic-gradient(rgba(255,178,90,.55) ' + Math.round(_k * 360) + 'deg, rgba(15,12,24,.85) 0deg)'; if (ab.style.background !== _bg) ab.style.background = _bg; }
   const mi = $('musInd'); if (mi) { mi.classList.toggle('on', !!(settings.music && AC && AC.state === 'running')); mi.classList.toggle('boss', !!enemies.find((o) => o.type === 'boss' && !o.dead)); }
 }
 function pvpShot(origin, dir, maxD) {
