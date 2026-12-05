@@ -385,7 +385,7 @@ html body.touch #joy[id]{margin-left:env(safe-area-inset-left)}
     room.forEach((s, i) => { const n = s.querySelector('.sec .n'); if (n) n.textContent = 4 + i; });
     const rm = mk('croom'); room.forEach((s) => rm.appendChild(s)); mp.appendChild(rm);
 
-    let w = localStorage.getItem('nb10who') || 'solo';
+    let w = localStorage.getItem('nb10who') || 'solo'; if (/[?&]room=/.test(location.search)) w = 'room';
     const cur = () => { const on = modeRow.querySelector('.chip.on'); return on ? on.dataset.mo : 'campaign'; };
     const nm = (id) => (MODES.find((m) => m[0] === id) || [0, id])[1];
     const refresh = () => {
@@ -407,7 +407,15 @@ html body.touch #joy[id]{margin-left:env(safe-area-inset-left)}
     selD.addEventListener('change', () => { const c = diffRow.querySelector('.chip[data-d="' + selD.value + '"]'); if (c) c.click(); setTimeout(refresh, 50); });
     go.addEventListener('click', () => play.click());
     [modeRow, mapRow, diffRow].forEach((r) => new MutationObserver(refresh).observe(r, { attributes: true, subtree: true, attributeFilter: ['class'] }));
-    refresh();
+    const rsum = mk('roomSum'); rsum.id = 'roomSum'; rm.insertBefore(rsum, rm.firstChild);
+    const rs = () => {
+      const code = ($('roomCode') && $('roomCode').textContent.trim()) || '', pl = $('plist') ? $('plist').children.length : 0, m = nm(cur());
+      rsum.textContent = code ? ('Room ' + code + '  \u00b7  ' + pl + (pl === 1 ? ' player' : ' players') + '  \u00b7  ' + m) : ('No room yet  \u00b7  ' + m);
+      rsum.classList.toggle('live', !!code);
+    };
+    ['roomCode', 'plist'].forEach((id) => { const e = $(id); if (e) new MutationObserver(rs).observe(e, { childList: true, subtree: true, characterData: true }); });
+    [modeRow].forEach((r) => new MutationObserver(rs).observe(r, { attributes: true, subtree: true, attributeFilter: ['class'] }));
+    rs(); refresh();
 
     const st = document.createElement('style'); st.id = 'hubCss';
     st.textContent = `
@@ -424,7 +432,14 @@ html body.touch #joy[id]{margin-left:env(safe-area-inset-left)}
 #mp[data-who=room] #coopGo{display:none}
 .croom{margin-top:6px}
 #mp #mpBtns{display:none!important}
-@media (max-height:480px){.cwho .fcard small{display:block}}
+body.menuopen #netChip,body.menuopen #micWrap{display:none!important}
+#mp #mpStatus{font:600 12px/1.35 system-ui,sans-serif!important;color:#a79fbd;text-transform:none;margin:6px 2px 0!important}
+#mp #roomCode{font-size:clamp(26px,8vw,34px)}
+#roomSum{margin:0 0 8px;padding:8px 12px;border-radius:12px;background:rgba(255,255,255,.05);border:1px dashed var(--edge);font:800 13px/1.2 system-ui,sans-serif;text-align:center;color:#a79fbd}
+#roomSum.live{color:#9dffb8;border-color:#3ddc84;border-style:solid}
+.fcard:focus{outline:none}.fcard:focus-visible{outline:2px solid #4fd6ff;outline-offset:2px}
+html body .fcard:not(.on):focus{border-color:var(--edge)}
+
 `;
     document.head.appendChild(st);
   }
