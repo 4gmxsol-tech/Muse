@@ -138,7 +138,7 @@ const STAGES = [
   { n: 'STAGE 5: CORE CHAMBER', story: 'The heart of the breach. Close it, whatever it takes.', boss: 'TITAN', bsub: 'The Titan has awakened' }
 ];
 const stageOf = (w) => Math.max(0, Math.min(4, Math.ceil(w / 3) - 1));
-const bossTitle = (w) => (isStory() ? STAGES[stageOf(w)].boss : w >= 15 ? 'TITAN' : w >= 10 ? 'OVERLORD' : 'WARLORD');
+const bossTitle = (w) => (isStory() ? STAGES[stageOf(w)].boss : w >= 15 ? 'SINGULARITY' : w >= 10 ? 'OVERLORD' : 'WARLORD');
 const bossSub = (w) => (isStory() ? STAGES[stageOf(w)].bsub : w >= 15 ? 'The Titan has awakened' : w >= 10 ? 'The Overlord has arrived' : 'The Warlord is coming');
 const ICE = { iceServers: [{ urls: 'stun:stun.l.google.com:19302' }, { urls: 'stun:stun1.l.google.com:19302' }, { urls: 'stun:global.stun.twilio.com:3478' }] };
 const NET = { voice: new Set(), mode: 'solo', peer: null, conns: new Map(), hostConn: null, pid: 0, name: '', room: '', players: new Map(), emap: new Map(), bmap: new Map(), nextId: 1, started: false, hostReady: false, ready: new Set(), breakT: 0, snapT: 0, posT: 0, tk: new Map(), diag: [], via: '', reconn: 0, token: '', leaving: false, count() { return this.mode === 'host' ? 1 + this.conns.size : this.mode === 'client' ? 1 + this.players.size : 1; } };
@@ -300,6 +300,10 @@ const MAPS = {
     crates: [[0, 0, 2.4], [-6, 6, 1.8], [6, -6, 1.8]],
     walls: [], pillars: [[12, 0, 9], [6, 10, 9], [-6, 10, 9], [-12, 0, 9], [-6, -10, 9], [6, -10, 9], [22, 4, 9], [15, 16, 9], [3, 22, 9], [-11, 19, 9], [-20, 9, 9], [-22, -4, 9], [-15, -16, 9], [-3, -22, 9], [11, -19, 9], [20, -9, 9], [33, 0, 9], [30, 14, 9], [21, 26, 9], [7, 32, 9], [-7, 32, 9], [-21, 26, 9], [-30, 14, 9], [-33, 0, 9], [-30, -14, 9], [-21, -26, 9], [-7, -32, 9], [7, -32, 9], [21, -26, 9], [30, -14, 9]],
     bags: [], lamps: [[-30, -30], [30, -30], [-30, 30], [30, 30]], barrels: [[-16, 0], [16, 0]], pits: [] },
+  horizon: { name: 'Event Horizon', desc: 'A violet void arena built around a raised central dais. Eight tall pylons ring the dais, four low walls split the outer floor into lanes, and the dark sky glows magenta at the rim. Hold the dais for the high ground, or use the pylons to hide from the boss.', R: 46, stars: true, floorBase: '#2a1c3e', floorTint: [1.0, 0.8, 1.3], wallTint: [1.1, 0.8, 1.3], cloudRGB: '40,12,60', cloudLit: '255,120,220', fog: [0x180a28, 34, 170], sky: [[0, '#05020c'], [0.42, '#1a0a38'], [0.62, '#7a2a9a'], [0.74, '#ff5ad0'], [0.78, '#140620'], [1, '#05020a']], sunXY: [540, 330], sunRGB: '255,140,230', hemi: [0xb080e8, 0x140a20, 0.9], sunL: [0xff9af0, 1.7, [-30, 40, -26]], lamp: 0xc070ff, neon: [0xc070ff, 0xff5ad0, 0xc070ff, 0xff5ad0], dustCol: 0xe0a0ff, dustSize: 0.08,
+    crates: [[-30, -30, 1.8], [30, -30, 1.8], [-30, 30, 1.8], [30, 30, 1.8]],
+    walls: [[-24, 0, 1.4, 12, 3], [24, 0, 1.4, 12, 3], [0, -24, 12, 1.4, 3], [0, 24, 12, 1.4, 3]], pillars: [[10, 4, 7], [4, 10, 7], [-4, 10, 7], [-10, 4, 7], [-10, -4, 7], [-4, -10, 7], [4, -10, 7], [10, -4, 7]], plats: [[0, 0, 12, 12, 1.2]],
+    bags: [], lamps: [[-34, -34], [34, -34], [-34, 34], [34, 34]], barrels: [[-18, 18], [18, -18]], pits: [] },
 };
 const MAP = (() => { const q = new URLSearchParams(location.search).get('map'); if (q && MAPS[q]) return q; return MAPS[save.map] ? save.map : 'depot'; })();
 const TH = MAPS[MAP];
@@ -1846,7 +1850,7 @@ function stepEnemies(dt) {
       }
     } else if (e.type === 'boss') {
       const hpf = e.hp / e.maxHp;
-      if (e.sig === undefined) { e.sig = isStory() ? stageOf(state.wave) : -1; e.sigT = 3; }
+      if (e.sig === undefined) { e.sig = isStory() ? stageOf(state.wave) : (state.wave >= 15 && !isRush()) ? 5 : -1; e.sigT = 3; }
       e.sigT -= dt;
       if (e.sig === 0 && e.sigT <= 0) { e.sigT = 6; if (dist < 9 && !e.slamT) { e.slamT = 0.9; const _rm = new THREE.Mesh(new THREE.RingGeometry(8.2, 9, 40), new THREE.MeshBasicMaterial({ color: 0xff3b3b, transparent: true, opacity: 0.85, side: THREE.DoubleSide, blending: THREE.AdditiveBlending, depthWrite: false, fog: false })); _rm.rotation.x = -Math.PI / 2; _rm.position.y = 0.07; const _dm = new THREE.Mesh(new THREE.CircleGeometry(1, 32), new THREE.MeshBasicMaterial({ color: 0xff3b3b, transparent: true, opacity: 0.35, blending: THREE.AdditiveBlending, depthWrite: false, fog: false })); _dm.rotation.x = -Math.PI / 2; _dm.position.y = 0.06; e.root.add(_rm); e.root.add(_dm); e.slamRing = _rm; e.slamDisc = _dm; say('RIFT SLAM INCOMING', 0.9, 'Get away from the boss!'); sfx('lock', 0.7); } }
       if (e.slamT) {
@@ -1858,6 +1862,16 @@ function stepEnemies(dt) {
       else if (e.sig === 1 && e.sigT <= 0 && !e.blinkT) { e.sigT = 9; const _ba = Math.random() * 6.283; e.blinkPt = { x: Math.max(-R + 2, Math.min(R - 2, player.pos.x + Math.cos(_ba) * 7)), z: Math.max(-R + 2, Math.min(R - 2, player.pos.z + Math.sin(_ba) * 7)) }; e.blinkT = 0.85; spark(p.clone().setY(1.4), 0xb69cff, 20, 6); const _br = new THREE.Mesh(new THREE.RingGeometry(1.7, 2.1, 40), new THREE.MeshBasicMaterial({ color: 0xb69cff, transparent: true, opacity: 0.9, side: THREE.DoubleSide, blending: THREE.AdditiveBlending, depthWrite: false, fog: false })); _br.rotation.x = -Math.PI / 2; _br.position.set(e.blinkPt.x, 0.07, e.blinkPt.z); const _bd = new THREE.Mesh(new THREE.CircleGeometry(1, 32), new THREE.MeshBasicMaterial({ color: 0xb69cff, transparent: true, opacity: 0.3, blending: THREE.AdditiveBlending, depthWrite: false, fog: false })); _bd.rotation.x = -Math.PI / 2; _bd.position.set(e.blinkPt.x, 0.06, e.blinkPt.z); scene.add(_br); scene.add(_bd); e.blinkRing = _br; e.blinkDisc = _bd; say('BLINK INCOMING', 0.85, 'Watch the marked spot!'); sfx('lock', 0.7); }
       else if (e.sig === 2 && e.sigT <= 0) { e.sigT = 8; say('ASSEMBLY', 1.4, 'The Overlord builds reinforcements'); for (let k = 0; k < 2; k++) spawnEnemy('grunt'); sfx('boss', 0.5); }
       else if (e.sig === 3 && e.sigT <= 0) { e.sigT = 5; let _hl = 0; for (const o of enemies) { if (o.dead || o === e || o.hp <= 0) continue; o.hp = Math.min(o.maxHp, o.hp + o.maxHp * 0.04); _hl++; } if (_hl) { say('OVERCHARGE', 1, 'The Tempest empowers the swarm'); sfx('powerup', 0.5); } }
+      else if (e.sig === 5) {
+        if (!e.orbs) { const _og = new THREE.BoxGeometry(0.5, 0.5, 0.5), _om = new THREE.MeshBasicMaterial({ color: 0xc070ff, fog: false }); e.orbs = []; for (let _oi = 0; _oi < 6; _oi++) { const _o = new THREE.Mesh(_og, _om); e.root.add(_o); e.orbs.push(_o); } e.barFg.material.color.setHex(0xc070ff); e._bc0 = 0xc070ff; }
+        e.orbA = (e.orbA || 0) + dt * (e.gpT ? 5 : 1.6); for (let _oi = 0; _oi < e.orbs.length; _oi++) { const _oa = e.orbA + _oi * 1.0472, _or = e.gpT ? 2.0 : 2.8; e.orbs[_oi].position.set(Math.cos(_oa) * _or, 2.1 + Math.sin(t * 2 + _oi) * 0.3, Math.sin(_oa) * _or); e.orbs[_oi].rotation.set(t * 2, t * 3, 0); }
+        if (e.sigT <= 0 && !e.gpT && dist < 40 && NET.mode !== 'client') { e.sigT = 9; e.gpT = 1.8; const _gr = new THREE.Mesh(new THREE.RingGeometry(5.6, 6, 40), new THREE.MeshBasicMaterial({ color: 0xc070ff, transparent: true, opacity: 0.85, side: THREE.DoubleSide, blending: THREE.AdditiveBlending, depthWrite: false, fog: false })); _gr.rotation.x = -Math.PI / 2; _gr.position.y = 0.07; e.root.add(_gr); e.gpRing = _gr; say('GRAVITY PULL', 1.1, 'It drags you in. Break away or sprint out!'); sfx('lock', 0.7); }
+        if (e.gpT) {
+          e.gpT -= dt; if (e.gpRing) { e.gpRing.material.opacity = 0.4 + 0.5 * Math.abs(Math.sin(t * 14)); e.gpRing.scale.setScalar(Math.max(0.3, 0.3 + e.gpT / 1.8 * 1.5)); }
+          if (e.gpT < 1.2 && NET.mode !== 'client' && state.alive && !state.down) { const _px = e.root.position.x - __sv.x, _pz = e.root.position.z - __sv.z, _pl = Math.hypot(_px, _pz); if (_pl > 4) { player.vel.x += _px / _pl * 45 * dt; player.vel.z += _pz / _pl * 45 * dt; } }
+          if (e.gpT <= 0) { e.gpT = 0; if (e.gpRing) { e.root.remove(e.gpRing); e.gpRing.material.dispose(); e.gpRing = null; } if (dist < 7) { hurtT(18 * diff().dmg, p.clone()); player.shake = 0.7; say('SINGULARITY BLAST', 0.9, ''); } spark(p.clone().setY(1.2), 0xc070ff, 24, 7); sfx('boom', 0.6); }
+        }
+      }
       else if (e.sig === 4) { e.spiralA = (e.spiralA || 0) + dt * 2.2; e.spiralT = (e.spiralT === undefined ? 1 : e.spiralT) - dt; if (e.spiralT <= 0 && dist < 40) { e.spiralT = 0.9; for (let k = 0; k < 3; k++) enemyShoot(e, e.spiralA + k * 2.094, 12, 0); } }
       if (e.blinkT) { e.blinkT -= dt; const _bf = 1 - Math.max(0, e.blinkT) / 0.85; if (e.blinkDisc) e.blinkDisc.scale.setScalar(Math.max(0.05, _bf * 2.1)); if (e.blinkRing) e.blinkRing.material.opacity = 0.4 + 0.5 * Math.abs(Math.sin(t * 12)); if (e.blinkT <= 0) { if (e.blinkRing) { scene.remove(e.blinkRing); e.blinkRing = null; } if (e.blinkDisc) { scene.remove(e.blinkDisc); e.blinkDisc = null; } e.blinkT = 0; if (e.blinkPt) { p.x = e.blinkPt.x; p.z = e.blinkPt.z; } spark(p.clone().setY(1.4), 0xb69cff, 26, 7); say('BLINK', 0.7, ''); sfx('shieldbreak', 0.6); } }
       if (e.charging) {
