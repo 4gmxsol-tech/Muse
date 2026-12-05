@@ -2020,7 +2020,7 @@ function stepEnemies(dt) {
         const hm = new THREE.Mesh(ringGeo, new THREE.MeshBasicMaterial({ color: 0xb04aff, transparent: true, opacity: 0.7, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide, fog: false }));
         hm.rotation.x = -Math.PI / 2; hm.position.set(player.pos.x, 0.14, player.pos.z); hm.scale.setScalar(3.2); scene.add(hm);
         e.hex = { m: hm, x: player.pos.x, z: player.pos.z, t: 1.4 }; spark(new THREE.Vector3(e.root.position.x, 1.6 * e.scale, e.root.position.z), 0xb04aff, 8, 4); sfx('gl', 0.3); } }
-      else { e.hex.t -= dt; e.hex.m.material.opacity = 0.35 + 0.35 * Math.abs(Math.sin(e.hex.t * 9));
+      else { e.hex.t -= dt; e.hex.m.material.opacity = 0.35 + 0.35 * Math.abs(Math.sin(e.hex.t * 9)); e.hex.m.material.color.setHex(e.hex.t < 0.45 ? 0xff3a2a : 0xb04aff);
         if (e.hex.t <= 0) { const hx = e.hex; spark(new THREE.Vector3(hx.x, 0.6, hx.z), 0xb04aff, 26, 8); sfx('boom', 0.5); if (state.alive && !state.down && player.pos.y < 2 && Math.hypot(player.pos.x - hx.x, player.pos.z - hx.z) < 3.2) hurt(20 * diff().dmg, new THREE.Vector3(hx.x, 0, hx.z)); scene.remove(hx.m); hx.m.material.dispose(); e.hex = null; e.hexCd = 3.6; } }
     } else if (e.type === 'anchor') {
       // area-denial bruiser: lumbers toward you and projects a slowing field
@@ -2167,7 +2167,9 @@ function stepPickups(dt) {
     } else if (p.life <= 0 && NET.mode !== 'client') { scene.remove(p.m); pickups.splice(i, 1); }
   }
 }
+function cancelHex(e) { if (e.hex) { scene.remove(e.hex.m); e.hex.m.material.dispose(); e.hex = null; e.hexCd = 3.6; return true; } return false; }
 function dropLoot(e) {
+  cancelHex(e);
   const T = e.T, pos = e.root.position; let coins = Math.round(T.coin * diff().coin * (e.elite ? 3 : 1) * (e.bigBro ? 3 : 1));
   const n = e.type === 'boss' ? 10 : e.type === 'heavy' ? 3 : 2; for (let i = 0; i < n; i++) { const v = Math.max(1, Math.round(coins / (n - i))); coins -= v; dropPickup(pos, 'coin', v); }
   const lowHp = state.hp < state.maxHp * 0.4; const drops = e.type === 'boss' ? 3 : (Math.random() < 0.6 ? 1 : 0) + (Math.random() < 0.15 ? 1 : 0); if (lowHp && !isPvp() && Math.random() < 0.45) dropPickup(pos, 'health');
@@ -2813,6 +2815,7 @@ function damageEnemy(e, dmg, head, point, quiet) {
   if (e.dead) return;
   if (e.under && dmg < 9000) return;
   if (dmg < 9000 && NET.mode !== 'client' && ((e.type === 'charger' && e.chgS === 'dazed') || (e.type === 'ravager' && e.ravS === 'land'))) dmg *= e.type === 'charger' ? 1.3 : 1.25;
+  if (e.type === 'hexer' && head && dmg < 9000 && NET.mode !== 'client' && cancelHex(e)) floatText(e.root.position.clone().setY(2.4), 'HEX BROKEN', 'k');
   if (e.type === 'mender' && head && dmg < 9000 && NET.mode !== 'client' && e.healT !== undefined) { e.healT += 1.5; floatText(e.root.position.clone().setY(2.4), 'HEAL DELAYED', 'k'); }
   if (e.type === 'berserk' && dmg < 9000 && NET.mode !== 'client') { if (e.enr) dmg *= 1.2; if (head && e.meleeT !== undefined) e.meleeT = Math.max(e.meleeT, 0) + 0.45; }
   if (e.markT > 0 && dmg < 9000) dmg *= (state.skills && state.skills.ranger_bonus) ? 1.45 : 1.3;
