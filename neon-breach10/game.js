@@ -2039,7 +2039,7 @@ function stepEnemies(dt) {
     } else if (e.type === 'berserk') {
       // melee brawler: at half health it enrages, 1.8x faster and hits harder
       if (!state._bersW) { state._bersW = 1; say('BERSERKER', 1.4, 'Enrages at half health: much faster, hits harder'); }
-      if (!e.enr && e.hp <= e.maxHp * 0.5 && NET.mode !== 'client') { e.enr = 1; spark(p.clone().setY(1.4 * e.scale), 0xff4a3a, 20, 6); sfx('shieldbreak', 0.5); }
+      if (!e.enr && e.hp <= e.maxHp * 0.5 && NET.mode !== 'client') { e.enr = 1; spark(p.clone().setY(1.4 * e.scale), 0xff4a3a, 20, 6); floatText(p.clone().setY(3.2 * e.scale), 'ENRAGED!', 'k'); sfx('shieldbreak', 0.5); }
       if (e.enr && e.flash <= 0) e.mat.emissive.setHex(Math.floor(e.t * 10) % 2 ? 0x6a0a0a : 0x2a0000);
       const bspd = e.speed * (e.enr ? 1.8 : 1); let mx = 0, mz = 0;
       if (dist > 1.8) { mx = fxn; mz = fzn; }
@@ -2168,6 +2168,7 @@ function dropLoot(e) {
   const T = e.T, pos = e.root.position; let coins = Math.round(T.coin * diff().coin * (e.elite ? 3 : 1) * (e.bigBro ? 3 : 1));
   const n = e.type === 'boss' ? 10 : e.type === 'heavy' ? 3 : 2; for (let i = 0; i < n; i++) { const v = Math.max(1, Math.round(coins / (n - i))); coins -= v; dropPickup(pos, 'coin', v); }
   const lowHp = state.hp < state.maxHp * 0.4; const drops = e.type === 'boss' ? 3 : (Math.random() < 0.6 ? 1 : 0) + (Math.random() < 0.15 ? 1 : 0); if (lowHp && !isPvp() && Math.random() < 0.45) dropPickup(pos, 'health');
+  if (e.type === 'berserk' && !isPvp()) { dropPickup({ x: pos.x + 0.7, z: pos.z }, 'health'); if (e.enr) dropPickup({ x: pos.x - 0.7, z: pos.z }, 'armor'); }
   if (e.type !== 'boss' && Math.random() < 0.07) dropPickup(pos, Math.random() < 0.5 ? 'rage' : 'haste');
   if (!isPvp() && (e.type === 'boss' || Math.random() < 0.035)) dropPickup(pos, ['nuke', 'magnet', 'surge', 'emp', 'od', 'ct'][Math.floor(Math.random() * 6)]);
   if (!isPvp() && (e.type === 'boss' || e.bro || Math.random() < 0.035)) dropPickup(pos, 'orb'); if (!isPvp() && e.bigBro) { dropPickup({ x: pos.x + 0.8, z: pos.z }, 'armor'); dropPickup({ x: pos.x - 0.8, z: pos.z }, 'health'); }
