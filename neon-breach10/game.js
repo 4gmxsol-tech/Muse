@@ -3948,6 +3948,7 @@ function finishOk(c, how) {
   if (VC.on) netSend({ t: 'vj', on: 1 });
 }
 function onNetClose() {
+  if (NET.lan && NET.mode === 'client') { if (!state.over) { state.over = true; state.alive = false; state.phase = 'over'; if (document.exitPointerLock) document.exitPointerLock(); showMenu('DISCONNECTED', 'The Wi-Fi link to the host dropped. Join again with a new code.', 'BACK TO LOBBY', true); } return; }
   if (NET.mode !== 'client' || state.over || NET.reconn > 0) { if (NET.mode === 'client' && state.over) netUi(); return; }
   NET.reconn = 1; netUi(); say('CONNECTION LOST', 2.2, 'auto-reconnecting...');
   const again = async () => {
@@ -3977,6 +3978,54 @@ function joinRoom(code) {
     if (NET.joining) { NET.joining = false; netUi(); mpStatus('Could not connect to room ' + code + ' after ' + round + ' rounds. Tried: ' + diagStr() + '. Check the code and that the host lobby is open, then press Join to retry.'); }
   })();
 }
+// ---------- Local Wi-Fi: manual WebRTC link, no internet and no server needed ----------
+const LAN = { pend: null, pcs: [] };
+const lanGather = (pc) => new Promise((r) => { if (pc.iceGatheringState === 'complete') return r(); const t = setTimeout(r, 3500); pc.onicegatheringstatechange = () => { if (pc.iceGatheringState === 'complete') { clearTimeout(t); r(); } }; });
+const lanSay = (t) => { const el = $('lanSt'); if (el) el.textContent = t; };
+const lanPack = (kind, sdp) => 'NB1~' + kind + '~' + MAP + '~' + btoa(sdp);
+const lanUnpack = (txt) => { const p = String(txt || '').trim().split('~'); if (p.length !== 4 || p[0] !== 'NB1') return null; try { return { kind: p[1], map: p[2], sdp: atob(p[3]) }; } catch (e) { return null; } };
+async function lanHostOffer() {
+  if (!window.RTCPeerConnection) { lanSay('This browser has no WebRTC'); return; }
+  audioInit(); NET.name = myName();
+  if (NET.mode !== 'host') { NET.mode = 'host'; NET.room = genCode(); NET.pid = 0; NET.lan = 1; lobbyShow(); netUi(); }
+  lanSay('Making a code...');
+  const pc = new RTCPeerConnection({ iceServers: [] }), dc = pc.createDataChannel('nb', { ordered: true });
+  LAN.pend = pc; LAN.pcs.push(pc);
+  dc.onopen = () => { const rc = new RConn((m) => { if (dc.readyState === 'open') dc.send(JSON.stringify(m)); }); rc.lan = true; dc.onmessage = (e) => { let d; try { d = JSON.parse(e.data); } catch (x) { return; } rc.emit('data', d); }; dc.onclose = () => { if (rc.open) { rc.open = false; rc.emit('close'); } }; hostAccept(rc); lanSay('A player connected over Wi-Fi. Press "Add player" again for the next one.'); if (LAN.pend === pc) LAN.pend = null; };
+  await pc.setLocalDescription(await pc.createOffer()); await lanGather(pc);
+  $('lanOut').value = lanPack('o', pc.localDescription.sdp); $('lanIn').value = '';
+  lanSay('Send the code above to the other phone (copy or Share). Then paste the code it gives back below and press Connect.');
+}
+async function lanJoinCode(txt) {
+  const d = lanUnpack(txt); if (!d || d.kind !== 'o') { lanSay('That is not a host code. Use the code from "Host on Wi-Fi".'); return; }
+  if (d.map && d.map !== MAP) { save.map = d.map; persist(); location.replace(location.pathname + '?map=' + d.map + '&lanjoin=' + encodeURIComponent(txt.trim())); return; }
+  audioInit(); NET.name = myName(); NET.lan = 1; NET.room = 'WIFI'; NET.joining = true; lanSay('Connecting...');
+  const pc = new RTCPeerConnection({ iceServers: [] }); LAN.pcs.push(pc); let done = false;
+  pc.ondatachannel = (ev) => {
+    const dc = ev.channel; const c = new RConn((m) => { if (dc.readyState === 'open') dc.send(JSON.stringify(m)); }); c.lan = true;
+    dc.onmessage = (e) => { let m; try { m = JSON.parse(e.data); } catch (x) { return; } if (m && m.t === 'wel' && !done) { done = true; NET.joining = false; finishOk(c, 'wifi'); } clientMsg(m); };
+    dc.onclose = () => { if (c.open) { c.open = false; c.emit('close'); } }; c.on('close', onNetClose);
+    const hi = () => c.send({ t: 'hi', name: NET.name, cls: settings.cls, col: colHex(settings.col), tk: NET.token });
+    if (dc.readyState === 'open') hi(); else dc.onopen = hi;
+  };
+  pc.onconnectionstatechange = () => { if (!done && (pc.connectionState === 'failed')) { NET.joining = false; lanSay('Could not link. Phones must be on the same Wi-Fi (or one phone hotspot) and the router must allow devices to talk to each other.'); } };
+  await pc.setRemoteDescription({ type: 'offer', sdp: d.sdp }); await pc.setLocalDescription(await pc.createAnswer()); await lanGather(pc);
+  $('lanOut').value = lanPack('a', pc.localDescription.sdp);
+  lanSay('Send this answer code back to the host. The host pastes it and presses Connect.');
+}
+async function lanHostConnect(txt) {
+  const d = lanUnpack(txt); if (!d || d.kind !== 'a') { lanSay('That is not an answer code from the other phone.'); return; }
+  const pc = LAN.pend; if (!pc) { lanSay('Press "Add player" first to make a new code.'); return; }
+  try { await pc.setRemoteDescription({ type: 'answer', sdp: d.sdp }); lanSay('Linking...'); } catch (e) { lanSay('Could not use that code. Press "Add player" for a fresh one.'); }
+}
+{ const g = (id) => $(id);
+  if (g('lanHost')) {
+    g('lanHost').addEventListener('click', lanHostOffer);
+    g('lanJoin').addEventListener('click', () => { $('lanOut').value = ''; lanSay('Paste the host code below, then press Connect.'); LAN.mode = 'join'; });
+    g('lanGo').addEventListener('click', () => { if (NET.mode === 'host') lanHostConnect($('lanIn').value); else lanJoinCode($('lanIn').value); });
+    g('lanCopy').addEventListener('click', async () => { const v = $('lanOut').value; if (!v) return; try { if (navigator.share) await navigator.share({ text: v }); else await navigator.clipboard.writeText(v); lanSay('Code copied / shared.'); } catch (e) { $('lanOut').select(); try { document.execCommand('copy'); lanSay('Code copied.'); } catch (x) {} } });
+    const lj = new URLSearchParams(location.search).get('lanjoin'); if (lj) setTimeout(() => { const t = document.querySelector('button.nv[data-tab=coop]'); if (t) t.click(); $('mp').open = true; $('lanIn').value = lj; lanJoinCode(lj); }, 900);
+  } }
 function mkPlayer(pid, name) { let p = NET.players.get(pid); if (!p) { p = { pid, name: name || 'Player', pos: new THREE.Vector3(0, 1.7, 22), yaw: 0, pitch: 0, hp: 100, alive: true, mv: 0, cur: 'rifle', av: null }; NET.players.set(pid, p); } if (name) p.name = name; return p; }
 function clientMsg(m) {
   if (!m || typeof m !== 'object') return;
