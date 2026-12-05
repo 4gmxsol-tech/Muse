@@ -444,3 +444,27 @@ html body .fcard:not(.on):focus{border-color:var(--edge)}
     document.head.appendChild(st);
   }
 }
+
+// ---- v12e58: in-game top HUD declutter in co-op: status chip to bottom centre, emotes collapse to one button ----
+{
+  const bar = $('emoBar');
+  if (bar && !$('emoTog')) {
+    const t = document.createElement('button'); t.type = 'button'; t.id = 'emoTog'; t.setAttribute('aria-label', 'Emotes'); t.textContent = '\u{1F600}';
+    bar.insertBefore(t, bar.firstChild);
+    t.addEventListener('click', (e) => { e.stopPropagation(); bar.classList.toggle('open'); });
+    bar.addEventListener('click', (e) => { if (e.target !== t && e.target.closest('button')) setTimeout(() => bar.classList.remove('open'), 150); });
+    const st = document.createElement('style'); st.id = 'hudTop';
+    st.textContent = `
+#emoBar[id]{left:auto;right:max(66px,calc(env(safe-area-inset-right) + 66px));top:calc(158px + env(safe-area-inset-top));transform:none;padding:0;border-radius:22px;flex-direction:row-reverse;align-items:center;background:rgba(15,12,24,.7);border:1px solid var(--edge)}
+#emoBar[id] #emoTog{width:44px;height:44px;font-size:22px;padding:0}
+#emoBar[id] button:not(#emoTog){display:none;width:40px;height:44px}
+#emoBar[id].open button:not(#emoTog){display:block}
+#emoBar[id].open{max-width:calc(100vw - 80px);overflow-x:auto}
+html body.touch #netChip[id]{position:fixed;left:50%;right:auto;top:auto;bottom:calc(var(--bp,48px) + 40px);transform:translateX(-50%);font:700 10px/1.2 system-ui,sans-serif;padding:3px 9px;max-width:min(46vw,260px);text-align:center;white-space:normal;z-index:56;pointer-events:none}
+@media (orientation:landscape){html body.touch #emoBar[id]{top:calc(8px + env(safe-area-inset-top));right:calc(max(14px,env(safe-area-inset-right)) + 190px)}}
+@media (orientation:landscape){html body.touch #micWrap{top:calc(8px + env(safe-area-inset-top))!important;right:calc(max(14px,env(safe-area-inset-right)) + 256px)!important}}
+@media (max-width:430px) and (orientation:portrait){html body.touch #micWrap{top:calc(214px + env(safe-area-inset-top))!important}}
+`;
+    document.head.appendChild(st);
+  }
+}
