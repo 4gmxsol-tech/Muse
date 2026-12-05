@@ -1914,7 +1914,7 @@ function stepEnemies(dt) {
       e.chgT -= dt;
       if (e.chgS === 'walk') { const want = 12; if (dist > want) { p.x += fxn * e.speed * dt; p.z += fzn * e.speed * dt; collide(p, e.radius, 0); moving = true; } if (e.chgT <= 0 && dist < 22) { e.chgS = 'wind'; e.chgT = 0.9; e.chgDx = fxn; e.chgDz = fzn; } }
       else if (e.chgS === 'wind') { e.flash = Math.max(e.flash || 0, 0.05); e.chgDx = fxn; e.chgDz = fzn; if (e.chgT <= 0) { e.chgS = 'rush'; e.chgT = 1.3; sfx('lock', 0.5); } }
-      else if (e.chgS === 'rush') { const sp = 15; p.x += e.chgDx * sp * dt; p.z += e.chgDz * sp * dt; collide(p, e.radius, 0); moving = true; if (e.hitK !== undefined) e.hitK = Math.max(e.hitK, 0); if (!e.chgHit && dist < 1.7 && state.alive && !state.down) { e.chgHit = 1; hurt(28 * diff().dmg, new THREE.Vector3(p.x, 0, p.z)); player.shake = Math.max(player.shake || 0, 0.4); e.chgT = 0; } if (e.chgT <= 0) { e.chgS = 'dazed'; e.chgT = 1.8; e.chgHit = 0; spark(p.clone().setY(1), 0xffc060, 8, 4); } }
+      else if (e.chgS === 'rush') { const sp = 15, _cx = p.x, _cz = p.z; p.x += e.chgDx * sp * dt; p.z += e.chgDz * sp * dt; collide(p, e.radius, 0); moving = true; if (!e.chgHit && e.chgT > 0.15 && Math.hypot(p.x - _cx, p.z - _cz) < sp * dt * 0.4 && NET.mode !== 'client') { e.chgS = 'dazed'; e.chgT = 3.2; e.wallStun = 1; e.flash = 0.2; spark(p.clone().setY(1.2), 0xffe080, 18, 6); floatText(p.clone().setY(2.6), 'STUNNED', 'k'); sfx('shieldbreak', 0.4); player.shake = Math.max(player.shake || 0, 0.15); } if (e.hitK !== undefined) e.hitK = Math.max(e.hitK, 0); if (!e.chgHit && dist < 1.7 && state.alive && !state.down) { e.chgHit = 1; hurt(28 * diff().dmg, new THREE.Vector3(p.x, 0, p.z)); player.shake = Math.max(player.shake || 0, 0.4); e.chgT = 0; } if (e.chgT <= 0) { e.chgS = 'dazed'; e.chgT = 1.8; e.chgHit = 0; spark(p.clone().setY(1), 0xffc060, 8, 4); } }
       else if (e.chgS === 'dazed') { if (e.chgT <= 0) { e.chgS = 'walk'; e.chgT = 2 + Math.random() * 1.5; } }
     } else if (e.type === 'ravager') {
       // stalks in, crouches and glows, then leaps through the air and slams down
@@ -2810,6 +2810,7 @@ function flameTick(origin, muzzle, W) {
 function damageEnemy(e, dmg, head, point, quiet) {
   if (e.dead) return;
   if (e.under && dmg < 9000) return;
+  if (dmg < 9000 && NET.mode !== 'client' && ((e.type === 'charger' && e.chgS === 'dazed') || (e.type === 'ravager' && e.ravS === 'land'))) dmg *= e.type === 'charger' ? 1.3 : 1.25;
   if (e.type === 'berserk' && dmg < 9000 && NET.mode !== 'client') { if (e.enr) dmg *= 1.2; if (head && e.meleeT !== undefined) e.meleeT = Math.max(e.meleeT, 0) + 0.45; }
   if (e.markT > 0 && dmg < 9000) dmg *= (state.skills && state.skills.ranger_bonus) ? 1.45 : 1.3;
   if (NET.mode === 'client') { e.flash = 0.12; spark(point, 0xff7a3d, head ? 9 : 5, 4); hitMarker(head); sfx(head ? 'headshot' : 'hit', 0.6); if (dmg < 9000) floatText(point, Math.round(dmg) + (head ? '!' : ''), head ? 'h' : ''); netSend({ t: 'hit', id: e.id, d: Math.round(dmg), h: head ? 1 : 0 }); return; }
