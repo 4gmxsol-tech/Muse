@@ -285,6 +285,22 @@ html body #tut .st{width:104px}
 html body #tut .st b{display:block;letter-spacing:1px;text-transform:uppercase;font-size:13px}
 @media(orientation:landscape){html body #tut .tc{grid-template-columns:repeat(5,104px)}}
 html body #tut .tx{grid-column:1/-1;justify-self:center;margin-top:14px;padding:12px 26px;border:1.5px solid #ffb25a;border-radius:999px;color:#ffd48a;font-weight:800;letter-spacing:2px;text-transform:uppercase;box-shadow:0 0 16px rgba(255,160,60,.45)}
+<style id="nb-neon">
+/* v12e102: neon real buttons for EXTERNAL menus (approved redesign).
+   Cyan #00f0ff + pink #ff2d95, glow, 3D inset, pressed = translateY(3px).
+   In-game touch controls (.tbtn, #btnFire, #btnJump, #btnRel, #joy) are NOT touched here. */
+.btn{border:2px solid #ff2d95;background:linear-gradient(180deg,#ff5cab,#c4005e 55%,#7a0038);color:#fff;box-shadow:0 0 0 1px rgba(255,45,149,.35),0 0 22px rgba(255,45,149,.5),inset 0 1px 0 rgba(255,255,255,.35),inset 0 -4px 0 rgba(0,0,0,.45),0 5px 0 #4d0023;text-shadow:0 0 12px rgba(255,255,255,.65),0 1px 0 #4d0023}
+.btn:hover{filter:brightness(1.12)}
+.btn:active{transform:translateY(3px) scale(.98);box-shadow:0 0 0 1px rgba(255,45,149,.35),0 0 10px rgba(255,45,149,.5),inset 0 2px 8px rgba(0,0,0,.55),0 1px 0 #4d0023}
+.chip{border:2px solid #00f0ff;background:linear-gradient(180deg,#0b2a33,#06121a);color:#eaffff;box-shadow:0 0 0 1px rgba(0,240,255,.25),0 0 14px rgba(0,240,255,.35),inset 0 1px 0 rgba(255,255,255,.22),inset 0 -3px 0 rgba(0,0,0,.5),0 3px 0 #03222b;text-shadow:0 0 10px rgba(0,240,255,.7)}
+.chip:hover{filter:brightness(1.15)}
+.chip:active{transform:translateY(3px) scale(.97);box-shadow:0 0 0 1px rgba(0,240,255,.3),0 0 8px rgba(0,240,255,.45),inset 0 2px 8px rgba(0,0,0,.6),0 1px 0 #03222b}
+.chip.on{border-color:#ff2d95;background:linear-gradient(180deg,#ff5cab,#c4005e);color:#fff;box-shadow:0 0 0 1px rgba(255,45,149,.4),0 0 18px rgba(255,45,149,.6),inset 0 1px 0 rgba(255,255,255,.35),inset 0 -3px 0 rgba(0,0,0,.45),0 3px 0 #4d0023;text-shadow:0 0 10px rgba(255,255,255,.7)}
+#menuTools button{border-color:#00f0ff}
+.mapc{border:2px solid #00f0ff;background:linear-gradient(180deg,#0b2a33,#06121a);box-shadow:0 0 0 1px rgba(0,240,255,.2),0 0 14px rgba(0,240,255,.3),inset 0 1px 0 rgba(255,255,255,.15),0 3px 0 #03222b}
+.mapc:hover{transform:translateY(-2px);border-color:#7df9ff}
+.mapc:active{transform:translateY(3px) scale(.97);box-shadow:0 0 8px rgba(0,240,255,.4),0 1px 0 #03222b}
+.mapc.on{border-color:#ff2d95;box-shadow:0 0 0 1px rgba(255,45,149,.4),0 0 18px rgba(255,45,149,.55),0 3px 0 #4d0023}
 </style>
 </head><body><div id="vig" style="position:fixed;inset:0;pointer-events:none;z-index:2;background:radial-gradient(ellipse at center,transparent 55%,rgba(6,4,16,0.42) 100%)"></div>
 <div id="hud">

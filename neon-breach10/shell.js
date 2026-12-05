@@ -475,3 +475,41 @@ html body.touch #netChip[id]{position:fixed;left:50%;right:auto;top:auto;bottom:
   st.textContent = `#buffChip{display:none;position:fixed;left:50%;transform:translateX(-50%);top:calc(64px + env(safe-area-inset-top));z-index:56;pointer-events:none;font:800 11px/1.2 system-ui,sans-serif;letter-spacing:.06em;padding:4px 10px;border-radius:12px;background:rgba(15,12,24,.72);border:1px solid #9aa8ff;color:#e6e9ff;white-space:nowrap}body.menuopen #buffChip{display:none!important}@media (orientation:portrait){#buffChip{top:calc(158px + env(safe-area-inset-top))}}`;
   document.head.appendChild(st);
 }
+
+// ---- v12e102: neon real buttons for external menus (approved redesign). ----
+// Appended last, so these rules win ties over the shell styles above.
+// In-game touch controls (.tbtn, #btnFire, #btnJump, #btnRel, #joy, #abBtn,
+// #revBtn, #camBtn, #swapBtn) are NOT touched here.
+{
+  const st = document.createElement('style'); st.id = 'nbNeon';
+  st.textContent = `
+#menu .chip,#shop .chip{border:2px solid #00f0ff;background:linear-gradient(180deg,#0b2a33,#06121a);color:#eaffff;box-shadow:0 0 0 1px rgba(0,240,255,.25),0 0 14px rgba(0,240,255,.35),inset 0 1px 0 rgba(255,255,255,.22),inset 0 -3px 0 rgba(0,0,0,.5),0 3px 0 #03222b;text-shadow:0 0 10px rgba(0,240,255,.7)}
+#menu .chip:hover,#shop .chip:hover{filter:brightness(1.15)}
+#menu .chip:active,#shop .chip:active{transform:translateY(3px) scale(.97);box-shadow:0 0 0 1px rgba(0,240,255,.3),0 0 8px rgba(0,240,255,.45),inset 0 2px 8px rgba(0,0,0,.6),0 1px 0 #03222b}
+#menu .chip.on,#shop .chip.on{border-color:#ff2d95;background:linear-gradient(180deg,#ff5cab,#c4005e);color:#fff;box-shadow:0 0 0 1px rgba(255,45,149,.4),0 0 18px rgba(255,45,149,.6),inset 0 1px 0 rgba(255,255,255,.35),inset 0 -3px 0 rgba(0,0,0,.45),0 3px 0 #4d0023;text-shadow:0 0 10px rgba(255,255,255,.7)}
+#menu .mapc{border:2px solid #00f0ff;background:linear-gradient(180deg,#0b2a33,#06121a);box-shadow:0 0 0 1px rgba(0,240,255,.2),0 0 14px rgba(0,240,255,.3),inset 0 1px 0 rgba(255,255,255,.15),0 3px 0 #03222b}
+#menu .mapc:active{transform:translateY(3px) scale(.97)}
+#menu .mapc.on{border-color:#ff2d95;box-shadow:0 0 0 1px rgba(255,45,149,.4),0 0 18px rgba(255,45,149,.55),0 3px 0 #4d0023;transform:translateY(-3px)}
+#menuTools button{border-color:#00f0ff}
+.fcard{border:2px solid #00f0ff;background:linear-gradient(180deg,#0b2a33,#06121a);box-shadow:0 0 0 1px rgba(0,240,255,.2),0 0 14px rgba(0,240,255,.3),inset 0 1px 0 rgba(255,255,255,.15),0 3px 0 #03222b}
+.fcard .fi{color:#00f0ff;text-shadow:0 0 10px rgba(0,240,255,.7)}
+.fcard:active{transform:translateY(3px) scale(.97);box-shadow:0 0 8px rgba(0,240,255,.4),0 1px 0 #03222b}
+.fcard.on{border-color:#ff2d95;background:linear-gradient(180deg,#3a0a26,#160510);box-shadow:0 0 0 1px rgba(255,45,149,.4),0 0 18px rgba(255,45,149,.55),0 3px 0 #4d0023}
+#coopGo{border-color:#ff2d95;background:linear-gradient(180deg,#ff5cab,#c4005e 55%,#7a0038);color:#fff;box-shadow:0 0 0 1px rgba(255,45,149,.35),0 0 18px rgba(255,45,149,.5),inset 0 1px 0 rgba(255,255,255,.35),inset 0 -3px 0 rgba(0,0,0,.45),0 3px 0 #4d0023;text-shadow:0 0 12px rgba(255,255,255,.65)}
+#coopGo:active{transform:translateY(3px) scale(.98)}
+#shellNav .nv{color:#bfefff}
+#shellNav .nv:active{transform:translateY(2px) scale(.94)}
+#shellNav .nv.on{color:#fff;background:linear-gradient(180deg,rgba(255,45,149,.38),rgba(196,0,94,.3));box-shadow:inset 0 0 0 1px rgba(255,45,149,.65),0 0 14px rgba(255,45,149,.45)}
+#shellNav #play{border:2px solid #ff2d95;background:radial-gradient(circle at 35% 30%,#ff6fb1,#c4005e 55%,#5c002e);color:#fff;box-shadow:0 0 0 1px rgba(255,45,149,.4),0 0 26px rgba(255,45,149,.65),inset 0 2px 0 rgba(255,255,255,.4),inset 0 -6px 0 rgba(0,0,0,.45),0 5px 0 #4d0023;text-shadow:0 0 12px rgba(255,255,255,.7)}
+#shellNav #play:active{transform:translateY(4px);box-shadow:0 0 0 1px rgba(255,45,149,.4),0 0 12px rgba(255,45,149,.55),inset 0 2px 8px rgba(0,0,0,.6),0 1px 0 #4d0023}
+#menuBtn{border:2px solid #00f0ff;background:linear-gradient(180deg,#0b2a33,#06121a);box-shadow:0 0 14px rgba(0,240,255,.45),inset 0 1px 0 rgba(255,255,255,.25),inset 0 -3px 0 rgba(0,0,0,.5);width:44px;height:44px}
+#menuBtn:active{transform:translateY(2px) scale(.94)}
+#menuPop button{border:2px solid #00f0ff;background:linear-gradient(180deg,#0b2a33,#06121a);box-shadow:0 0 12px rgba(0,240,255,.4),inset 0 1px 0 rgba(255,255,255,.22),inset 0 -3px 0 rgba(0,0,0,.5);width:44px;height:44px}
+#menuPop button:active{transform:translateY(2px) scale(.92)}
+body #hudGear,body #hudSet,body #fsBtn{border:2px solid #00f0ff;background:linear-gradient(180deg,#0b2a33,#06121a);color:#eaffff;box-shadow:0 0 14px rgba(0,240,255,.45),inset 0 1px 0 rgba(255,255,255,.25),inset 0 -3px 0 rgba(0,0,0,.5);text-shadow:0 0 10px rgba(0,240,255,.7)}
+body #hudGear:active,body #hudSet:active,body #fsBtn:active{transform:translateY(2px) scale(.94)}
+body #btnPause{border-color:#00f0ff;background:radial-gradient(circle at 50% 35%,rgba(0,240,255,.45),rgba(6,18,26,.85));box-shadow:inset 0 0 14px rgba(0,240,255,.35),0 0 16px rgba(0,240,255,.55),0 3px 0 #03222b}
+body #btnPause:active{transform:translateY(2px) scale(.94);box-shadow:inset 0 0 14px rgba(0,240,255,.5),0 0 8px rgba(0,240,255,.5),0 1px 0 #03222b}
+`;
+  document.head.appendChild(st);
+}

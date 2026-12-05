@@ -31,8 +31,8 @@ body[data-xh=gap] #cross .h{background:linear-gradient(90deg,var(--xc) 38%,trans
 body.nodmg .fl{display:none}
 #edBtn{margin-left:6px}
 #edBar{position:fixed;left:50%;bottom:calc(10px + env(safe-area-inset-bottom));transform:translateX(-50%);z-index:300;display:none;gap:8px;background:rgba(15,12,24,.92);border:2px solid var(--accent);border-radius:30px;padding:6px 12px;align-items:center;color:#fff;font:700 14px system-ui}
-#edBar button{width:44px;height:44px;border-radius:50%;border:2px solid #4a3f5e;background:#1a1626;color:#fff;font-size:22px;cursor:pointer;display:grid;place-items:center;touch-action:manipulation}
-#edBar button:active{transform:scale(.92)}#edBar .ok{border-color:#5dff9a;color:#5dff9a}#edBar .rs{border-color:#ff5e62;color:#ff8a8a}
+#edBar button{width:44px;height:44px;border-radius:50%;border:2px solid #00f0ff;background:linear-gradient(180deg,#0b2a33,#06121a);color:#eaffff;font-size:22px;cursor:pointer;display:grid;place-items:center;touch-action:manipulation;box-shadow:0 0 12px rgba(0,240,255,.4),inset 0 1px 0 rgba(255,255,255,.22),inset 0 -3px 0 rgba(0,0,0,.5);text-shadow:0 0 10px rgba(0,240,255,.7)}
+#edBar button:active{transform:translateY(2px) scale(.94)}#edBar .ok{border-color:#5dff9a;color:#5dff9a;box-shadow:0 0 12px rgba(93,255,154,.5),inset 0 1px 0 rgba(255,255,255,.22),inset 0 -3px 0 rgba(0,0,0,.5)}#edBar .rs{border-color:#ff5e62;color:#ff8a8a;box-shadow:0 0 12px rgba(255,94,98,.5),inset 0 1px 0 rgba(255,255,255,.22),inset 0 -3px 0 rgba(0,0,0,.5)}
 body.editing{touch-action:none}
 body.editing .ov{display:none!important}
 body.editing #hud,body.editing #tc{visibility:visible!important;opacity:1!important}
