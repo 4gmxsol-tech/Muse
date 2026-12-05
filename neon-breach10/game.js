@@ -80,6 +80,8 @@ const ACH = [
   { id: 'victor', n: 'Victory', d: 'Win a campaign run', t: () => !!ACHX.win },
   { id: 'nightmare', n: 'Nightmare Survivor', d: 'Win on Nightmare', t: () => !!ACHX.nm },
   { id: 'endless20', n: 'Marathon', d: 'Reach wave 20 in Endless', t: () => isEndless() && state.wave >= 20 },
+  { id: 'bers', n: 'Cooled Down', d: 'Kill an enraged Berserker', t: () => !!ACHX.bersE },
+  { id: 'bers3', n: 'Brawl Breaker', d: 'Kill 3 Berserkers in one run', t: () => (ACHX.bersN || 0) >= 3 },
   { id: 'rich', n: 'Big Spender', d: 'Hold 1000 coins at once', t: () => state.coins >= 1000 },
   { id: 'explorer', n: 'Explorer', d: 'Play all 5 arenas', t: () => (save.meta.maps || []).length >= 5 },
   { id: 'daily', n: 'Daily Driver', d: 'Finish a daily challenge', t: () => !!ACHX.daily },
@@ -2168,7 +2170,7 @@ function dropLoot(e) {
   const T = e.T, pos = e.root.position; let coins = Math.round(T.coin * diff().coin * (e.elite ? 3 : 1) * (e.bigBro ? 3 : 1));
   const n = e.type === 'boss' ? 10 : e.type === 'heavy' ? 3 : 2; for (let i = 0; i < n; i++) { const v = Math.max(1, Math.round(coins / (n - i))); coins -= v; dropPickup(pos, 'coin', v); }
   const lowHp = state.hp < state.maxHp * 0.4; const drops = e.type === 'boss' ? 3 : (Math.random() < 0.6 ? 1 : 0) + (Math.random() < 0.15 ? 1 : 0); if (lowHp && !isPvp() && Math.random() < 0.45) dropPickup(pos, 'health');
-  if (e.type === 'berserk' && !isPvp()) { dropPickup({ x: pos.x + 0.7, z: pos.z }, 'health'); if (e.enr) dropPickup({ x: pos.x - 0.7, z: pos.z }, 'armor'); }
+  if (e.type === 'berserk' && !isPvp()) { if (e.enr) ACHX.bersE = 1; ACHX.bersN = (state._bersN = (state._bersN || 0) + 1); dropPickup({ x: pos.x + 0.7, z: pos.z }, 'health'); if (e.enr) dropPickup({ x: pos.x - 0.7, z: pos.z }, 'armor'); }
   if (e.type !== 'boss' && Math.random() < 0.07) dropPickup(pos, Math.random() < 0.5 ? 'rage' : 'haste');
   if (!isPvp() && (e.type === 'boss' || Math.random() < 0.035)) dropPickup(pos, ['nuke', 'magnet', 'surge', 'emp', 'od', 'ct'][Math.floor(Math.random() * 6)]);
   if (!isPvp() && (e.type === 'boss' || e.bro || Math.random() < 0.035)) dropPickup(pos, 'orb'); if (!isPvp() && e.bigBro) { dropPickup({ x: pos.x + 0.8, z: pos.z }, 'armor'); dropPickup({ x: pos.x - 0.8, z: pos.z }, 'health'); }
