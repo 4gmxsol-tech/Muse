@@ -2029,7 +2029,7 @@ function stepEnemies(dt) {
         const am = new THREE.Mesh(ringGeo, new THREE.MeshBasicMaterial({ color: 0x2ad0c0, transparent: true, opacity: 0.4, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide, fog: false }));
         am.rotation.x = -Math.PI / 2; am.position.y = 0.1 / (e.scale || 1); am.scale.setScalar(7 / (e.scale || 1)); e.root.add(am); e.aura = am;
       }
-      e.aura.material.opacity = 0.26 + 0.16 * Math.sin(e.t * 4); e.aura.material.color.setHex(dist < 7 && player.pos.y < 3 ? 0xff5a3a : 0x2ad0c0);
+      { const _in = dist < 7 && player.pos.y < 3; e.aura.material.opacity = (_in ? 0.55 : 0.26) + 0.16 * Math.sin(e.t * 4); e.aura.material.color.setHex(_in ? 0xff3a1a : 0x2ad0c0); }
       const want = 6; let mx = 0, mz = 0;
       if (dist > want) { mx = fxn; mz = fzn; }
       const ml = Math.hypot(mx, mz); if (ml > 0.05) { p.x += (mx / ml) * e.speed * dt; p.z += (mz / ml) * e.speed * dt; collide(p, e.radius, 0); moving = true; }
