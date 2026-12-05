@@ -255,6 +255,11 @@ const MAPS = {
     crates: [[-8, -6, 2.4], [8, 6, 2.4], [0, 26, 2.4], [0, -28, 2.4], [-34, 0, 2.2], [34, 2, 2.2], [-8, 8, 2.2], [8, -8, 2.2]],
     walls: [[-10, 0, 1.4, 6, 2.6], [10, 0, 1.4, 6, 2.6]], pillars: [[-32, -30, 7], [32, -30, 7], [-32, 30, 7], [32, 30, 7]],
     bags: [[-10, 34, 6, 0.1], [10, -34, 6, 0.1]], lamps: [[-30, -30], [30, -30], [-30, 30], [30, 30], [0, 0]], barrels: [[-16, 22], [16, -22], [-4, 4], [4, -4]], pits: [], plats: [[0, 0, 8, 8, 0.8]], pads: [] },
+  breach: { name: 'Breach Fields', desc: 'The widest arena yet: a starlit indigo salt flat where the invasion began. Three pairs of glowing BREACH GATES (cyan, magenta, amber) teleport you instantly across the field - momentum carries through. Slip away with enemies on your heels for a SLIPSTREAM ESCAPE bonus (+25). Stepped mesas give +25% high-ground damage.', R: 70, high: true, stars: true, gates: [[-48, -30, 48, 30, 0], [48, -30, -48, 30, 1], [0, -58, 0, 58, 2]], floorBase: '#3a3f4a', floorTint: [0.85, 0.9, 1.1], wallTint: [0.9, 0.9, 1.3], cloudRGB: '20,14,44', cloudLit: '255,80,220', fog: [0x14102a, 40, 190], sky: [[0, '#05040f'], [0.4, '#160e3a'], [0.62, '#4a1a6a'], [0.74, '#ff50c0'], [0.78, '#1a1030'], [1, '#0a0618']], sunXY: [560, 330], sunRGB: '255,120,220', hemi: [0xa090ff, 0x141024, 0.95], sunL: [0xffa0e0, 2.0, [36, 40, -28]], lamp: 0xd080ff, neon: [0x50e8ff, 0xff50d0, 0x50e8ff, 0xff50d0], dustCol: 0xd0a0ff, dustSize: 0.09,
+    crates: [[-12, -8, 2.4], [12, -10, 2.4], [-20, 16, 2.4], [20, 18, 2.4], [0, 30, 2.6], [0, -32, 2.6], [-40, -4, 2.4], [40, 6, 2.4], [-28, -40, 2.2], [28, 42, 2.2], [-56, 20, 2.4], [56, -20, 2.4]],
+    walls: [[-24, -2, 1.4, 10, 2.8], [24, 2, 1.4, 10, 2.8], [0, 20, 10, 1.4, 2.8], [0, -22, 10, 1.4, 2.8], [-44, 24, 8, 1.4, 2.8], [44, -24, 8, 1.4, 2.8]], pillars: [[-34, -34, 8], [34, 34, 8], [-34, 34, 8], [34, -34, 8], [-60, 0, 9], [60, 0, 9], [0, -44, 8], [0, 44, 8]],
+    bags: [[-14, 50, 6, 0.1], [14, -52, 6, 0.1], [-62, -14, 6, 1.5], [62, 14, 6, 1.5]], lamps: [[-44, -44], [44, -44], [-44, 44], [44, 44]], barrels: [[-16, 22], [16, -24], [-38, 8], [38, -8], [6, 40], [-6, -40]], pits: [],
+    plats: [[0, 0, 16, 16, 1.0], [0, 0, 10, 10, 2.0], [0, 0, 5, 5, 3.0], [-30, -46, 9, 9, 1.2], [-30, -46, 5, 5, 2.2], [30, 46, 9, 9, 1.2], [30, 46, 5, 5, 2.2], [30, -46, 9, 9, 1.2], [-30, 46, 9, 9, 1.2]], pads: [[0, 12], [0, -12], [12, 0], [-12, 0], [-46, 0], [46, 0]] },
 };
 const MAP = (() => { const q = new URLSearchParams(location.search).get('map'); if (q && MAPS[q]) return q; return MAPS[save.map] ? save.map : 'depot'; })();
 const TH = MAPS[MAP];
@@ -669,6 +674,22 @@ if (TH.vents) for (const [vx, vz] of TH.vents) {
   const col = new THREE.Mesh(new THREE.CylinderGeometry(1.1, 1.5, 12, 14, 1, true), new THREE.MeshBasicMaterial({ color: 0xff8a30, transparent: true, opacity: 0, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide, fog: false })); col.position.set(vx, 6, vz); scene.add(col);
   VENT.list.push({ x: vx, z: vz, disc, col, t: 3 + Math.random() * 6, ph: 0 });
 }
+const GATE = { list: [], cd: 0, said: false };
+const GATE_COLS = [0x40e8ff, 0xff50d0, 0xffb040];
+if (TH.gates) TH.gates.forEach(([gx1, gz1, gx2, gz2, ci]) => {
+  const col = GATE_COLS[ci % GATE_COLS.length]; const pair = [];
+  for (const [gx, gz] of [[gx1, gz1], [gx2, gz2]]) {
+    const g = new THREE.Group(); g.position.set(gx, 0, gz);
+    const torus = new THREE.Mesh(new THREE.TorusGeometry(2.1, 0.16, 10, 40), new THREE.MeshBasicMaterial({ color: col, transparent: true, opacity: 0.9, blending: THREE.AdditiveBlending, depthWrite: false, fog: false })); torus.position.y = 2.7; g.add(torus);
+    const disc = new THREE.Mesh(new THREE.CircleGeometry(1.9, 36), new THREE.MeshBasicMaterial({ color: col, transparent: true, opacity: 0.2, side: THREE.DoubleSide, blending: THREE.AdditiveBlending, depthWrite: false, fog: false })); disc.position.y = 2.7; g.add(disc);
+    const gring = new THREE.Mesh(new THREE.RingGeometry(2.2, 2.7, 36), new THREE.MeshBasicMaterial({ color: col, transparent: true, opacity: 0.55, side: THREE.DoubleSide, blending: THREE.AdditiveBlending, depthWrite: false, fog: false })); gring.rotation.x = -Math.PI / 2; gring.position.y = 0.07; g.add(gring);
+    const halo = new THREE.Mesh(new THREE.RingGeometry(2.9, 3.4, 40), new THREE.MeshBasicMaterial({ color: col, transparent: true, opacity: 0.22, side: THREE.DoubleSide, blending: THREE.AdditiveBlending, depthWrite: false, fog: false })); halo.rotation.x = -Math.PI / 2; halo.position.y = 0.05; g.add(halo);
+    scene.add(g); pair.push({ x: gx, z: gz, g, torus, disc, gring, halo, col });
+  }
+  pair[0].twin = pair[1]; pair[1].twin = pair[0];
+  for (const p of pair) p.g.rotation.y = Math.atan2(p.twin.x - p.x, p.twin.z - p.z);
+  GATE.list.push(pair[0], pair[1]);
+});
 const SPORE = { list: [], tick: 0.5, said: false };
 function initSpore() { SPORE.inited = true; for (let i = 0; i < TH.spores; i++) {
   const g = new THREE.Group(); const R0 = 5.5;
@@ -2877,6 +2898,22 @@ podTick(dt, t);
     else if (v.ph === 1) { v.disc.material.emissiveIntensity = 1.2 + Math.abs(Math.sin(t * 14)) * 2.2; v.col.material.opacity = 0.08 + Math.abs(Math.sin(t * 14)) * 0.08; if (v.t <= 0) { v.ph = 2; v.t = 0.6; sfx('boom', 0.5); spark(new THREE.Vector3(v.x, 0.6, v.z), 0xff9a40, 16, 6); if (state.phase === 'play' && state.alive && !state.over && player.pos.y < 2.6 && Math.hypot(player.pos.x - v.x, player.pos.z - v.z) < 1.9) { player.vel.y = 15; player.onGround = false; hurt(12, new THREE.Vector3(v.x, 0, v.z)); toast('Geyser launch'); } hazardHit(v.x, v.z, 1.9, 70); } }
     else { v.col.material.opacity = Math.max(0, v.t / 0.6) * 0.5; if (v.t <= 0) { v.ph = 0; v.t = 7 + Math.random() * 5; } }
   }
+  if (GATE.list.length) {
+    GATE.cd = Math.max(0, GATE.cd - dt);
+    for (const ga of GATE.list) { ga.torus.rotation.z = t * 0.9; ga.disc.rotation.z = -t * 0.7; ga.disc.material.opacity = 0.16 + Math.sin(t * 3 + ga.x) * 0.07; ga.gring.material.opacity = 0.45 + Math.sin(t * 2.4 + ga.z) * 0.18; ga.halo.material.opacity = 0.4 + Math.sin(t * 1.8 + ga.x) * 0.12; }
+    if (GATE.cd <= 0 && state.phase === 'play' && state.alive && !state.down && !state.over && player.pos.y < 4) for (const ga of GATE.list) {
+      if (Math.hypot(player.pos.x - ga.x, player.pos.z - ga.z) < 2.1) {
+        const tb = ga.twin, dl = Math.hypot(tb.x, tb.z) || 1;
+        spark(new THREE.Vector3(ga.x, 1.6, ga.z), ga.col, 16, 6);
+        let esc = 0; for (const e of enemies) if (!e.dead && Math.hypot(e.root.position.x - ga.x, e.root.position.z - ga.z) < 9) esc++;
+        player.pos.set(tb.x - tb.x / dl * 3.4, 1.7, tb.z - tb.z / dl * 3.4); player.vel.y = 0;
+        spark(new THREE.Vector3(tb.x, 1.6, tb.z), ga.col, 20, 7); sfx('surge', 0.7); GATE.cd = 1.6;
+        if (!GATE.said) { GATE.said = true; toast('BREACH GATE: instant travel. Momentum carries through.'); }
+        if (esc) { state.score += 25; say('SLIPSTREAM ESCAPE', 1.2, '+25 score'); }
+        break;
+      }
+    }
+  }
   if (TH.lava && !LAVA.inited) initLava();
   if (LAVA.mesh) {
     if (state.phase === 'play' && !state.over) LAVA.t -= dt;
@@ -3662,7 +3699,7 @@ $('shareBtn').addEventListener('click', () => {
   if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(t).then(done, () => { window.prompt('Copy your result:', t); });
   else window.prompt('Copy your result:', t);
 });
-window.__game = { MET, metShow, vorts, DVL, launchVortex, stepVortex, SWP, STRIKE, pickups, RAIN, SNOW, LAVA, WELL, BELT, QUAKE, EMP, hornets, weapons, sfx, KR, SPORE, switchTo, showWeapon, fire, WEAPONS, state, scene, SNAP, POD, TH, assistDir, stepWeapon, ray, solids, enemyMeshes, AIMX, spreadMul, FROST, BRO3D, STORM, TIDE, VENT, BEACON, landSlam, makeBro, BRO_STYLE, makeEnemy, enemies, damageEnemy, airDash, player, spark, dropPickup, DR, ZG, ACID, RIFT, goalKill, makeLurk, lurkSeen, FL, SW, SD, LG, colliders, spawnEnemy, MEV, mevStart, deployables, bots: BOTS, spawnBot, deploy, damageEnemy, pauseGame, hurt, shareText, pvpScore, pvpDamage, pvpShot, pvpDown, pvpEnd, isPvp, hostBreak, healPulse, useAbility, CLS, STATS, weapons, camera, net: NET, state, enemies, player, fire, barrels, switchTo, setZoom, keys, startWave, openShop, pickups, save, settings, endGame, pauseGame, spawnEnemy,
+window.__game = { MET, metShow, vorts, DVL, launchVortex, stepVortex, SWP, STRIKE, pickups, RAIN, SNOW, LAVA, WELL, BELT, QUAKE, EMP, hornets, weapons, sfx, KR, SPORE, switchTo, showWeapon, fire, WEAPONS, state, scene, SNAP, POD, TH, assistDir, stepWeapon, ray, solids, enemyMeshes, AIMX, spreadMul, FROST, BRO3D, STORM, TIDE, VENT, BEACON, GATE, landSlam, makeBro, BRO_STYLE, makeEnemy, enemies, damageEnemy, airDash, player, spark, dropPickup, DR, ZG, ACID, RIFT, goalKill, makeLurk, lurkSeen, FL, SW, SD, LG, colliders, spawnEnemy, MEV, mevStart, deployables, bots: BOTS, spawnBot, deploy, damageEnemy, pauseGame, hurt, shareText, pvpScore, pvpDamage, pvpShot, pvpDown, pvpEnd, isPvp, hostBreak, healPulse, useAbility, CLS, STATS, weapons, camera, net: NET, state, enemies, player, fire, barrels, switchTo, setZoom, keys, startWave, openShop, pickups, save, settings, endGame, pauseGame, spawnEnemy,
   hurt, skipToWave(n) { enemies.splice(0).forEach((e) => { scene.remove(e.root); if (e.laser) scene.remove(e.laser); }); enemyMeshes.length = 0; state.wave = n - 1; state.toSpawn = 0; state.bossPending = false; state.waveClear = false; startWave(); },
   killAll() { enemies.filter((e) => !e.dead).forEach((e) => damageEnemy(e, 99999, false, e.root.position.clone().setY(1.2))); }, MUS, getMusicGain: () => musicGain, getAC: () => AC, ghost: () => GHOST };
 
