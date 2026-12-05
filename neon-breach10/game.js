@@ -1043,7 +1043,7 @@ let AC = null, master = null, musicGain = null, rev = null, revIn = null;
 function audioInit() {
   if (AC) return;
   try {
-    AC = new (window.AudioContext || window.webkitAudioContext)(); master = AC.createGain(); master.gain.value = settings.vol; master.connect(AC.destination); try { const len = Math.floor(AC.sampleRate * 1.3), ib = AC.createBuffer(2, len, AC.sampleRate); for (let c = 0; c < 2; c++) { const d = ib.getChannelData(c); for (let i = 0; i < len; i++) d[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / len, 2.6); } rev = AC.createConvolver(); rev.buffer = ib; revIn = AC.createGain(); revIn.gain.value = 0.28; revIn.connect(rev); rev.connect(master); } catch (e) { rev = null; } musicGain = AC.createGain(); musicGain.gain.value = settings.music ? 0.45 : 0; musicGain.connect(master);
+    AC = new (window.AudioContext || window.webkitAudioContext)(); master = AC.createGain(); master.gain.value = settings.vol; master.connect(AC.destination); try { const len = Math.floor(AC.sampleRate * 1.3), ib = AC.createBuffer(2, len, AC.sampleRate); for (let c = 0; c < 2; c++) { const d = ib.getChannelData(c); for (let i = 0; i < len; i++) d[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / len, 2.6); } rev = AC.createConvolver(); rev.buffer = ib; revIn = AC.createGain(); revIn.gain.value = 0.28; revIn.connect(rev); rev.connect(master); } catch (e) { rev = null; } musicGain = AC.createGain(); musicGain.gain.value = settings.music ? 0.45 * (settings.musVol === undefined ? 1 : settings.musVol) : 0; musicGain.connect(master);
     const o = AC.createOscillator(), o2 = AC.createOscillator(), g = AC.createGain(); o.type = 'sawtooth'; o.frequency.value = 55; o2.type = 'sine'; o2.frequency.value = 82.5; g.gain.value = 0.022;
     const f = AC.createBiquadFilter(); f.type = 'lowpass'; f.frequency.value = 240; o.connect(f); o2.connect(f); f.connect(g); g.connect(master); o.start(); o2.start();
   } catch (e) { AC = null; }
@@ -1079,6 +1079,9 @@ function sfx(kind, vol = 1) {
   else if (kind === 'sting') { [523, 659, 784, 1047].forEach((f, i) => tone(f, f, 0.22, 0.22, 'triangle', i * 0.09)); }
   else if (kind === 'blade') { noise(0.22, 7000, 900, 0.55); tone(500, 1400, 0.1, 0.25, 'sawtooth'); tone(180, 90, 0.12, 0.3, 'square', 0.02); }
   else if (kind === 'turret' || kind === 'mine') { click(0, 1500, 0.6, 0.03); tone(300, 200, 0.12, 0.3, 'square'); }
+  else if (kind === 'pull') { tone(70, 260, 1.6, 0.5, 'sawtooth'); tone(140, 520, 1.6, 0.25, 'sine', 0.1); noise(1.6, 300, 2400, 0.35); }
+  else if (kind === 'blast') { tone(110, 28, 0.9, 0.9, 'sine'); tone(220, 40, 0.6, 0.5, 'sawtooth'); noise(0.7, 3000, 120, 0.8); }
+  else if (kind === 'latch') { tone(260, 90, 0.14, 0.6, 'square'); noise(0.12, 900, 250, 0.5); tone(520, 180, 0.1, 0.25, 'triangle', 0.04); }
   else if (kind === 'lock') { tone(900, 1500, 0.5, 0.18, 'sine'); tone(1500, 1500, 0.04, 0.2, 'square', 0.45); }
   else if (kind === 'shield') { tone(1400, 900, 0.07, 0.3, 'triangle'); noise(0.05, 6000, 2000, 0.2); }
   else if (kind === 'shieldbreak') { noise(0.5, 6000, 500, 0.8); tone(900, 120, 0.4, 0.6, 'sawtooth'); tone(1800, 200, 0.3, 0.3, 'square'); }
@@ -1142,6 +1145,9 @@ function musicTick() {
     if (MAP === 'lava' && pos === 0) musOsc(t, root * 0.5, eighth * 6, 'sawtooth', 0.2, 140);
     if (MAP === 'tide' && pos === 4) musOsc(t, root * 3 * ARP[(s + 1) % 4], eighth * 1.4, 'sine', 0.08, 2200);
     if (MAP === 'nexus' && pos % 4 === 1) musOsc(t, root * 4 * ARP[(s * 2 + bar) % 4], eighth * 0.5, 'square', 0.035, 3400);
+    if (bossE && bossE.sig === 5) { if (pos === 0) { musOsc(t, root * 0.25, eighth * 7, 'sine', 0.5, 140); musOsc(t, root * 0.375, eighth * 7, 'sine', 0.28, 160); } if (pos === 6) musOsc(t, root * 1.5 * ARP[bar % 4], eighth * 1.6, 'triangle', 0.12, 1800); if (pos % 4 === 2) musNoise(t, 0.2, 0.1, 500); }
+    if (MAP === 'horizon' && pos === 0) musOsc(t, root * 3 * ARP[(bar + 2) % 4], eighth * 6, 'sine', 0.08, 2000);
+    if (MAP === 'horizon' && pos === 4) musOsc(t, root * 2, eighth * 3, 'triangle', 0.06, 1400);
     if (ph >= 1 && pos % 2 === 0) musOsc(t, root * 0.5, eighth * 0.9, 'sawtooth', 0.14, 200);
     if (ph === 3 && pos % 2 === 1) musOsc(t, root * 2, eighth * 0.5, 'square', 0.07, 1600);
     if (ph === 3) musNoise(t, 0.03, 0.1, 5000);
@@ -1866,11 +1872,11 @@ function stepEnemies(dt) {
       else if (e.sig === 5) {
         if (!e.orbs) { const _og = new THREE.BoxGeometry(0.5, 0.5, 0.5), _om = new THREE.MeshBasicMaterial({ color: 0xc070ff, fog: false }); e.orbs = []; for (let _oi = 0; _oi < 6; _oi++) { const _o = new THREE.Mesh(_og, _om); e.root.add(_o); e.orbs.push(_o); } e.barFg.material.color.setHex(0xc070ff); e._bc0 = 0xc070ff; }
         e.orbA = (e.orbA || 0) + dt * (e.gpT ? 5 : 1.6); for (let _oi = 0; _oi < e.orbs.length; _oi++) { const _oa = e.orbA + _oi * 1.0472, _or = e.gpT ? 2.0 : 2.8; e.orbs[_oi].position.set(Math.cos(_oa) * _or, 2.1 + Math.sin(t * 2 + _oi) * 0.3, Math.sin(_oa) * _or); e.orbs[_oi].rotation.set(t * 2, t * 3, 0); }
-        if (e.sigT <= 0 && !e.gpT && dist < 40 && NET.mode !== 'client') { e.sigT = 9; e.gpT = 1.8; const _gr = new THREE.Mesh(new THREE.RingGeometry(5.6, 6, 40), new THREE.MeshBasicMaterial({ color: 0xc070ff, transparent: true, opacity: 0.85, side: THREE.DoubleSide, blending: THREE.AdditiveBlending, depthWrite: false, fog: false })); _gr.rotation.x = -Math.PI / 2; _gr.position.y = 0.07; e.root.add(_gr); e.gpRing = _gr; say('GRAVITY PULL', 1.1, 'It drags you in. Break away or sprint out!'); sfx('lock', 0.7); }
+        if (e.sigT <= 0 && !e.gpT && dist < 40 && NET.mode !== 'client') { e.sigT = 9; e.gpT = 1.8; const _gr = new THREE.Mesh(new THREE.RingGeometry(5.6, 6, 40), new THREE.MeshBasicMaterial({ color: 0xc070ff, transparent: true, opacity: 0.85, side: THREE.DoubleSide, blending: THREE.AdditiveBlending, depthWrite: false, fog: false })); _gr.rotation.x = -Math.PI / 2; _gr.position.y = 0.07; e.root.add(_gr); e.gpRing = _gr; say('GRAVITY PULL', 1.1, 'It drags you in. Break away or sprint out!'); sfx('pull', 0.8); }
         if (e.gpT) {
           e.gpT -= dt; if (e.gpRing) { e.gpRing.material.opacity = 0.4 + 0.5 * Math.abs(Math.sin(t * 14)); e.gpRing.scale.setScalar(Math.max(0.3, 0.3 + e.gpT / 1.8 * 1.5)); }
           if (e.gpT < 1.2 && NET.mode !== 'client' && state.alive && !state.down) { const _px = e.root.position.x - __sv.x, _pz = e.root.position.z - __sv.z, _pl = Math.hypot(_px, _pz); if (_pl > 4) { player.vel.x += _px / _pl * 45 * dt; player.vel.z += _pz / _pl * 45 * dt; } }
-          if (e.gpT <= 0) { e.gpT = 0; if (e.gpRing) { e.root.remove(e.gpRing); e.gpRing.material.dispose(); e.gpRing = null; } if (dist < 7) { hurtT(18 * diff().dmg, p.clone()); player.shake = 0.7; say('SINGULARITY BLAST', 0.9, ''); } spark(p.clone().setY(1.2), 0xc070ff, 24, 7); sfx('boom', 0.6); }
+          if (e.gpT <= 0) { e.gpT = 0; if (e.gpRing) { e.root.remove(e.gpRing); e.gpRing.material.dispose(); e.gpRing = null; } if (dist < 7) { hurtT(18 * diff().dmg, p.clone()); player.shake = 0.7; say('SINGULARITY BLAST', 0.9, ''); } spark(p.clone().setY(1.2), 0xc070ff, 24, 7); sfx('blast', 0.8); }
         }
       }
       else if (e.sig === 4) { e.spiralA = (e.spiralA || 0) + dt * 2.2; e.spiralT = (e.spiralT === undefined ? 1 : e.spiralT) - dt; if (e.spiralT <= 0 && dist < 40) { e.spiralT = 0.9; for (let k = 0; k < 3; k++) enemyShoot(e, e.spiralA + k * 2.094, 12, 0); } }
@@ -2022,11 +2028,11 @@ function stepEnemies(dt) {
       if (e.latch) {
         e.latchT += dt; const _loc = !CUR.t || CUR.t.local;
         p.x = player.pos.x - fxn * 1.5 - fzn * 1.3; p.z = player.pos.z - fzn * 1.5 + fxn * 1.3; moving = false;
-        e.drainT = (e.drainT || 0) - dt; if (e.drainT <= 0) { e.drainT = 0.5; hurtT(3 * diff().dmg, p.clone()); e.hp = Math.min(e.maxHp, e.hp + 3); sfx('hit', 0.3); }
+        e.drainT = (e.drainT || 0) - dt; if (e.drainT <= 0) { e.drainT = 0.5; hurtT(3 * diff().dmg, p.clone()); e.hp = Math.min(e.maxHp, e.hp + 3); sfx('latch', 0.5); }
         if ((_loc && !player.onGround) || e.latchT > 4 || !state.alive || state.down) { e.latch = false; e.lchCd = 3; const _sa = Math.atan2(-fzn, -fxn); p.x += Math.cos(_sa) * 2.5; p.z += Math.sin(_sa) * 2.5; collide(p, e.radius, 0); e.stunT = Math.max(e.stunT || 0, 0.6); spark(p.clone().setY(1.4), 0xffb02e, 12, 5); }
       } else {
         stepToward(e, player.pos.x, player.pos.z, e.speed, dt); moving = true;
-        if (dist < 1.8 && !(e.lchCd > 0) && state.alive && !state.down && state.phase === 'play') { e.latch = true; e.latchT = 0; e.drainT = 0.2; spark(p.clone().setY(1.4), 0xffb02e, 10, 4); sfx('lock', 0.4); }
+        if (dist < 1.8 && !(e.lchCd > 0) && state.alive && !state.down && state.phase === 'play') { e.latch = true; e.latchT = 0; e.drainT = 0.2; spark(p.clone().setY(1.4), 0xffb02e, 10, 4); sfx('latch', 0.7); }
       }
     } else if (e.type === 'jammer') {
       // support caster: keeps its distance and beams you; while the beam holds, your ability cooldown is frozen. Kill it to cut the link
@@ -3098,7 +3104,8 @@ $('sShake').checked = settings.shake; $('sShake').addEventListener('change', () 
 $('sFps').checked = settings.fps; $('sFps').addEventListener('change', () => { settings.fps = $('sFps').checked; $('fpsBox').style.display = settings.fps ? 'block' : 'none'; persist(); }); $('fpsBox').style.display = settings.fps ? 'block' : 'none';
 let fpsN = 0, fpsT = performance.now(); setInterval(() => { const n = performance.now(); if (settings.fps) $('fpsBox').textContent = Math.round(fpsN * 1000 / (n - fpsT)) + ' FPS'; fpsN = 0; fpsT = n; }, 1000);
 applyQuality();
-$('sMus').addEventListener('change', () => { settings.music = $('sMus').checked; if (musicGain) musicGain.gain.value = settings.music ? 0.45 : 0; persist(); });
+$('sMus').addEventListener('change', () => { settings.music = $('sMus').checked; if (musicGain) musicGain.gain.value = settings.music ? 0.45 * (settings.musVol === undefined ? 1 : settings.musVol) : 0; persist(); });
+{ const sm = $('sMusV'), sf = $('sSfx'); if (sm) { sm.value = Math.round((settings.musVol === undefined ? 1 : settings.musVol) * 100); sm.addEventListener('input', () => { settings.musVol = sm.value / 100; if (musicGain && settings.music) musicGain.gain.value = 0.45 * settings.musVol; persist(); }); } if (sf) { sf.value = Math.round((settings.sfx === undefined ? 1 : settings.sfx) * 100); sf.addEventListener('input', () => { settings.sfx = sf.value / 100; persist(); }); sf.addEventListener('change', () => sfx('pistol', 0.8)); } }
 showMenu('NEON BREACH 10', $('mText').innerHTML, 'TAP TO PLAY', true);
 // ---------- touch controls ----------
 const tc = { joyId: null, joyCX: 0, joyCY: 0, mx: 0, mz: 0, lookId: null, lookX: 0, lookY: 0, fire: false };
@@ -4148,7 +4155,7 @@ function clientStep(dt) {
       const _tt = performance.now() / 1000, _gp = !!(n.fl & 8192); e.orbA = (e.orbA || 0) + dt * (_gp ? 5 : 1.6);
       for (let _oi = 0; _oi < 6; _oi++) { const _oa = e.orbA + _oi * 1.0472, _or = _gp ? 2.0 : 2.8; e.orbs[_oi].position.set(Math.cos(_oa) * _or, 2.1 + Math.sin(_tt * 2 + _oi) * 0.3, Math.sin(_oa) * _or); e.orbs[_oi].rotation.set(_tt * 2, _tt * 3, 0); }
       if (_gp) {
-        if (!e.gpRing) { const _gr = new THREE.Mesh(new THREE.RingGeometry(5.6, 6, 40), new THREE.MeshBasicMaterial({ color: 0xc070ff, transparent: true, opacity: 0.85, side: THREE.DoubleSide, blending: THREE.AdditiveBlending, depthWrite: false, fog: false })); _gr.rotation.x = -Math.PI / 2; _gr.position.y = 0.07; e.root.add(_gr); e.gpRing = _gr; e.gpC = 1.8; say('GRAVITY PULL', 1.1, 'It drags you in. Break away or sprint out!'); sfx('lock', 0.7); }
+        if (!e.gpRing) { const _gr = new THREE.Mesh(new THREE.RingGeometry(5.6, 6, 40), new THREE.MeshBasicMaterial({ color: 0xc070ff, transparent: true, opacity: 0.85, side: THREE.DoubleSide, blending: THREE.AdditiveBlending, depthWrite: false, fog: false })); _gr.rotation.x = -Math.PI / 2; _gr.position.y = 0.07; e.root.add(_gr); e.gpRing = _gr; e.gpC = 1.8; say('GRAVITY PULL', 1.1, 'It drags you in. Break away or sprint out!'); sfx('pull', 0.8); }
         e.gpC = Math.max(0, e.gpC - dt); e.gpRing.material.opacity = 0.4 + 0.5 * Math.abs(Math.sin(_tt * 14)); e.gpRing.scale.setScalar(Math.max(0.3, 0.3 + e.gpC / 1.8 * 1.5));
         if (e.gpC < 1.2 && state.alive && !state.down) { const _px = e.root.position.x - player.pos.x, _pz = e.root.position.z - player.pos.z, _pl = Math.hypot(_px, _pz); if (_pl > 4 && _pl < 40) { player.vel.x += _px / _pl * 45 * dt; player.vel.z += _pz / _pl * 45 * dt; } }
       } else if (e.gpRing) { e.root.remove(e.gpRing); e.gpRing.material.dispose(); e.gpRing = null; }
