@@ -1702,10 +1702,10 @@ const hpv = type === 'boss' ? (isRush() ? 1100 + wave * 320 : wave >= 15 ? 6500 
     root.add(pg); e.plateMesh = pg; e.plateCore = pm; e.plateEdge = pe; e.plateCrack = pk;
   }
   root.traverse((o) => { if (o.isMesh && o !== e.shieldMesh) { o.userData.enemy = e; o.castShadow = true; enemyMeshes.push(o); } });
-  const bw = Math.max(1, s * 0.85);
+  const bw = Math.max(1.2, s * 1.0);
   const bar = new THREE.Group(); bar.position.set(0, 2.55 * s + 0.2, 0);
-  const bg = new THREE.Mesh(new THREE.PlaneGeometry(bw, 0.1), new THREE.MeshBasicMaterial({ color: 0x000000, transparent: true, opacity: 0.65, depthTest: false })); bg.renderOrder = 998;
-  const fg = new THREE.Mesh(new THREE.PlaneGeometry(bw, 0.07), new THREE.MeshBasicMaterial({ color: type === 'boss' ? 0xff4fd8 : 0xff5e62, depthTest: false })); fg.renderOrder = 999; fg.position.z = 0.001;
+  const bg = new THREE.Mesh(new THREE.PlaneGeometry(bw + 0.08, 0.21), new THREE.MeshBasicMaterial({ color: 0x000000, transparent: true, opacity: 0.8, depthTest: false })); bg.renderOrder = 998;
+  const fg = new THREE.Mesh(new THREE.PlaneGeometry(bw, 0.14), new THREE.MeshBasicMaterial({ color: type === 'boss' ? 0xff4fd8 : 0xff5e62, depthTest: false })); fg.renderOrder = 999; fg.position.z = 0.001;
   bar.add(bg); bar.add(fg); root.add(bar); e.bar = bar; e.barFg = fg; e.barW = bw; bar.visible = false;
   if (type === 'drone') { e.fly = true; e.hoverY = 3.4 + Math.random() * 1.6; root.position.y = e.hoverY;
     const rot = new THREE.Mesh(new THREE.TorusGeometry(0.75, 0.05, 6, 24), new THREE.MeshBasicMaterial({ color: 0xff4fd8 })); rot.rotation.x = Math.PI / 2; rot.position.y = 1.9; root.add(rot); e.rotor = rot;
