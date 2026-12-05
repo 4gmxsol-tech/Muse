@@ -2816,6 +2816,7 @@ function damageEnemy(e, dmg, head, point, quiet) {
   if (e.under && dmg < 9000) return;
   if (dmg < 9000 && NET.mode !== 'client' && ((e.type === 'charger' && e.chgS === 'dazed') || (e.type === 'ravager' && e.ravS === 'land'))) dmg *= e.type === 'charger' ? 1.3 : 1.25;
   if (e.type === 'hexer' && head && dmg < 9000 && NET.mode !== 'client' && cancelHex(e)) floatText(e.root.position.clone().setY(2.4), 'HEX BROKEN', 'k');
+  if (e.type === 'bulwark' && e.plate === 0 && dmg < 9000 && NET.mode !== 'client') dmg *= 1.15;
   if (e.type === 'mender' && head && dmg < 9000 && NET.mode !== 'client' && e.healT !== undefined) { e.healT += 1.5; floatText(e.root.position.clone().setY(2.4), 'HEAL DELAYED', 'k'); }
   if (e.type === 'berserk' && dmg < 9000 && NET.mode !== 'client') { if (e.enr) dmg *= 1.2; if (head && e.meleeT !== undefined) e.meleeT = Math.max(e.meleeT, 0) + 0.45; }
   if (e.markT > 0 && dmg < 9000) dmg *= (state.skills && state.skills.ranger_bonus) ? 1.45 : 1.3;
@@ -2829,7 +2830,7 @@ function damageEnemy(e, dmg, head, point, quiet) {
     if (_face > 0.3) {
       e.plate -= dmg; e.plateFlash = 0.2; spark(point, 0x5ad8ff, 6, 4);
       if (!quiet) { hitMarker(false); sfx('shield', 0.55); if (dmg < 9000) floatText(point, 'BLOCKED', ''); }
-      if (e.plate <= 0) { e.plate = 0; if (e.plateMesh) e.plateMesh.visible = false; spark(e.root.position.clone().setY(1.2), 0x5ad8ff, 26, 8); sfx('shieldbreak', 0.8); floatText(point, 'PLATE DOWN', 'h'); }
+      if (e.plate <= 0) { e.plate = 0; if (e.plateMesh) e.plateMesh.visible = false; spark(e.root.position.clone().setY(1.2), 0x5ad8ff, 26, 8); sfx('shieldbreak', 0.8); floatText(point, 'PLATE DOWN', 'h'); if (NET.mode !== 'client') e.shootT = Math.max(e.shootT || 0, 0) + 1.2; }
       return;
     }
     if (dmg < 9000) { dmg *= 1.25; if (!quiet) floatText(point, 'BACKSTAB', 'h'); }
