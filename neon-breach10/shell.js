@@ -340,3 +340,92 @@ html body.touch #joy[id]{margin-left:env(safe-area-inset-left)}
 `;
   document.head.appendChild(st);
 }
+
+// ---- v12e56: everything about playing with friends or vs the computer lives inside the Co-op tab. ----
+{
+  const flow = $('flow'), mp = $('mp'), btns = $('mpBtns'), modeRow = $('modeRow'), mapRow = $('mapRow'), diffRow = $('diffRow'), play = $('play');
+  if (flow && mp && btns && modeRow && mapRow && diffRow && play) {
+    const MODES = [['campaign', 'Campaign'], ['story', 'Story'], ['defense', 'Base defense'], ['endless', 'Endless'], ['rush', 'Boss rush'], ['daily', 'Daily challenge'], ['pvp', 'PvP arena'], ['teams', 'Team PvP']];
+    const old = [...flow.querySelectorAll('.fh,.fgrid')]; // Home keeps solo cards; friends group becomes one door to Co-op
+    if (old[2]) { old[2].remove(); old[3].remove(); }
+    if (old[3] === undefined && flow.querySelectorAll('.fh').length > 1) { /* already handled */ }
+    const door = document.createElement('div');
+    door.innerHTML = '<div class="fh">With friends or room games</div><div class="fgrid"><button type="button" class="fcard door" id="coopDoor"><span class="fi">' + ((window.SVGP && window.SVGP.smile) ? '<svg class="sv" viewBox="0 0 24 24" width="1em" height="1em" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">' + window.SVGP.smile + '</svg>' : '') + '</span><b>Co-op &amp; rooms</b><small>Friends, PvP, team and room options</small></button></div>';
+    flow.insertBefore(door, $('flowSum'));
+    $('coopDoor').addEventListener('click', () => window.__setTab('coop'));
+
+    const mk = (c, h) => { const d = document.createElement('div'); d.className = c; if (h) d.innerHTML = h; return d; };
+    const hub = mk('chub');
+    const who = mk('cwho', '<button type="button" class="fcard wh" data-who="solo"><b>Vs computer</b><small>Play alone against drones</small></button><button type="button" class="fcard wh" data-who="room"><b>With friends</b><small>Create or join a room</small></button>');
+    const s0 = mk('cstep', '<div class="sec fs"><span class="n">1</span> Who plays</div>'); s0.appendChild(who);
+    const s1 = mk('cstep', '<div class="sec fs"><span class="n">2</span> Game mode</div>');
+    const g = mk('fgrid'); g.id = 'coopModes';
+    g.innerHTML = MODES.map((m) => '<button type="button" class="fcard cm" data-cm="' + m[0] + '"><b>' + m[1] + '</b></button>').join('');
+    s1.appendChild(g);
+    const note = mk('sm'); note.id = 'coopNote'; s1.appendChild(note);
+    const s2 = mk('cstep', '<div class="sec fs"><span class="n">3</span> Arena and difficulty</div>');
+    const row = mk('csel');
+    const selA = document.createElement('select'); selA.id = 'coopArena'; selA.className = 'inp'; selA.setAttribute('aria-label', 'Arena');
+    const selD = document.createElement('select'); selD.id = 'coopDiff'; selD.className = 'inp'; selD.setAttribute('aria-label', 'Difficulty');
+    const fill = () => {
+      selA.innerHTML = [...mapRow.querySelectorAll('.mapc')].map((c) => '<option value="' + c.dataset.m + '">' + (c.querySelector('b') ? c.querySelector('b').textContent : c.dataset.m) + '</option>').join('');
+      selD.innerHTML = [...diffRow.querySelectorAll('.chip[data-d]')].map((c) => '<option value="' + c.dataset.d + '">' + c.dataset.d + '</option>').join('');
+    };
+    fill();
+    row.appendChild(selA); row.appendChild(selD); s2.appendChild(row);
+    const sumEl = mk('flowSumC'); sumEl.id = 'coopSum';
+    hub.appendChild(s0); hub.appendChild(s1); hub.appendChild(s2);
+    const go = document.createElement('button'); go.type = 'button'; go.id = 'coopGo'; go.className = 'chip'; hub.appendChild(sumEl); hub.appendChild(go);
+    mp.insertBefore(hub, mp.firstChild);
+
+    // old coop steps (name, host or join, room) only show for "With friends"; renumber them 4, 5, 6
+    const steps = [...btns.querySelectorAll('.cstep')];
+    const lobbyStep = $('lobby') && $('lobby').closest('.cstep');
+    const room = [...steps, lobbyStep].filter(Boolean);
+    room.forEach((s, i) => { const n = s.querySelector('.sec .n'); if (n) n.textContent = 4 + i; });
+    const rm = mk('croom'); room.forEach((s) => rm.appendChild(s)); mp.appendChild(rm);
+
+    let w = localStorage.getItem('nb10who') || 'solo';
+    const cur = () => { const on = modeRow.querySelector('.chip.on'); return on ? on.dataset.mo : 'campaign'; };
+    const nm = (id) => (MODES.find((m) => m[0] === id) || [0, id])[1];
+    const refresh = () => {
+      const m = cur();
+      if (w === 'solo' && (m === 'pvp' || m === 'teams')) { w = 'room'; localStorage.setItem('nb10who', w); }
+      hub.querySelectorAll('.wh').forEach((b) => b.classList.toggle('on', b.dataset.who === w));
+      g.querySelectorAll('.cm').forEach((b) => b.classList.toggle('on', b.dataset.cm === m));
+      mp.dataset.who = w;
+      const a = mapRow.querySelector('.mapc.on'), d = diffRow.querySelector('.chip.on');
+      if (a) selA.value = a.dataset.m; if (d) selD.value = d.dataset.d;
+      note.textContent = (m === 'pvp' || m === 'teams') ? 'Versus modes need a room with friends.' : (w === 'room' ? 'The host picks the mode, arena and difficulty, then taps PLAY when everyone is in.' : 'Playing alone against the computer.');
+      sumEl.textContent = (w === 'room' ? 'Room' : 'Solo') + '  \u00b7  ' + nm(m) + '  \u00b7  ' + (a && a.querySelector('b') ? a.querySelector('b').textContent : '') + '  \u00b7  ' + (d ? d.dataset.d : '');
+      go.textContent = w === 'room' ? 'START ROOM GAME' : 'START';
+      const cmEl = $('coopMode'); if (cmEl) cmEl.textContent = '';
+    };
+    who.addEventListener('click', (e) => { const b = e.target.closest('.wh'); if (!b) return; w = b.dataset.who; localStorage.setItem('nb10who', w); if (w === 'solo' && (cur() === 'pvp' || cur() === 'teams')) { const c = modeRow.querySelector('[data-mo="campaign"]'); if (c) c.click(); } setTimeout(refresh, 50); });
+    g.addEventListener('click', (e) => { const b = e.target.closest('.cm'); if (!b) return; const id = b.dataset.cm; if ((id === 'pvp' || id === 'teams') && w === 'solo') { w = 'room'; localStorage.setItem('nb10who', w); } const chip = modeRow.querySelector('[data-mo="' + id + '"]'); if (chip) chip.click(); setTimeout(refresh, 50); });
+    selA.addEventListener('change', () => { const c = mapRow.querySelector('.mapc[data-m="' + selA.value + '"]'); if (c) c.click(); setTimeout(refresh, 50); });
+    selD.addEventListener('change', () => { const c = diffRow.querySelector('.chip[data-d="' + selD.value + '"]'); if (c) c.click(); setTimeout(refresh, 50); });
+    go.addEventListener('click', () => play.click());
+    [modeRow, mapRow, diffRow].forEach((r) => new MutationObserver(refresh).observe(r, { attributes: true, subtree: true, attributeFilter: ['class'] }));
+    refresh();
+
+    const st = document.createElement('style'); st.id = 'hubCss';
+    st.textContent = `
+.cwho{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.cwho .fcard{display:flex;flex-direction:column;align-items:flex-start;justify-content:center;gap:2px;min-height:58px}
+#coopModes .cm{display:flex;align-items:center;justify-content:center;min-height:var(--tap,44px);text-align:center}
+#coopModes{grid-template-columns:repeat(auto-fill,minmax(clamp(120px,36vw,170px),1fr))}
+#coopNote{margin:6px 2px 0;font:700 12px/1.25 system-ui,sans-serif;color:#a79fbd;text-transform:none;letter-spacing:0}
+.csel{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.csel select{width:100%;min-height:44px;box-sizing:border-box;text-transform:capitalize}
+#coopSum{margin:12px 0 8px;padding:8px 12px;border-radius:12px;background:rgba(255,255,255,.05);border:1px dashed var(--edge);font:800 13px/1.2 system-ui,sans-serif;text-align:center;color:#ffd9a8;text-transform:capitalize}
+#coopGo{display:flex;width:100%;min-height:52px;font-size:15px;letter-spacing:.1em;background:linear-gradient(180deg,#ff9a4d,#e8631f);border-color:#ffb25a;color:#fff}
+#mp[data-who=solo] .croom{display:none!important}
+#mp[data-who=room] #coopGo{display:none}
+.croom{margin-top:6px}
+#mp #mpBtns{display:none!important}
+@media (max-height:480px){.cwho .fcard small{display:block}}
+`;
+    document.head.appendChild(st);
+  }
+}
