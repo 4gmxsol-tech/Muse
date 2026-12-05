@@ -283,6 +283,11 @@ const MAPS = {
     crates: [[-11, -11, 2.4], [11, 11, 2.4], [-11, 11, 2.4], [11, -11, 2.4], [-40, -8, 2.4], [40, 8, 2.4], [-8, 40, 2.4], [8, -40, 2.4]],
     walls: [[-34, 0, 1.4, 10, 2.8], [34, 0, 1.4, 10, 2.8], [0, -36, 10, 1.4, 2.8], [0, 36, 10, 1.4, 2.8]], pillars: [[-44, -44, 7], [44, 44, 7], [-44, 44, 7], [44, -44, 7]],
     bags: [[-30, -30, 5, 0.3], [30, 30, 5, 0.3]], lamps: [[-48, -48], [48, -48], [-48, 48], [48, 48]], barrels: [[-6, 18], [6, -18], [-18, 6], [18, -6]], pits: [] },
+
+  gale: { name: 'Gale Pass', desc: 'A very wide windswept canyon pass. Every 8 seconds a warning streak shows the wind direction, then a gale blows for 3 seconds: it shoves you and every enemy across the floor. Use it to drift away, or to blow enemies off your back.', R: 66, stars: true, gust: true, floorBase: '#3a3228', floorTint: [1.15, 1.0, 0.85], wallTint: [1.0, 0.95, 1.3], cloudRGB: '24,14,44', cloudLit: '255,226,120', fog: [0x1a1428, 30, 160], sky: [[0, '#0a0818'], [0.42, '#1c1440'], [0.62, '#4a7aaa'], [0.74, '#ffd0a0'], [0.78, '#181224'], [1, '#080610']], sunXY: [540, 330], sunRGB: '255,230,120', hemi: [0xb8a0e8, 0x14101e, 0.9], sunL: [0xffe890, 1.8, [-30, 40, -26]], lamp: 0xffe070, neon: [0xc8e8ff, 0xffd8a0, 0xc8e8ff, 0xffd8a0], dustCol: 0xffe8a0, dustSize: 0.08,
+    crates: [[-11, -11, 2.4], [11, 11, 2.4], [-11, 11, 2.4], [11, -11, 2.4], [-40, -8, 2.4], [40, 8, 2.4], [-8, 40, 2.4], [8, -40, 2.4]],
+    walls: [[-34, 0, 1.4, 10, 2.8], [34, 0, 1.4, 10, 2.8], [0, -36, 10, 1.4, 2.8], [0, 36, 10, 1.4, 2.8]], pillars: [[-44, -44, 7], [44, 44, 7], [-44, 44, 7], [44, -44, 7]],
+    bags: [[-30, -30, 5, 0.3], [30, 30, 5, 0.3]], lamps: [[-48, -48], [48, -48], [-48, 48], [48, 48]], barrels: [[-6, 18], [6, -18], [-18, 6], [18, -6]], pits: [] },
 };
 const MAP = (() => { const q = new URLSearchParams(location.search).get('map'); if (q && MAPS[q]) return q; return MAPS[save.map] ? save.map : 'depot'; })();
 const TH = MAPS[MAP];
@@ -725,6 +730,21 @@ if (TH.lanes) TH.lanes.forEach(([lx, lz, ax, len, dir]) => {
   for (let i = 0; i < n; i++) { const m = new THREE.Mesh(cg, new THREE.MeshBasicMaterial({ color: i % 2 ? 0x50e8ff : 0xbffcff, transparent: true, opacity: 0.75, blending: THREE.AdditiveBlending, depthWrite: false, fog: false })); m.position.y = 0.06; g.add(m); chevs.push({ m, u: i / n * len }); }
   LANE.list.push({ x: lx, z: lz, ax, len, dir, w, strip, chevs, g });
 });
+const GALE = { on: !!TH.gust, t: 4, dir: new THREE.Vector3(1, 0, 0), state: 'idle', said: false, streaks: [] };
+if (GALE.on) for (let i = 0; i < 60; i++) { const s = new THREE.Mesh(new THREE.BoxGeometry(5, 0.06, 0.06), new THREE.MeshBasicMaterial({ color: 0xe8f4ff, transparent: true, opacity: 0.55, blending: THREE.AdditiveBlending, depthWrite: false, fog: false })); s.visible = false; s.userData.o = Math.random(); scene.add(s); GALE.streaks.push(s); }
+function stepGale(dt, t) {
+  GALE.t += dt;
+  if (GALE.state === 'idle' && GALE.t >= 6) { GALE.state = 'warn'; GALE.t = 0; const a = Math.floor(Math.random() * 8) * Math.PI / 4; GALE.dir.set(Math.cos(a), 0, Math.sin(a)); if (!GALE.said) { GALE.said = true; toast('GALE: strong wind incoming, watch the white streaks'); } }
+  else if (GALE.state === 'warn' && GALE.t >= 2) { GALE.state = 'blow'; GALE.t = 0; sfx('boom', 0.25); }
+  else if (GALE.state === 'blow' && GALE.t >= 3) { GALE.state = 'idle'; GALE.t = 0; }
+  const act = GALE.state !== 'idle', pw = GALE.state === 'blow' ? 1 : 0.25;
+  const side = new THREE.Vector3(-GALE.dir.z, 0, GALE.dir.x);
+  GALE.streaks.forEach((s, i) => { s.visible = act; if (!act) return; const ph = (t * (GALE.state === 'blow' ? 1.6 : 0.5) + s.userData.o) % 1; const lat = ((i * 37) % 60 - 30) * 1.2, h = 0.4 + ((i * 53) % 10) * 0.45; const al = (ph - 0.5) * 80; s.position.set(player.pos.x + GALE.dir.x * al + side.x * lat, h, player.pos.z + GALE.dir.z * al + side.z * lat); s.rotation.y = -Math.atan2(GALE.dir.z, GALE.dir.x); s.material.opacity = GALE.state === 'blow' ? 0.6 : 0.25; });
+  if (GALE.state === 'blow') {
+    if (state.alive && !state.down) { player.vel.x += GALE.dir.x * 38 * dt; player.vel.z += GALE.dir.z * 38 * dt; }
+    if (NET.mode !== 'client') for (const e of enemies) { if (e.dead || e.fly || e.type === 'boss') continue; e.root.position.x += GALE.dir.x * 5 * dt; e.root.position.z += GALE.dir.z * 5 * dt; const Rm = TH.R - 2; const d = Math.hypot(e.root.position.x, e.root.position.z); if (d > Rm) { e.root.position.x *= Rm / d; e.root.position.z *= Rm / d; } }
+  }
+}
 const PULSE = { on: !!TH.pulse, t: 3, r: -1, said: false, ring: null, core: null };
 if (PULSE.on) {
   PULSE.core = new THREE.Mesh(new THREE.CylinderGeometry(2.2, 2.6, 5, 20), new THREE.MeshBasicMaterial({ color: 0x40ffd0, fog: false })); PULSE.core.position.set(0, 2.5, 0); scene.add(PULSE.core);
@@ -3201,7 +3221,7 @@ podTick(dt, t);
       if (NET.mode !== 'client') for (const e of enemies) { if (e.dead || e.fly || e.type === 'boss') continue; if (e.root.position.y < 0.6 && !(COVERS.some && false)) { const px = e.root.position.x, pz = e.root.position.z; if (!TH.plats.some((p) => Math.abs(px - p[0]) < p[2] / 2 && Math.abs(pz - p[1]) < p[3] / 2)) hazardHit(px, pz, 0.6, 22); } }
     }
   }
-  if (TH.strikes && state.phase === 'play' && !state.over) stepStrike(dt); if (TH.quake && state.phase === 'play' && !state.over) stepQuake(dt); if (TH.nexus && state.phase === 'play' && !state.over) stepEmp(dt); if (TH.sweep && state.phase === 'play' && !state.over) stepSwp(dt); if (TH.meteor && state.phase === 'play' && !state.over) stepMet(dt); if (TH.cyclone && state.phase === 'play' && !state.over) stepDvl(dt); if (LANE.list.length) stepLane(dt, t); if (GRID.list.length && state.phase === 'play' && !state.over) stepGrid(dt, t); if (PULSE.on && state.phase === 'play' && !state.over) stepPulse(dt, t);
+  if (TH.strikes && state.phase === 'play' && !state.over) stepStrike(dt); if (TH.quake && state.phase === 'play' && !state.over) stepQuake(dt); if (TH.nexus && state.phase === 'play' && !state.over) stepEmp(dt); if (TH.sweep && state.phase === 'play' && !state.over) stepSwp(dt); if (TH.meteor && state.phase === 'play' && !state.over) stepMet(dt); if (TH.cyclone && state.phase === 'play' && !state.over) stepDvl(dt); if (LANE.list.length) stepLane(dt, t); if (GRID.list.length && state.phase === 'play' && !state.over) stepGrid(dt, t); if (PULSE.on && state.phase === 'play' && !state.over) stepPulse(dt, t); if (GALE.on && state.phase === 'play' && !state.over) stepGale(dt, t);
   if (TH.wells && !WELL.inited) initWell();
   if (WELL.list.length) {
     if (state.phase === 'play' && !state.over) WELL.t -= dt;
@@ -4001,7 +4021,7 @@ $('shareBtn').addEventListener('click', () => {
   if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(t).then(done, () => { window.prompt('Copy your result:', t); });
   else window.prompt('Copy your result:', t);
 });
-window.__game = { PULSE, GRID, MET, metShow, vorts, DVL, launchVortex, stepVortex, SWP, STRIKE, pickups, RAIN, SNOW, LAVA, WELL, BELT, QUAKE, EMP, hornets, weapons, sfx, KR, SPORE, switchTo, showWeapon, fire, WEAPONS, state, scene, SNAP, POD, TH, assistDir, stepWeapon, ray, solids, enemyMeshes, AIMX, spreadMul, FROST, BRO3D, STORM, TIDE, VENT, BEACON, GATE, glaives, launchGlaive, LANE, laneMul, novas, launchNova, landSlam, makeBro, BRO_STYLE, makeEnemy, enemies, damageEnemy, airDash, player, spark, dropPickup, DR, ZG, ACID, RIFT, goalKill, makeLurk, lurkSeen, FL, SW, SD, LG, colliders, spawnEnemy, MEV, mevStart, deployables, bots: BOTS, spawnBot, deploy, damageEnemy, pauseGame, hurt, shareText, pvpScore, pvpDamage, pvpShot, pvpDown, pvpEnd, isPvp, hostBreak, healPulse, useAbility, CLS, STATS, weapons, camera, net: NET, state, enemies, player, fire, barrels, switchTo, setZoom, keys, startWave, openShop, pickups, save, settings, endGame, pauseGame, spawnEnemy,
+window.__game = { GALE, PULSE, GRID, MET, metShow, vorts, DVL, launchVortex, stepVortex, SWP, STRIKE, pickups, RAIN, SNOW, LAVA, WELL, BELT, QUAKE, EMP, hornets, weapons, sfx, KR, SPORE, switchTo, showWeapon, fire, WEAPONS, state, scene, SNAP, POD, TH, assistDir, stepWeapon, ray, solids, enemyMeshes, AIMX, spreadMul, FROST, BRO3D, STORM, TIDE, VENT, BEACON, GATE, glaives, launchGlaive, LANE, laneMul, novas, launchNova, landSlam, makeBro, BRO_STYLE, makeEnemy, enemies, damageEnemy, airDash, player, spark, dropPickup, DR, ZG, ACID, RIFT, goalKill, makeLurk, lurkSeen, FL, SW, SD, LG, colliders, spawnEnemy, MEV, mevStart, deployables, bots: BOTS, spawnBot, deploy, damageEnemy, pauseGame, hurt, shareText, pvpScore, pvpDamage, pvpShot, pvpDown, pvpEnd, isPvp, hostBreak, healPulse, useAbility, CLS, STATS, weapons, camera, net: NET, state, enemies, player, fire, barrels, switchTo, setZoom, keys, startWave, openShop, pickups, save, settings, endGame, pauseGame, spawnEnemy,
   hurt, skipToWave(n) { enemies.splice(0).forEach((e) => { scene.remove(e.root); if (e.laser) scene.remove(e.laser); }); enemyMeshes.length = 0; state.wave = n - 1; state.toSpawn = 0; state.bossPending = false; state.waveClear = false; startWave(); },
   killAll() { enemies.filter((e) => !e.dead).forEach((e) => damageEnemy(e, 99999, false, e.root.position.clone().setY(1.2))); }, MUS, getMusicGain: () => musicGain, getAC: () => AC, ghost: () => GHOST };
 
