@@ -1350,6 +1350,7 @@ const TYPES = {
   weaver: { s: 0.95, body: 0x3a2a5c, visor: 0xff6bd0, hp: 60, hpw: 5, speed: 4.4, ranged: true, coin: 14, score: 200, label: 'Weaver' },
   bulwark: { s: 1.35, body: 0x2a4a6a, visor: 0x5ad8ff, hp: 130, hpw: 11, speed: 2.0, ranged: true, coin: 22, score: 260, label: 'Bulwark' },
   charger: { s: 1.15, body: 0x5a2a1a, visor: 0xff5a2a, hp: 120, hpw: 7, speed: 3.2, ranged: false, coin: 22, score: 300, label: 'Charger' },
+  ravager: { s: 1.2, body: 0x4a1a5c, visor: 0xff4ad0, hp: 140, hpw: 9, speed: 3.5, ranged: false, coin: 18, score: 220, label: 'Ravager' },
   mender: { s: 1.0, body: 0x2a5c4a, visor: 0x7dff9a, hp: 65, hpw: 5, speed: 2.6, ranged: false, coin: 16, score: 220, label: 'Mender' },
   boss: { s: 2.4, body: 0x3a1f5c, visor: 0xff2bd6, hp: 1500, hpw: 0, speed: 2.3, ranged: true, coin: 300, score: 2500, label: 'Boss' }
 };
@@ -1361,7 +1362,7 @@ try {
   const gltf = await new GLTFLoader().loadAsync('./models/RobotExpressive.glb');
   const bb = new THREE.Box3().setFromObject(gltf.scene); ROBOT = { scene: gltf.scene, clips: gltf.animations, h: bb.max.y - bb.min.y, minY: bb.min.y };
 } catch (err) { console.warn('robot model failed, using blocky fallback', err); }
-const ROBOT_TINT = { p0: 0x4fd1ff, p1: 0xffd23f, p2: 0x7cff6b, p3: 0xff7ad9, p4: 0xff8a3d, p5: 0xa98bff, p6: 0xf2f2f2, p7: 0x3dffd0, grunt: 0x6f94ff, scout: 0x6bff8a, heavy: 0xff7a6a, boss: 0xc27bff, bomber: 0xff6a2a, sentinel: 0x40d0ff, guardian: 0xd8c040, stalker: 0xc05aff, splitter: 0x8cff4a, weaver: 0xff6bd0, bulwark: 0x5aa8ff, mender: 0x6aff9a, charger: 0xff7a3a };
+const ROBOT_TINT = { p0: 0x4fd1ff, p1: 0xffd23f, p2: 0x7cff6b, p3: 0xff7ad9, p4: 0xff8a3d, p5: 0xa98bff, p6: 0xf2f2f2, p7: 0x3dffd0, grunt: 0x6f94ff, scout: 0x6bff8a, heavy: 0xff7a6a, boss: 0xc27bff, bomber: 0xff6a2a, sentinel: 0x40d0ff, guardian: 0xd8c040, stalker: 0xc05aff, splitter: 0x8cff4a, weaver: 0xff6bd0, bulwark: 0x5aa8ff, mender: 0x6aff9a, charger: 0xff7a3a, ravager: 0xff4ad0 };
 function buildRobot(e, type, T, s) {
   const model = SkeletonUtils.clone(ROBOT.scene); const k = (2.05 * s) / ROBOT.h; model.scale.setScalar(k); model.position.y = -ROBOT.minY * k;
   const main = new THREE.MeshStandardMaterial({ color: ROBOT_TINT[type], roughness: 0.45, metalness: 0.5, emissive: 0x000000 });
@@ -1742,6 +1743,15 @@ function stepEnemies(dt) {
       else if (e.chgS === 'wind') { e.flash = Math.max(e.flash || 0, 0.05); e.chgDx = fxn; e.chgDz = fzn; if (e.chgT <= 0) { e.chgS = 'rush'; e.chgT = 1.3; sfx('lock', 0.5); } }
       else if (e.chgS === 'rush') { const sp = 15; p.x += e.chgDx * sp * dt; p.z += e.chgDz * sp * dt; collide(p, e.radius, 0); moving = true; if (e.hitK !== undefined) e.hitK = Math.max(e.hitK, 0); if (!e.chgHit && dist < 1.7 && state.alive && !state.down) { e.chgHit = 1; hurt(28 * diff().dmg, new THREE.Vector3(p.x, 0, p.z)); player.shake = Math.max(player.shake || 0, 0.4); e.chgT = 0; } if (e.chgT <= 0) { e.chgS = 'dazed'; e.chgT = 1.8; e.chgHit = 0; spark(p.clone().setY(1), 0xffc060, 8, 4); } }
       else if (e.chgS === 'dazed') { if (e.chgT <= 0) { e.chgS = 'walk'; e.chgT = 2 + Math.random() * 1.5; } }
+    } else if (e.type === 'ravager') {
+      // stalks in, crouches and glows, then leaps through the air and slams down
+      if (!state._ravW) { state._ravW = 1; say('RAVAGER', 1.4, 'It leaps through the air - move before it lands'); }
+      if (e.ravS === undefined) { e.ravS = 'walk'; e.ravT = 1.2 + Math.random(); }
+      e.ravT -= dt;
+      if (e.ravS === 'walk') { const want = 11; if (dist > want) { p.x += fxn * e.speed * dt; p.z += fzn * e.speed * dt; collide(p, e.radius, 0); moving = true; } if (e.ravT <= 0 && dist < 20) { e.ravS = 'crouch'; e.ravT = 0.7; sfx('lock', 0.45); } }
+      else if (e.ravS === 'crouch') { e.flash = Math.max(e.flash || 0, 0.05); e.ravDx = fxn; e.ravDz = fzn; if (e.ravT <= 0) { e.ravS = 'leap'; e.ravT = 0.75; } }
+      else if (e.ravS === 'leap') { const sp = Math.max(12, dist / 0.75); p.x += e.ravDx * sp * dt; p.z += e.ravDz * sp * dt; e.leapY = Math.max(0, Math.sin((1 - e.ravT / 0.75) * Math.PI) * 4); moving = true; if (e.ravT <= 0) { e.leapY = 0; e.ravS = 'land'; e.ravT = 1.4; spark(p.clone().setY(0.4), 0xff4ad0, 16, 6); sfx('boom', 0.55); player.shake = Math.max(player.shake || 0, dist < 6 ? 0.5 : 0.15); if (dist < 2.8 && state.alive && !state.down) hurt(20 * diff().dmg, new THREE.Vector3(p.x, 0, p.z)); const rr = new THREE.Mesh(ringGeo, new THREE.MeshBasicMaterial({ color: 0xff4ad0, transparent: true, opacity: 0.8, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide })); rr.rotation.x = -Math.PI / 2; rr.position.set(p.x, 0.12, p.z); rr.scale.setScalar(1.2); scene.add(rr); fx.push({ m: rr, v: new THREE.Vector3(), life: 0.45, grav: 0, still: true, fadeT: 0.45, s0: 1.2 }); } }
+      else if (e.ravS === 'land') { if (e.ravT <= 0) { e.ravS = 'walk'; e.ravT = 1.6 + Math.random() * 1.5; } }
     } else if (e.type === 'mender') {
       // support: keeps its distance, pulses a heal onto nearby wounded allies every 4 s
       if (!state._mendW) { state._mendW = 1; say('MENDER', 1.4, 'It heals the others - kill it first'); }
@@ -1828,14 +1838,14 @@ function stepEnemies(dt) {
     }
     const sw = moving ? Math.sin(e.t * Math.max(2, e.speed) * 2.3) * 0.7 : 0; e.legL.rotation.x = sw; e.legR.rotation.x = -sw; e.armL.rotation.x = -sw * 0.6;
     if ((e.type === 'scout' || e.type === 'stalker') && e.sub === 'rush') e.armR.rotation.x += (-1.0 - e.armR.rotation.x) * Math.min(1, dt * 10); else e.armR.rotation.x = -1.35 + Math.sin(e.t * 3) * 0.04;
-    if (e.rotor) e.rotor.rotation.z += dt * 18; if (e.flinch > 0) { e.flinch -= dt; e.root.position.y = e.fly ? e.hoverY : (e.anim ? 0 : Math.sin(e.flinch * 40) * 0.03); } else e.root.position.y = e.fly ? e.hoverY + Math.sin(e.t * 2.2) * 0.25 : 0;
+    if (e.rotor) e.rotor.rotation.z += dt * 18; if (e.flinch > 0) { e.flinch -= dt; e.root.position.y = e.fly ? e.hoverY : (e.anim ? 0 : Math.sin(e.flinch * 40) * 0.03); } else e.root.position.y = e.fly ? e.hoverY + Math.sin(e.t * 2.2) * 0.25 : (e.leapY || 0);
     if (e.flash > 0) { e.flash -= dt; e.mat.emissive.setHex(e.flashHead ? 0xffffff : 0xff2a14); e.mat.emissiveIntensity = e.flashHead ? 0.9 : 0.75; } else if (!e.charging && e.type !== 'bomber') { if (MEV.dark > 0) { e.mat.emissive.setHex({ boss: 0xff2020, bomber: 0xffa020, splitter: 0x40ff80, elite: 0xffd040, sniper: 0x40a0ff, runner: 0xff40d0 }[e.elite ? 'elite' : e.type] || 0xff3a1a); e.mat.emissiveIntensity = 0.45; } else if (e.enraged && e.type === 'boss') { e.mat.emissive.setHex(Math.floor(e.t * 6) % 2 ? 0x8a1030 : 0x1a0208); e.mat.emissiveIntensity = 0.7; } else if (e.phase2 && e.type === 'boss') { e.mat.emissive.setHex(Math.floor(e.t * 4) % 2 ? 0xff5a20 : 0x401005); e.mat.emissiveIntensity = 0.55; } else e.mat.emissive.setHex(0x000000); }
     // health bar faces the camera
     if (e.hp < e.maxHp && e.type !== 'boss') { e.bar.visible = true; e.bar.quaternion.copy(e.root.quaternion).invert().multiply(camera.quaternion); const f = Math.max(0.001, e.hp / e.maxHp); e.barFg.scale.x = f; e.barFg.position.x = -(1 - f) * e.barW / 2; }
     player.pos.copy(__sv); CUR.t = null;
   }
   const bb = $('bossbar');
-  if (boss) { bb.style.display = 'block'; $('bossName').textContent = bossTitle(state.wave) + '  ' + Math.ceil(boss.hp) + ' / ' + Math.round(boss.maxHp); bb.querySelector('.bar i').style.width = Math.max(0, boss.hp / boss.maxHp * 100) + '%'; }
+  if (boss) { bb.style.display = 'block'; $('bossName').textContent = bossTitle(state.wave) + '  ' + Math.ceil(boss.hp) + ' / ' + Math.round(boss.maxHp) + (boss.chanT ? ' - FINAL STAND' : boss.phase2 ? ' - BREACH' : boss.enraged ? ' - ENRAGED' : ''); bb.querySelector('.bar i').style.width = Math.max(0, boss.hp / boss.maxHp * 100) + '%'; }
   else bb.style.display = 'none';
 }
 
@@ -2508,7 +2518,7 @@ function startWave() {
 function pickType(w) {
   if (WEV.ambush && rnd() < 0.5) return 'stalker';
   if (NET.mode === 'solo' && w >= 3 && rnd() < 0.12) return 'drone';
-  { const q = rnd(); if (w >= 3 && q >= 0.93) return 'splitter'; if (w >= 5 && q < 0.07) return 'stalker'; if (w >= 6 && q >= 0.07 && q < 0.14) return 'guardian'; if (w >= 4 && q >= 0.14 && q < 0.26) return 'sentinel'; if (w >= 2 && q < 0.26 + Math.min(0.1 + w * 0.015, 0.22) * 0.8 && q >= 0.26) return 'bomber'; if (w >= 4 && q >= 0.44 && q < 0.52) return 'weaver'; if (w >= 5 && q >= 0.52 && q < 0.6) return 'bulwark'; if (w >= 4 && q >= 0.6 && q < 0.67) return 'mender'; if (w >= 5 && q >= 0.67 && q < 0.74) return 'charger'; }
+  { const q = rnd(); if (w >= 3 && q >= 0.93) return 'splitter'; if (w >= 5 && q < 0.07) return 'stalker'; if (w >= 6 && q >= 0.07 && q < 0.14) return 'guardian'; if (w >= 4 && q >= 0.14 && q < 0.26) return 'sentinel'; if (w >= 2 && q < 0.26 + Math.min(0.1 + w * 0.015, 0.22) * 0.8 && q >= 0.26) return 'bomber'; if (w >= 4 && q >= 0.44 && q < 0.52) return 'weaver'; if (w >= 5 && q >= 0.52 && q < 0.6) return 'bulwark'; if (w >= 4 && q >= 0.6 && q < 0.67) return 'mender'; if (w >= 5 && q >= 0.67 && q < 0.74) return 'charger'; if (w >= 6 && q >= 0.79 && q < 0.86) return 'ravager'; }
   const r = rnd(); const heavyP = w >= 3 ? Math.min(0.12 + (w - 3) * 0.025, 0.28) : 0; const scoutP = Math.min(0.28 + w * 0.02, 0.42);
   if (r < heavyP) return 'heavy'; if (r < heavyP + scoutP) return 'scout'; return 'grunt';
 }
@@ -2941,7 +2951,7 @@ PADS.forEach((pd, i) => { pd.ring.material.opacity = 0.55 + Math.sin(t * 3 + i) 
 // =====================================================================
 // CO-OP MULTIPLAYER (WebRTC via PeerJS, host-authoritative)
 // =====================================================================
-const KINDS = ['health', 'armor', 'ammo', 'coin', 'rage', 'haste', 'orb', 'nuke', 'magnet', 'surge'], TYPE_NAMES = ['grunt', 'scout', 'heavy', 'boss', 'bomber', 'sentinel', 'guardian', 'drone', 'stalker', 'splitter', 'weaver', 'bulwark', 'mender', 'charger'], ANIMS = ['Idle', 'Walking', 'Running', 'Punch', 'Death'];
+const KINDS = ['health', 'armor', 'ammo', 'coin', 'rage', 'haste', 'orb', 'nuke', 'magnet', 'surge'], TYPE_NAMES = ['grunt', 'scout', 'heavy', 'boss', 'bomber', 'sentinel', 'guardian', 'drone', 'stalker', 'splitter', 'weaver', 'bulwark', 'mender', 'charger', 'ravager'], ANIMS = ['Idle', 'Walking', 'Running', 'Punch', 'Death'];
 const r2 = (v) => Math.round(v * 100) / 100;
 function netSend(m) { if (NET.hostConn && NET.hostConn.open) { try { NET.hostConn.send(m); } catch (e) {} } }
 function netBroadcast(m) { if (NET.mode !== 'host') return; for (const c of NET.conns.values()) if (c.open) { try { c.send(m); } catch (e) {} } }
@@ -3469,7 +3479,7 @@ function clientStep(dt) {
     if (e.hp < e.maxHp && e.type !== 'boss') { e.bar.visible = true; e.bar.quaternion.copy(e.root.quaternion).invert().multiply(camera.quaternion); const f = Math.max(0.001, e.hp / e.maxHp); e.barFg.scale.x = f; e.barFg.position.x = -(1 - f) * e.barW / 2; }
   }
   const bb = $('bossbar');
-  if (boss) { bb.style.display = 'block'; $('bossName').textContent = bossTitle(state.wave) + '  ' + Math.ceil(boss.hp / boss.maxHp * 100) + '%'; bb.querySelector('.bar i').style.width = Math.max(0, boss.hp / boss.maxHp * 100) + '%'; } else bb.style.display = 'none';
+  if (boss) { bb.style.display = 'block'; $('bossName').textContent = bossTitle(state.wave) + '  ' + Math.ceil(boss.hp / boss.maxHp * 100) + '%' + (boss.chanT ? ' - FINAL STAND' : boss.phase2 ? ' - BREACH' : boss.enraged ? ' - ENRAGED' : ''); bb.querySelector('.bar i').style.width = Math.max(0, boss.hp / boss.maxHp * 100) + '%'; } else bb.style.display = 'none';
   for (const o of NET.bmap.values()) o.m.position.addScaledVector(o.v, dt);
   NET.posT -= dt; if (NET.posT <= 0) { NET.posT = 0.05; netSend({ t: 'p', x: r2(player.pos.x), y: r2(player.pos.y), z: r2(player.pos.z), yaw: r2(player.yaw), pitch: r2(player.pitch), hp: Math.round(state.hp), al: state.down ? 0 : 1, mv: Math.hypot(player.vel.x, player.vel.z) > 0.5 ? 1 : 0, cur: state.cur, dr: DR.n }); }
 }
