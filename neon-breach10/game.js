@@ -682,7 +682,7 @@ function podTick(dt, t) {
     const ring = new THREE.Mesh(new THREE.RingGeometry(1.6, 2.0, 28), new THREE.MeshBasicMaterial({ color: 0x7affa8, transparent: true, opacity: 0.8, side: THREE.DoubleSide, blending: THREE.AdditiveBlending, depthWrite: false, fog: false })); ring.rotation.x = -Math.PI / 2; ring.position.set(px, 0.08, pz); scene.add(ring);
     POD.list.push({ x: px, z: pz, t: 1.6, beam, ring }); toast('SUPPLY POD incoming'); sfx('lock', 0.5); } }
   for (let i = POD.list.length - 1; i >= 0; i--) { const p = POD.list[i]; p.t -= dt; p.beam.scale.x = p.beam.scale.z = 0.6 + Math.abs(Math.sin(t * 10)) * 0.5; p.ring.scale.setScalar(1 + (1 - p.t / 1.6) * 0.2);
-    if (p.t <= 0) { scene.remove(p.beam); scene.remove(p.ring); POD.list.splice(i, 1); const bp = new THREE.Vector3(p.x, 0.4, p.z); spark(bp, 0x7affa8, 18, 5); sfx('boom', 0.35); const ks = ['health', 'ammo', 'armor', 'ammo']; ks.forEach((k, j) => dropPickup({ x: p.x + Math.cos(j * 1.57) * 1.1, z: p.z + Math.sin(j * 1.57) * 1.1 }, k)); dropPickup({ x: p.x, z: p.z }, 'coin', 25); if (Math.random() < 0.3) dropPickup({ x: p.x, z: p.z + 1.6 }, Math.random() < 0.5 ? 'rage' : 'haste'); if (Math.random() < 0.25) dropPickup({ x: p.x, z: p.z - 1.6 }, ['nuke', 'magnet', 'surge', 'emp'][Math.floor(Math.random() * 4)]); } } }
+    if (p.t <= 0) { scene.remove(p.beam); scene.remove(p.ring); POD.list.splice(i, 1); const bp = new THREE.Vector3(p.x, 0.4, p.z); spark(bp, 0x7affa8, 18, 5); sfx('boom', 0.35); const ks = ['health', 'ammo', 'armor', 'ammo']; ks.forEach((k, j) => dropPickup({ x: p.x + Math.cos(j * 1.57) * 1.1, z: p.z + Math.sin(j * 1.57) * 1.1 }, k)); dropPickup({ x: p.x, z: p.z }, 'coin', 25); if (Math.random() < 0.3) dropPickup({ x: p.x, z: p.z + 1.6 }, Math.random() < 0.5 ? 'rage' : 'haste'); if (Math.random() < 0.25) dropPickup({ x: p.x, z: p.z - 1.6 }, ['nuke', 'magnet', 'surge', 'emp', 'od'][Math.floor(Math.random() * 5)]); } } }
 const FROST = { on: false, ramT: 0 };
 if (TH.stars) {
   const sn = 700, sp = new Float32Array(sn * 3); for (let i = 0; i < sn; i++) { const a = Math.random() * 6.283, el = 0.05 + Math.random() * 1.2, rr = 260; sp[i * 3] = Math.cos(a) * Math.cos(el) * rr; sp[i * 3 + 1] = Math.sin(el) * rr; sp[i * 3 + 2] = Math.sin(a) * Math.cos(el) * rr; }
@@ -2106,10 +2106,10 @@ function stepEnemies(dt) {
 
 // ---------- pickups ----------
 const pickups = [];
-const PK = { health: { col: 0x7be0a4, label: '+HP' }, armor: { col: 0x6cb6ff, label: '+ARMOR' }, ammo: { col: 0xffd23f, label: '+AMMO' }, orb: { col: 0x7ff0ff, label: 'ORB' }, coin: { col: 0xffc400, label: '' }, rage: { col: 0xff3a3a, label: 'RAGE' }, haste: { col: 0x40e0ff, label: 'HASTE' }, nuke: { col: 0xff5a2a, label: 'NUKE' }, magnet: { col: 0xc060ff, label: 'MAGNET' }, surge: { col: 0xffee40, label: 'SURGE' }, emp: { col: 0x66e8ff, label: 'EMP' } };
+const PK = { health: { col: 0x7be0a4, label: '+HP' }, armor: { col: 0x6cb6ff, label: '+ARMOR' }, ammo: { col: 0xffd23f, label: '+AMMO' }, orb: { col: 0x7ff0ff, label: 'ORB' }, coin: { col: 0xffc400, label: '' }, rage: { col: 0xff3a3a, label: 'RAGE' }, haste: { col: 0x40e0ff, label: 'HASTE' }, nuke: { col: 0xff5a2a, label: 'NUKE' }, magnet: { col: 0xc060ff, label: 'MAGNET' }, surge: { col: 0xffee40, label: 'SURGE' }, emp: { col: 0x66e8ff, label: 'EMP' }, od: { col: 0xff40c0, label: 'OVERDRIVE' } };
 function dropPickup(pos, kind, val = 0, id = 0, exact = false) {
   const col = PK[kind].col, coin = kind === 'coin';
-  const m = new THREE.Mesh(coin ? new THREE.CylinderGeometry(0.2, 0.2, 0.06, 12) : (kind === 'nuke' ? new THREE.IcosahedronGeometry(0.4, 0) : kind === 'magnet' ? new THREE.TorusGeometry(0.3, 0.1, 8, 16) : kind === 'surge' ? new THREE.ConeGeometry(0.28, 0.7, 6) : kind === 'emp' ? new THREE.BoxGeometry(0.5, 0.5, 0.5) : new THREE.OctahedronGeometry(kind === 'rage' || kind === 'haste' || kind === 'orb' ? 0.4 : 0.28)), new THREE.MeshStandardMaterial({ color: col, emissive: col, emissiveIntensity: coin ? 0.7 : 0.9, flatShading: true, metalness: coin ? 0.8 : 0.1 }));
+  const m = new THREE.Mesh(coin ? new THREE.CylinderGeometry(0.2, 0.2, 0.06, 12) : (kind === 'nuke' ? new THREE.IcosahedronGeometry(0.4, 0) : kind === 'magnet' ? new THREE.TorusGeometry(0.3, 0.1, 8, 16) : kind === 'surge' ? new THREE.ConeGeometry(0.28, 0.7, 6) : kind === 'emp' ? new THREE.BoxGeometry(0.5, 0.5, 0.5) : kind === 'od' ? new THREE.TetrahedronGeometry(0.45) : new THREE.OctahedronGeometry(kind === 'rage' || kind === 'haste' || kind === 'orb' ? 0.4 : 0.28)), new THREE.MeshStandardMaterial({ color: col, emissive: col, emissiveIntensity: coin ? 0.7 : 0.9, flatShading: true, metalness: coin ? 0.8 : 0.1 }));
   if (coin) m.rotation.x = Math.PI / 2;
   if (exact) m.position.set(pos.x, 0.8, pos.z); else m.position.set(pos.x + (Math.random() - 0.5) * 1.4, 0.8, pos.z + (Math.random() - 0.5) * 1.4);
   if (!coin) { const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: glowTex, color: col, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, opacity: 0.8 })); sp.scale.set(1.6, 1.6, 1); m.add(sp); }
@@ -2127,6 +2127,7 @@ function applyPickup(kind, val, base) {
   else if (kind === 'nuke') { let n = 0; for (const e of enemies) { if (e.dead) continue; damageEnemy(e, e.type === 'boss' ? 200 : 160, false, e.root.position.clone().add(new THREE.Vector3(0, 1, 0))); n++; } spark(base.clone(), 0xff5a2a, 40, 9); player.shake = Math.max(player.shake, 0.6); sfx('boom', 1); floatText(base.clone(), 'NUKE x' + n, 'k'); toast('NUKE: blast hit ' + n + ' enemies'); }
   else if (kind === 'magnet') { state.magT = 15; sfx('powerup'); floatText(base.clone(), 'MAGNET: loot flies to you', 'k'); }
   else if (kind === 'surge') { state.surgeT = 8; sfx('powerup'); floatText(base.clone(), 'SURGE: infinite ammo', 'k'); }
+  else if (kind === 'od') { state.abT = 0; state.odT = 10; sfx('powerup', 0.8); floatText(base.clone(), 'OVERDRIVE: ability ready, 4x recharge', 'k'); toast('OVERDRIVE 10s: ability refreshed and recharges 4x faster'); updateHud(); }
   else if (kind === 'emp') { let n = 0; if (NET.mode !== 'client') for (const e of enemies) { if (e.dead) continue; if (Math.hypot(e.root.position.x - player.pos.x, e.root.position.z - player.pos.z) < 20) { e.empSup = 6; e.stunT = Math.max(e.stunT || 0, e.type === 'boss' ? 1 : 2.5); n++; spark(e.root.position.clone().setY(1.3), 0x66e8ff, 8, 5); } } sfx('shieldbreak', 0.8); floatText(base.clone(), 'EMP x' + n, 'k'); toast('EMP: shields and plates down 6s, ' + n + ' enemies stunned'); }
   else if (kind === 'haste') { state.hasteT = 12; sfx('powerup'); floatText(base.clone(), 'HASTE: faster fire and move', 'k'); }
   else { val = Math.max(1, Math.round(val * (1 + 0.08 * save.meta.perm.coin))); state.coins += val; sfx('coin', 0.7); floatText(base.clone(), '+' + val, 'c'); }
@@ -2152,7 +2153,7 @@ function dropLoot(e) {
   const n = e.type === 'boss' ? 10 : e.type === 'heavy' ? 3 : 2; for (let i = 0; i < n; i++) { const v = Math.max(1, Math.round(coins / (n - i))); coins -= v; dropPickup(pos, 'coin', v); }
   const lowHp = state.hp < state.maxHp * 0.4; const drops = e.type === 'boss' ? 3 : (Math.random() < 0.6 ? 1 : 0) + (Math.random() < 0.15 ? 1 : 0); if (lowHp && !isPvp() && Math.random() < 0.45) dropPickup(pos, 'health');
   if (e.type !== 'boss' && Math.random() < 0.07) dropPickup(pos, Math.random() < 0.5 ? 'rage' : 'haste');
-  if (!isPvp() && (e.type === 'boss' || Math.random() < 0.035)) dropPickup(pos, ['nuke', 'magnet', 'surge', 'emp'][Math.floor(Math.random() * 4)]);
+  if (!isPvp() && (e.type === 'boss' || Math.random() < 0.035)) dropPickup(pos, ['nuke', 'magnet', 'surge', 'emp', 'od'][Math.floor(Math.random() * 5)]);
   if (!isPvp() && (e.type === 'boss' || e.bro || Math.random() < 0.035)) dropPickup(pos, 'orb'); if (!isPvp() && e.bigBro) { dropPickup({ x: pos.x + 0.8, z: pos.z }, 'armor'); dropPickup({ x: pos.x - 0.8, z: pos.z }, 'health'); }
   for (let i = 0; i < drops; i++) { const r = Math.random(); dropPickup(pos, r < 0.33 ? 'health' : r < 0.55 ? 'armor' : 'ammo'); }
 }
@@ -2966,7 +2967,7 @@ function waveLogic(dt) {
   } else if (living === 0 && !state.waveClear && !state.over) {
     state.waveClear = true; const _fl = !state.hurtW && !isPvp(); if (_fl && state.wave > 0) { state.odCd = 0; state.combo += 5; state.comboT = Math.max(state.comboT, 4); toast('FLAWLESS: Overdrive recharged, +5 combo'); } const bonus = Math.round((30 + state.wave * 10) * (state.nightW ? 1.25 : 1) * (_fl ? 1.5 : 1)); state.nightW = false; if (_fl) { state.flawless = (state.flawless || 0) + 1; sfx('coin', 0.9); } state.coins += bonus; state.score += state.wave * 200; save.bestWave = Math.max(save.bestWave, state.wave); persist();
     say(_fl ? 'FLAWLESS' : 'WAVE CLEARED', 2, '+' + bonus + ' coins' + (_fl ? ' (no damage taken, +50%)' : '')); sfx('wave', 0.6); sfx('sting', 0.7); state.betweenT = 2.4; netBroadcast({ t: 'bonus', b: bonus });
-    if (NET.mode !== 'client' && !isPvp()) { const _o = { x: player.pos.x, z: player.pos.z }; dropPickup({ x: _o.x + 2, z: _o.z }, 'health', 0, 0, true); dropPickup({ x: _o.x - 2, z: _o.z }, 'ammo', 0, 0, true); if (Math.random() < 0.45) dropPickup({ x: _o.x, z: _o.z + 2.5 }, ['nuke', 'magnet', 'surge', 'orb', 'armor', 'emp'][Math.floor(Math.random() * 6)], 0, 0, true); state.clearVacT = 3; }
+    if (NET.mode !== 'client' && !isPvp()) { const _o = { x: player.pos.x, z: player.pos.z }; dropPickup({ x: _o.x + 2, z: _o.z }, 'health', 0, 0, true); dropPickup({ x: _o.x - 2, z: _o.z }, 'ammo', 0, 0, true); if (Math.random() < 0.45) dropPickup({ x: _o.x, z: _o.z + 2.5 }, ['nuke', 'magnet', 'surge', 'orb', 'armor', 'emp', 'od'][Math.floor(Math.random() * 7)], 0, 0, true); state.clearVacT = 3; }
   }
   if (state.waveClear && state.betweenT > 0) { state.betweenT -= dt; if (state.betweenT <= 0) { state.betweenT = 0; if (state.wave >= maxWave()) endGame(true); else if (NET.mode === 'host') hostBreak(); else openShop(); } }
 }
@@ -3338,7 +3339,7 @@ PADS.forEach((pd, i) => { pd.ring.material.opacity = 0.55 + Math.sin(t * 3 + i) 
 // =====================================================================
 // CO-OP MULTIPLAYER (WebRTC via PeerJS, host-authoritative)
 // =====================================================================
-const KINDS = ['health', 'armor', 'ammo', 'coin', 'rage', 'haste', 'orb', 'nuke', 'magnet', 'surge', 'emp'], TYPE_NAMES = ['grunt', 'scout', 'heavy', 'boss', 'bomber', 'sentinel', 'guardian', 'drone', 'stalker', 'splitter', 'weaver', 'bulwark', 'mender', 'charger', 'ravager', 'shifter', 'anchor', 'hexer', 'burrower', 'jammer'], ANIMS = ['Idle', 'Walking', 'Running', 'Punch', 'Death'];
+const KINDS = ['health', 'armor', 'ammo', 'coin', 'rage', 'haste', 'orb', 'nuke', 'magnet', 'surge', 'emp', 'od'], TYPE_NAMES = ['grunt', 'scout', 'heavy', 'boss', 'bomber', 'sentinel', 'guardian', 'drone', 'stalker', 'splitter', 'weaver', 'bulwark', 'mender', 'charger', 'ravager', 'shifter', 'anchor', 'hexer', 'burrower', 'jammer'], ANIMS = ['Idle', 'Walking', 'Running', 'Punch', 'Death'];
 const r2 = (v) => Math.round(v * 100) / 100;
 function netSend(m) { if (NET.hostConn && NET.hostConn.open) { try { NET.hostConn.send(m); } catch (e) {} } }
 function netBroadcast(m) { if (NET.mode !== 'host') return; for (const c of NET.conns.values()) if (c.open) { try { c.send(m); } catch (e) {} } }
@@ -3509,7 +3510,7 @@ function classTick(dt) {
     if (state._stormK <= 0) { state._stormK = 0.14; const _sa = Math.random() * 6.283; spark(new THREE.Vector3(player.pos.x + Math.cos(_sa) * 2.2, 1.1 + Math.random(), player.pos.z + Math.sin(_sa) * 2.2), 0xff5a8a, 3, 3); sfx('blade', 0.22); }
     if (state.stormT <= 0) say('STORM OVER', 0.9);
   }
-  if (state.jamT > 0) state.jamT -= dt; if (state.abT > 0 && !(state.jamT > 0)) state.abT -= dt; if (state.drT > 0) state.drT -= dt; if (state.cloakT > 0) state.cloakT -= dt; document.body.classList.toggle('cloak', state.cloakT > 0); document.body.classList.toggle('abact', state.drT > 0 || state.hasteT > 0 || state.rageT > 0 || state.cloakT > 0);
+  if (state.jamT > 0) state.jamT -= dt; if (state.abT > 0 && !(state.jamT > 0)) state.abT -= dt * (state.odT > 0 ? 4 : 1); if (state.odT > 0) state.odT -= dt; if (state.drT > 0) state.drT -= dt; if (state.cloakT > 0) state.cloakT -= dt; document.body.classList.toggle('cloak', state.cloakT > 0); document.body.classList.toggle('abact', state.drT > 0 || state.hasteT > 0 || state.rageT > 0 || state.cloakT > 0);
   if (state.cls === 'medic' && state.hp > 0 && state.hp < state.maxHp) state.hp = Math.min(state.maxHp, state.hp + dt);
   if ((save.meta.perm.reg || 0) > 0 && state.hp > 0 && state.hp < state.maxHp) state.hp = Math.min(state.maxHp, state.hp + dt * 0.3 * save.meta.perm.reg);
   let tgt = null;
