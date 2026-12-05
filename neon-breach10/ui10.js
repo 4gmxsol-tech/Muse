@@ -1,8 +1,10 @@
 // Round 10b: HUD layout editor + cosmetic/UI customization. Stored in localStorage 'nb10ui'.
 const KEY = 'nb10ui';
-const DEF = { lay: {}, xh: 'cross', xc: '#ffffff', xs: 26, hudA: 100, hudS: 100, dmg: true, accent: '#ff8a3d', btnA: 100, labels: true, grade: true };
+const DEF = { lay: {}, xh: 'cross', xc: '#ffffff', xs: 26, hudA: 100, hudS: 100, dmg: true, accent: '#00f0ff', btnA: 100, labels: true, grade: true };
 let U; try { U = Object.assign({}, DEF, JSON.parse(localStorage.getItem(KEY) || '{}')); } catch (e) { U = Object.assign({}, DEF); }
 if (!U.lay) U.lay = {};
+// v2: the old default accent (orange) migrates to the fixed cyan identity; an explicit custom colour is kept.
+if (U.accent === '#ff8a3d') U.accent = '#00f0ff';
 const save = () => { try { localStorage.setItem(KEY, JSON.stringify(U)); } catch (e) {} };
 const $ = (id) => document.getElementById(id);
 const TARGETS = [['tl', '.tl'], ['tr', '.tr'], ['bl', '.bl'], ['br', '.br'], ['wl', '#wl'], ['abBtn', '#abBtn'], ['emoBar', '#emoBar'], ['btnFire', '#btnFire'], ['btnJump', '#btnJump'], ['btnRel', '#btnRel'], ['btnZoom', '#btnZoom'], ['btnSwap', '#btnSwap'], ['btnPause', '#btnPause'], ['btnPing', '#btnPing'], ['btnLight', '#btnLight'], ['joy', '#joy'], ['micWrap', '#micWrap'], ['bossbar', '#bossbar']];
@@ -135,7 +137,7 @@ document.getElementById('radar').addEventListener('click', (e) => { if (document
   const steps = touch ? [['move', 'Move', 'left thumb'], ['look', 'Look', 'drag right side'], ['flame', 'Fire', 'big button'], ['reload', 'Reload', ''], ['ping', 'Ping', 'tell team']] : [['move', 'Move', 'W A S D'], ['look', 'Aim', 'mouse'], ['flame', 'Fire', 'click'], ['reload', 'Reload', 'R'], ['ping', 'Ping', 'G']];
   t.innerHTML = '<div class="tc">' + steps.map(([i, l, s]) => '<div class="st"><span data-i="' + i + '"></span><b class="t">' + l + '</b><small>' + s + '</small></div>').join('') + '<div class="tx">tap to start</div></div>';
   const st = document.createElement('style');
-  st.textContent = '#tut{position:fixed;inset:0;z-index:250;display:none;place-items:center;background:rgba(5,4,10,.82)}#tut.on{display:grid}#tut .tc{display:flex;gap:18px;flex-wrap:wrap;justify-content:center;max-width:90vw}#tut .st{width:92px;text-align:center;color:#fff}#tut .st [data-i]{font-size:44px;color:#ffb25a;display:block;animation:tp 1.2s ease-in-out infinite alternate}#tut .st b{display:block;margin-top:4px}#tut small{color:#a79fbd;font-size:12px}#tut .tx{width:100%;text-align:center;color:#ffd23f;margin-top:14px;font:700 14px system-ui}@keyframes tp{from{transform:scale(1)}to{transform:scale(1.15)}}';
+  st.textContent = '#tut{position:fixed;inset:0;z-index:250;display:none;place-items:center;background:rgba(5,4,10,.82)}#tut.on{display:grid}#tut .tc{display:flex;gap:18px;flex-wrap:wrap;justify-content:center;max-width:90vw}#tut .st{width:92px;text-align:center;color:#fff}#tut .st [data-i]{font-size:44px;color:#00f0ff;display:block;animation:tp 1.2s ease-in-out infinite alternate}#tut .st b{display:block;margin-top:4px}#tut small{color:#a79fbd;font-size:12px}#tut .tx{width:100%;text-align:center;color:#00f0ff;margin-top:14px;font:700 14px system-ui}@keyframes tp{from{transform:scale(1)}to{transform:scale(1.15)}}';
   document.head.appendChild(st); document.body.appendChild(t);
   window.SVGP.look = '<circle cx="12" cy="12" r="9"/><path d="M12 7v10M7 12h10M9 9l-2-2M15 9l2-2"/>'; window.SVGP.move = window.SVGP.move || '';
   const fill = () => t.querySelectorAll('[data-i]').forEach((el) => { if (!el.firstChild && window.SVGP[el.dataset.i]) el.innerHTML = '<svg class="sv" viewBox="0 0 24 24" width="1em" height="1em" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">' + window.SVGP[el.dataset.i] + '</svg>'; });

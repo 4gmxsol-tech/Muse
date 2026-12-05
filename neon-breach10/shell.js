@@ -309,7 +309,7 @@ body:not(.touch) #menuBtn,body:not(.touch) #menuPop{display:none}
 #fsBtn[id]{width:var(--tap)!important;height:var(--tap)!important}
 body.menuopen #fsBtn[id]{right:max(8px,env(safe-area-inset-right))}
 #menu .set label,#menu .set #qRow{display:flex;align-items:center;gap:10px;min-height:var(--tap);flex-wrap:wrap}
-#menu .set label input[type=checkbox]{width:26px;height:26px;flex:0 0 auto;accent-color:#ff8a3d;margin:0}
+#menu .set label input[type=checkbox]{width:26px;height:26px;flex:0 0 auto;accent-color:#00f0ff;margin:0}
 #menu .set label input[type=checkbox]{touch-action:manipulation}
 #menu input[type=range]{height:30px;padding:11px 0;box-sizing:border-box;background-clip:content-box;box-shadow:none;touch-action:pan-y;margin:0}
 #menu .maps{scroll-snap-type:x proximity;overscroll-behavior-x:contain;padding-bottom:6px}
@@ -512,4 +512,90 @@ body #btnPause{border-color:#00f0ff;background:radial-gradient(circle at 50% 35%
 body #btnPause:active{transform:translateY(2px) scale(.94);box-shadow:inset 0 0 14px rgba(0,240,255,.5),0 0 8px rgba(0,240,255,.5),0 1px 0 #03222b}
 `;
   document.head.appendChild(st);
+}
+
+// ---- v12e103 (v2): unified UX/UI identity. One palette, one font, one button system.
+// Appended last, so these rules win ties over every shell style above.
+// Game logic untouched. In-game control POSITIONS untouched (clarity-only restyle).
+{
+  const st = document.createElement('style'); st.id = 'nbV2';
+  st.textContent = `
+:root{--nb-cyan:#00f0ff;--nb-pink:#ff2d95;--nb-dark:#05060f;--nb-green:#00ff9d;--nb-danger:#ff3b30;--nb-gold:#ffd23f;--nb-font:system-ui,-apple-system,"Segoe UI",Roboto,Arial,sans-serif;--accent:#00f0ff}
+html,body{background:#05060f;font-family:var(--nb-font)}
+button,.chip,.mapc,.item,.fcard,.nv,input,select{font-family:var(--nb-font)}
+/* title: cyan -> pink, no more orange */
+#menu .card h1,#shop .card h1{background:linear-gradient(90deg,#00f0ff,#ff2d95);-webkit-background-clip:text;background-clip:text;color:transparent;animation:nbGlow 3s ease-in-out infinite alternate}
+@keyframes nbGlow{from{filter:drop-shadow(0 0 10px rgba(0,240,255,.35))}to{filter:drop-shadow(0 0 24px rgba(255,45,149,.6))}}
+#menu .logo .tag{color:#00f0ff}
+/* section headings, one style; step numbers go cyan too */
+.sec{color:#8ef6ff!important;letter-spacing:.18em}
+.fs .n{background:rgba(0,240,255,.18);border-color:#00f0ff}
+/* PLAY: the biggest first action, gentle pulse so the eye lands on it */
+#shellNav #play{animation:nbPlayPulse 2.2s ease-in-out infinite}
+@keyframes nbPlayPulse{0%,100%{box-shadow:0 0 0 1px rgba(255,45,149,.4),0 0 22px rgba(255,45,149,.55),inset 0 2px 0 rgba(255,255,255,.4),inset 0 -6px 0 rgba(0,0,0,.45),0 5px 0 #4d0023}50%{box-shadow:0 0 0 1px rgba(255,45,149,.55),0 0 38px rgba(255,45,149,.85),inset 0 2px 0 rgba(255,255,255,.4),inset 0 -6px 0 rgba(0,0,0,.45),0 5px 0 #4d0023}}
+/* danger: destructive actions only (reset buttons) */
+#kbReset{border-color:#ff3b30!important;color:#ff9a94!important;background:linear-gradient(180deg,rgba(255,59,48,.16),rgba(255,59,48,.05))!important;box-shadow:0 0 12px rgba(255,59,48,.3)!important}
+#edReset{border-color:#ff3b30!important}
+/* disabled: one clear dimmed state everywhere */
+.chip:disabled,.mapc:disabled,.fcard:disabled,button:disabled{opacity:.38!important;filter:grayscale(.6);box-shadow:none!important;cursor:not-allowed}
+#shop .item.no{border-style:dashed;opacity:.38}
+/* menu panels: one glass card look */
+details.panel{background:linear-gradient(180deg,rgba(0,240,255,.05),rgba(0,240,255,.02))!important;border:1px solid rgba(0,240,255,.25)!important;border-radius:14px!important;padding:10px 12px!important}
+/* pop menu border */
+#menuPop{border:2px solid #00f0ff!important;box-shadow:0 0 18px rgba(0,240,255,.4)!important}
+/* room code */
+#mp #roomCode{color:#00f0ff;text-shadow:0 0 14px rgba(0,240,255,.7)}
+/* HUD panels: cyan-tinted edge */
+body .tl,body .tr,body .bl,body .br{border-color:rgba(0,240,255,.28)}
+/* low health: number turns red, bar turns red */
+body.lowhp #hp{color:#ff5a5a;text-shadow:0 0 14px rgba(255,60,60,.8)}
+#hpbar.low i,#hpbar.lowhp i{background:linear-gradient(90deg,#ff3b30,#ff7a5a)}
+/* low ammo: amber number, red reserve */
+body.lowammo #ammo{color:#ffb04a;text-shadow:0 0 12px rgba(255,176,74,.7)}
+body.lowammo #res{color:#ff5a5a}
+/* combo goes pink (was orange); overdrive stays gold */
+#combo{color:#ff5cab;text-shadow:0 0 12px rgba(255,45,149,.6)}
+#combobar i{background:#ff2d95;box-shadow:0 0 10px rgba(255,45,149,.7)}
+body.od #combo{color:#fff04a;text-shadow:0 0 12px #ffb000}
+body.od #combobar i{background:#fff04a!important;box-shadow:0 0 12px #ffd23f}
+/* wave banner + wave progress: cyan -> pink */
+#msg{background:linear-gradient(90deg,#00f0ff,#ff2d95);-webkit-background-clip:text;background-clip:text;color:transparent}
+#wprog i{background:linear-gradient(90deg,#00f0ff,#ff2d95);box-shadow:0 0 8px rgba(0,240,255,.6)}
+/* radar + weapon bar: cyan selection */
+#radar{border-color:rgba(0,240,255,.55)}
+#wl span.on{color:#fff;border-color:#00f0ff;background:rgba(0,240,255,.25);box-shadow:0 0 12px rgba(0,240,255,.4)}
+/* boss label */
+#bossbar .sm{color:#ff8fe8;letter-spacing:.14em}
+/* joystick: cyan ring, same place and size */
+#joy{border-color:rgba(0,240,255,.45)}
+#knob{background:rgba(0,240,255,.45)}
+/* ability ready: cyan (was orange) */
+#abBtn.rdy{border-color:#00f0ff;box-shadow:0 0 14px rgba(0,240,255,.55)}
+/* buff + net chips */
+#buffChip{border-color:rgba(0,240,255,.6);color:#d6fbff}
+#netChip{border-color:rgba(0,240,255,.4)}
+`;
+  document.head.appendChild(st);
+}
+
+// ---- v12e103 (v2): feel. Haptics + click sound for shell-created buttons the
+// game.js click listener does not cover (.fcard, #menuBtn, #menuPop, #abBtn,
+// #revBtn, camera/swap/fullscreen/gear/set, emotes). Buttons game.js already
+// covers (.btn/.chip/.mapc/.item/.nv/...) are excluded so the click never
+// plays twice. No new audio assets: uses the game's own sfx('ui').
+{
+  const COVERED = '.btn,.chip,.mapc,.item,summary,.nv,#menuTools button';
+  const EXTRA = '.fcard,#menuBtn,#menuPop button,#abBtn,#revBtn,#camBtn,#swapBtn,#fsBtn,#hudGear,#hudSet,#emoBar button,#emoTog,#tut .tx';
+  const buzz = () => { try { if ('ontouchstart' in window && navigator.vibrate) navigator.vibrate(8); } catch (e) {} };
+  const click = () => { try { const G = window.__game; if (G && G.sfx && G.getAC && G.getAC()) G.sfx('ui', 0.4); } catch (e) {} };
+  document.addEventListener('pointerdown', (e) => {
+    const b = e.target.closest && e.target.closest(EXTRA);
+    if (!b || b.closest(COVERED)) return;
+    buzz();
+  }, true);
+  document.addEventListener('click', (e) => {
+    const b = e.target.closest && e.target.closest(EXTRA);
+    if (!b || b.closest(COVERED)) return;
+    click();
+  }, true);
 }
