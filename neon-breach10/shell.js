@@ -292,3 +292,34 @@ body:not(.touch) #menuBtn,body:not(.touch) #menuPop{display:none}
     sum();
   }
 }
+
+// ---- v12e54: one button system. 44px targets, fluid sizing, safe areas, no accidental taps. ----
+{
+  const st = document.createElement('style'); st.id = 'btnSys';
+  st.textContent = `
+:root{--tap:44px;--padx:max(clamp(12px,4vw,22px),env(safe-area-inset-left));--padxr:max(clamp(12px,4vw,22px),env(safe-area-inset-right))}
+#shellBody[id]{padding:12px var(--padxr) calc(34px + 8px) var(--padx);scroll-padding-bottom:40px}
+#shellNav[id]{padding:8px max(8px,env(safe-area-inset-right)) calc(8px + env(safe-area-inset-bottom)) max(8px,env(safe-area-inset-left));gap:clamp(2px,1vw,8px)}
+#shellNav .nv[data-tab]{min-height:var(--tap);min-width:0;justify-content:center;touch-action:manipulation}
+#shellNav #play[id]{touch-action:manipulation;width:clamp(64px,18vmin,84px);height:clamp(64px,18vmin,84px);flex:0 0 auto}
+#menu .chip,#menu button.chip,#mp .chip,.cbox .chip{min-height:var(--tap);min-width:var(--tap);display:inline-flex;align-items:center;justify-content:center;gap:6px;padding:8px clamp(10px,3vw,16px);box-sizing:border-box;touch-action:manipulation;-webkit-tap-highlight-color:transparent;user-select:none}
+#menu .chip:active,.fcard:active,#shellNav .nv:active{transform:scale(.96)}
+#menu .chip.on{border-color:#ff8a3d}
+#mpHost,#mpJoin{min-height:var(--tap)!important}
+#fsBtn[id]{width:var(--tap)!important;height:var(--tap)!important}
+body.menuopen #fsBtn[id]{right:max(8px,env(safe-area-inset-right))}
+#menu .set label,#menu .set #qRow{display:flex;align-items:center;gap:10px;min-height:var(--tap);flex-wrap:wrap}
+#menu .set label input[type=checkbox]{width:26px;height:26px;flex:0 0 auto;accent-color:#ff8a3d;margin:0}
+#menu .set label input[type=checkbox]{touch-action:manipulation}
+#menu input[type=range]{height:30px;padding:11px 0;box-sizing:border-box;background-clip:content-box;box-shadow:none;touch-action:pan-y;margin:0}
+#menu .maps{scroll-snap-type:x proximity;overscroll-behavior-x:contain;padding-bottom:6px}
+#menu .mapc{scroll-snap-align:start;flex:0 0 auto;touch-action:pan-x pan-y}
+.fcard{min-height:var(--tap);touch-action:manipulation}
+#menu #diffRow,#menu #qRow,#menu #classRow{display:flex;flex-wrap:wrap;gap:8px}
+#menu #qRow .chip{flex:1 1 clamp(84px,24vw,130px)}
+#menu #diffRow .chip{flex:1 1 clamp(72px,20vw,120px)}
+@media (max-height:480px){#menu .logo h1{font-size:24px}#menu .logo{padding-top:calc(8px + env(safe-area-inset-top));padding-bottom:6px}.fcard small{display:none}.fcard{min-height:var(--tap)}}
+@media (hover:none){#menu .chip:hover,.fcard:hover{filter:none;transform:none}}
+`;
+  document.head.appendChild(st);
+}
