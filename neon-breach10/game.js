@@ -3982,8 +3982,33 @@ function joinRoom(code) {
 const LAN = { pend: null, pcs: [] };
 const lanGather = (pc) => new Promise((r) => { if (pc.iceGatheringState === 'complete') return r(); const t = setTimeout(r, 3500); pc.onicegatheringstatechange = () => { if (pc.iceGatheringState === 'complete') { clearTimeout(t); r(); } }; });
 const lanSay = (t) => { const el = $('lanSt'); if (el) el.textContent = t; };
-const lanPack = (kind, sdp) => 'NB1~' + kind + '~' + MAP + '~' + btoa(sdp);
+const lanSlim = (sdp) => { const L = sdp.split('\r\n'), isC = (l) => l.indexOf('a=candidate:') === 0, v6 = (l) => { const f = l.split(' '); return (f[4] || '').indexOf(':') >= 0; }; const keep = L.filter((l) => !isC(l) || !v6(l)); return keep.some(isC) ? keep.filter((l) => l.indexOf('a=extmap-allow-mixed') !== 0 && l.indexOf('a=msid-semantic') !== 0).join('\r\n') : sdp; };
+const lanPack = (kind, sdp) => 'NB1~' + kind + '~' + MAP + '~' + btoa(lanSlim(sdp));
 const lanUnpack = (txt) => { const p = String(txt || '').trim().split('~'); if (p.length !== 4 || p[0] !== 'NB1') return null; try { return { kind: p[1], map: p[2], sdp: atob(p[3]) }; } catch (e) { return null; } };
+const lanLoad = (src) => new Promise((res, rej) => { const el = document.createElement('script'); el.src = src; el.onload = res; el.onerror = rej; document.head.appendChild(el); });
+async function lanShowQr() {
+  const cv = $('lanQr'), v = $('lanOut').value; if (!cv) return;
+  if (!v) { cv.style.display = 'none'; return; }
+  try { if (!window.qrcode) await lanLoad('lib/qrgen.js'); const q = window.qrcode(0, 'L'); q.addData(v); q.make(); const n = q.getModuleCount(), px = Math.max(2, Math.floor(300 / (n + 8))), sz = (n + 8) * px; cv.width = cv.height = sz; const x = cv.getContext('2d'); x.fillStyle = '#fff'; x.fillRect(0, 0, sz, sz); x.fillStyle = '#000'; for (let r = 0; r < n; r++) for (let c = 0; c < n; c++) if (q.isDark(r, c)) x.fillRect((c + 4) * px, (r + 4) * px, px, px); cv.style.display = 'block'; cv.style.width = '270px'; cv.style.height = '270px'; cv.style.imageRendering = 'pixelated'; }
+  catch (e) { cv.style.display = 'none'; lanSay('Could not draw the QR. Use Copy / Share instead.'); }
+}
+let lanScanOn = false;
+async function lanScan() {
+  if (lanScanOn) return; if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) { lanSay('This browser cannot open the camera here. Paste the code instead.'); return; }
+  let stream; try { stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: 'environment' }, audio: false }); } catch (e) { lanSay('Camera not allowed. Allow camera access or paste the code instead.'); return; }
+  lanScanOn = true; const ov = document.createElement('div'); ov.style.cssText = 'position:fixed;inset:0;z-index:99999;background:#000;display:flex;flex-direction:column;align-items:center;justify-content:center';
+  const vid = document.createElement('video'); vid.setAttribute('playsinline', ''); vid.muted = true; vid.srcObject = stream; vid.style.cssText = 'width:100%;max-height:75%;object-fit:contain'; const tx = document.createElement('div'); tx.style.cssText = 'color:#fff;padding:10px;font:14px sans-serif'; tx.textContent = 'Point the camera at the other phone\'s QR code'; const bt = document.createElement('button'); bt.className = 'chip'; bt.textContent = 'Cancel'; ov.append(vid, tx, bt); document.body.appendChild(ov);
+  const stop = () => { lanScanOn = false; try { stream.getTracks().forEach((t) => t.stop()); } catch (e) {} ov.remove(); }; bt.onclick = stop; await vid.play().catch(() => {});
+  let det = null; if (window.BarcodeDetector) { try { det = new BarcodeDetector({ formats: ['qr_code'] }); } catch (e) { det = null; } }
+  if (!det && !window.jsQR) { try { await lanLoad('lib/jsqr.js'); } catch (e) { stop(); lanSay('Scanner failed to load. Paste the code instead.'); return; } }
+  const cv = document.createElement('canvas'), cx = cv.getContext('2d', { willReadFrequently: true });
+  while (lanScanOn) {
+    let txt = null;
+    try { if (vid.videoWidth) { if (det) { const r = await det.detect(vid); if (r.length) txt = r[0].rawValue; } else { const sc = Math.min(1, 640 / vid.videoWidth); cv.width = Math.floor(vid.videoWidth * sc); cv.height = Math.floor(vid.videoHeight * sc); cx.drawImage(vid, 0, 0, cv.width, cv.height); const im = cx.getImageData(0, 0, cv.width, cv.height), r = window.jsQR(im.data, im.width, im.height); if (r) txt = r.data; } } } catch (e) {}
+    if (txt && lanUnpack(txt)) { stop(); $('lanIn').value = txt; lanSay('QR scanned.'); $('lanGo').click(); return; }
+    await new Promise((r) => setTimeout(r, 180));
+  }
+}
 async function lanHostOffer() {
   if (!window.RTCPeerConnection) { lanSay('This browser has no WebRTC'); return; }
   audioInit(); NET.name = myName();
@@ -3993,8 +4018,8 @@ async function lanHostOffer() {
   LAN.pend = pc; LAN.pcs.push(pc);
   dc.onopen = () => { const rc = new RConn((m) => { if (dc.readyState === 'open') dc.send(JSON.stringify(m)); }); rc.lan = true; dc.onmessage = (e) => { let d; try { d = JSON.parse(e.data); } catch (x) { return; } rc.emit('data', d); }; dc.onclose = () => { if (rc.open) { rc.open = false; rc.emit('close'); } }; hostAccept(rc); lanSay('A player connected over Wi-Fi. Press "Add player" again for the next one.'); if (LAN.pend === pc) LAN.pend = null; };
   await pc.setLocalDescription(await pc.createOffer()); await lanGather(pc);
-  $('lanOut').value = lanPack('o', pc.localDescription.sdp); $('lanIn').value = '';
-  lanSay('Send the code above to the other phone (copy or Share). Then paste the code it gives back below and press Connect.');
+  $('lanOut').value = lanPack('o', pc.localDescription.sdp); $('lanIn').value = ''; lanShowQr();
+  lanSay('Let the other phone scan the QR (or send the code). Then scan its answer QR with Scan QR (or paste its code) and press Connect.');
 }
 async function lanJoinCode(txt) {
   const d = lanUnpack(txt); if (!d || d.kind !== 'o') { lanSay('That is not a host code. Use the code from "Host on Wi-Fi".'); return; }
@@ -4010,8 +4035,8 @@ async function lanJoinCode(txt) {
   };
   pc.onconnectionstatechange = () => { if (!done && (pc.connectionState === 'failed')) { NET.joining = false; lanSay('Could not link. Phones must be on the same Wi-Fi (or one phone hotspot) and the router must allow devices to talk to each other.'); } };
   await pc.setRemoteDescription({ type: 'offer', sdp: d.sdp }); await pc.setLocalDescription(await pc.createAnswer()); await lanGather(pc);
-  $('lanOut').value = lanPack('a', pc.localDescription.sdp);
-  lanSay('Send this answer code back to the host. The host pastes it and presses Connect.');
+  $('lanOut').value = lanPack('a', pc.localDescription.sdp); lanShowQr();
+  lanSay('Now the host scans this QR with Scan QR (or you send the code back). Waiting for the host...');
 }
 async function lanHostConnect(txt) {
   const d = lanUnpack(txt); if (!d || d.kind !== 'a') { lanSay('That is not an answer code from the other phone.'); return; }
@@ -4021,7 +4046,8 @@ async function lanHostConnect(txt) {
 { const g = (id) => $(id);
   if (g('lanHost')) {
     g('lanHost').addEventListener('click', lanHostOffer);
-    g('lanJoin').addEventListener('click', () => { $('lanOut').value = ''; lanSay('Paste the host code below, then press Connect.'); LAN.mode = 'join'; });
+    g('lanScan').addEventListener('click', lanScan);
+    g('lanJoin').addEventListener('click', () => { $('lanOut').value = ''; lanShowQr(); lanSay('Paste the host code below, then press Connect.'); LAN.mode = 'join'; });
     g('lanGo').addEventListener('click', () => { if (NET.mode === 'host') lanHostConnect($('lanIn').value); else lanJoinCode($('lanIn').value); });
     g('lanCopy').addEventListener('click', async () => { const v = $('lanOut').value; if (!v) return; try { if (navigator.share) await navigator.share({ text: v }); else await navigator.clipboard.writeText(v); lanSay('Code copied / shared.'); } catch (e) { $('lanOut').select(); try { document.execCommand('copy'); lanSay('Code copied.'); } catch (x) {} } });
     const lj = new URLSearchParams(location.search).get('lanjoin'); if (lj) setTimeout(() => { const t = document.querySelector('button.nv[data-tab=coop]'); if (t) t.click(); $('mp').open = true; $('lanIn').value = lj; lanJoinCode(lj); }, 900);
