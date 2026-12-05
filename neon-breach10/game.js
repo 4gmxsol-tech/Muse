@@ -2042,7 +2042,7 @@ function stepEnemies(dt) {
     } else if (e.type === 'berserk') {
       // melee brawler: at half health it enrages, 1.8x faster and hits harder
       if (!state._bersW) { state._bersW = 1; say('BERSERKER', 1.4, 'Enrages at half health: much faster, hits harder'); }
-      if (!e.enr && e.hp <= e.maxHp * 0.5 && NET.mode !== 'client') { e.enr = 1; spark(p.clone().setY(1.4 * e.scale), 0xff4a3a, 20, 6); floatText(p.clone().setY(3.2 * e.scale), 'ENRAGED!', 'k'); if (dist < 22) player.shake = Math.max(player.shake || 0, 0.35); sfx('shieldbreak', 0.5); }
+      if (!e.enr && e.hp <= e.maxHp * 0.5 && NET.mode !== 'client') { e.enr = 1; spark(p.clone().setY(1.4 * e.scale), 0xff4a3a, 20, 6); floatText(p.clone().setY(3.2 * e.scale), 'ENRAGED!', 'rg'); if (dist < 22) player.shake = Math.max(player.shake || 0, 0.35); sfx('shieldbreak', 0.5); }
       if (e.enr && e.flash <= 0) e.mat.emissive.setHex(Math.floor(e.t * 10) % 2 ? 0x6a0a0a : 0x2a0000);
       const bspd = e.speed * (e.enr ? 1.8 : 1); let mx = 0, mz = 0;
       if (dist > 1.8) { mx = fxn; mz = fzn; }
@@ -2815,9 +2815,9 @@ function damageEnemy(e, dmg, head, point, quiet) {
   if (e.dead) return;
   if (e.under && dmg < 9000) return;
   if (dmg < 9000 && NET.mode !== 'client' && ((e.type === 'charger' && e.chgS === 'dazed') || (e.type === 'ravager' && e.ravS === 'land'))) dmg *= e.type === 'charger' ? 1.3 : 1.25;
-  if (e.type === 'hexer' && head && dmg < 9000 && NET.mode !== 'client' && cancelHex(e)) floatText(e.root.position.clone().setY(2.4), 'HEX BROKEN', 'k');
+  if (e.type === 'hexer' && head && dmg < 9000 && NET.mode !== 'client' && cancelHex(e)) floatText(e.root.position.clone().setY(2.4), 'HEX BROKEN', 'hx');
   if (e.type === 'bulwark' && e.plate === 0 && dmg < 9000 && NET.mode !== 'client') dmg *= 1.15;
-  if (e.type === 'mender' && head && dmg < 9000 && NET.mode !== 'client' && e.healT !== undefined) { e.healT += 1.5; floatText(e.root.position.clone().setY(2.4), 'HEAL DELAYED', 'k'); }
+  if (e.type === 'mender' && head && dmg < 9000 && NET.mode !== 'client' && e.healT !== undefined) { e.healT += 1.5; floatText(e.root.position.clone().setY(2.4), 'HEAL DELAYED', 'hd'); }
   if (e.type === 'berserk' && dmg < 9000 && NET.mode !== 'client') { if (e.enr) dmg *= 1.2; if (head && e.meleeT !== undefined) e.meleeT = Math.max(e.meleeT, 0) + 0.45; }
   if (e.markT > 0 && dmg < 9000) dmg *= (state.skills && state.skills.ranger_bonus) ? 1.45 : 1.3;
   if (NET.mode === 'client') { e.flash = 0.12; spark(point, 0xff7a3d, head ? 9 : 5, 4); hitMarker(head); sfx(head ? 'headshot' : 'hit', 0.6); if (dmg < 9000) floatText(point, Math.round(dmg) + (head ? '!' : ''), head ? 'h' : ''); netSend({ t: 'hit', id: e.id, d: Math.round(dmg), h: head ? 1 : 0 }); return; }
