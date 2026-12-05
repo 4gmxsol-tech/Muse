@@ -736,7 +736,7 @@ function stepGrid(dt, t) {
       if (!GRID.said) { GRID.said = true; toast('CHARGE PLATE: step off the yellow rings before they discharge'); }
       spark(new THREE.Vector3(p.x, 0.8, p.z), 0xffffff, 28, 9); spark(new THREE.Vector3(p.x, 2.2, p.z), 0xffd23f, 16, 6); sfx('boom', 0.45);
       if (state.alive && !state.down && player.pos.y < 2 && Math.hypot(player.pos.x - p.x, player.pos.z - p.z) < 4.4) hurt(25 * diff().dmg, new THREE.Vector3(p.x, 0, p.z));
-      if (NET.mode !== 'client') for (const e of enemies) { if (e.dead || e.fly) continue; if (Math.hypot(e.root.position.x - p.x, e.root.position.z - p.z) < 4.4) { damageEnemy(e, 60, false, e.root.position.clone().setY(1), true); if (e.dead) { state.score += 50; say('HAZARD KILL', 1.2, '+50 score'); } } }
+      if (NET.mode !== 'client') for (const e of enemies) { if (e.dead || e.fly) continue; if (Math.hypot(e.root.position.x - p.x, e.root.position.z - p.z) < 4.4) { damageEnemy(e, 60, false, e.root.position.clone().setY(1), true); if (e.dead) { state.score += 50; if (state.abT > 0) state.abT = Math.max(0, state.abT - 3); state.combo += 2; state.comboT = Math.max(state.comboT, 4); say('PLATE KILL', 1.2, '+50 score, +2 combo, ability -3s'); } } }
     }
   }
 }
