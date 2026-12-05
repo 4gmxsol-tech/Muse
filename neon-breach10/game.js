@@ -3634,7 +3634,7 @@ function renderMeta() {
 let _toastQ = [];
 function toast(t) { const el = document.getElementById('toast'); if (!el) return; _toastQ.push(t); if (el.dataset.busy) return; const nx = () => { const m = _toastQ.shift(); if (!m) { delete el.dataset.busy; el.style.opacity = 0; return; } el.dataset.busy = 1; el.textContent = m; el.style.opacity = 1; setTimeout(() => { el.style.opacity = 0; setTimeout(nx, 350); }, 2600); }; nx(); }
 function checkAch() {
-  let n = 0; for (const a of ACH) { if (save.meta.ach[a.id]) continue; let ok = false; try { ok = a.t(); } catch (e) {} if (ok) { save.meta.ach[a.id] = Date.now(); n++; toast('Achievement: ' + a.n); sfx('powerup', 0.6); } }
+  let n = 0; for (const a of ACH) { if (save.meta.ach[a.id]) continue; let ok = false; try { ok = a.t(); } catch (e) {} if (ok) { save.meta.ach[a.id] = Date.now(); n++; toast('\u2605 Achievement: ' + a.n + ' - ' + a.d); sfx('powerup', 0.6); } }
   if (n) { persist(); applySkin(); }
 }
 function applySkin() {
@@ -3653,7 +3653,7 @@ function renderCosmetics() {
   q('colRow').querySelectorAll('[data-col]').forEach((b) => b.addEventListener('click', () => { settings.col = b.dataset.col; persist(); applySkin(); renderCosmetics(); }));
   q('skinRow').querySelectorAll('[data-skin]').forEach((b) => b.addEventListener('click', () => { settings.skin = b.dataset.skin; persist(); applySkin(); renderCosmetics(); }));
   const got = ACH.filter((a) => save.meta.ach[a.id]).length; q('achN').textContent = got + '/' + ACH.length;
-  q('achGrid').innerHTML = ACH.map((a) => '<div class="ach' + (save.meta.ach[a.id] ? ' got' : '') + '"><b>' + (save.meta.ach[a.id] ? '&#9733; ' : '&#128274; ') + a.n + '</b><small>' + a.d + '</small></div>').join('');
+  q('achGrid').innerHTML = ACH.slice().sort((a, b) => (save.meta.ach[b.id] ? 1 : 0) - (save.meta.ach[a.id] ? 1 : 0)).map((a) => '<div class="ach' + (save.meta.ach[a.id] ? ' got' : '') + '"><b>' + (save.meta.ach[a.id] ? '&#9733; ' : '&#128274; ') + a.n + '</b><small>' + a.d + '</small></div>').join('');
   const d = dailyCfg(); const dm = save.meta.daily || { hist: [], streak: 0 }; const td = dm.hist.find((r) => r.day === d.day); q('dailyInfo').innerHTML = 'Daily ' + d.day + ': <b>' + (MAPS[d.map].name) + '</b>, Hard, 10 waves. ' + d.mut.n + '. Same arena, mutator and enemy order for everyone today.' + (td ? '<br>Today\'s best (this device): wave <b>' + td.wave + '</b> &middot; score <b>' + td.score + '</b>' + (td.win ? ' &middot; CLEARED' : '') : '<br>No run recorded yet today (this device).') + (dm.streak ? '<br>Daily streak: <b>' + dm.streak + ' day' + (dm.streak > 1 ? 's' : '') + '</b>' : '') + (dm.hist.length ? '<br>Recent: ' + dm.hist.slice(0, 5).map((r) => r.day.slice(5) + ' - w' + r.wave + ' / ' + r.score + (r.win ? ' *' : '')).join(' &middot; ') : ''); q('dailyInfo').style.display = settings.mode === 'daily' ? 'block' : 'none';
 }
 (function metaInit() {
