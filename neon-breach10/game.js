@@ -139,7 +139,7 @@ const stageOf = (w) => Math.max(0, Math.min(4, Math.ceil(w / 3) - 1));
 const bossTitle = (w) => (isStory() ? STAGES[stageOf(w)].boss : w >= 15 ? 'TITAN' : w >= 10 ? 'OVERLORD' : 'WARLORD');
 const bossSub = (w) => (isStory() ? STAGES[stageOf(w)].bsub : w >= 15 ? 'The Titan has awakened' : w >= 10 ? 'The Overlord has arrived' : 'The Warlord is coming');
 const ICE = { iceServers: [{ urls: 'stun:stun.l.google.com:19302' }, { urls: 'stun:stun1.l.google.com:19302' }, { urls: 'stun:global.stun.twilio.com:3478' }] };
-const NET = { voice: new Set(), mode: 'solo', peer: null, conns: new Map(), hostConn: null, pid: 0, name: '', room: '', players: new Map(), emap: new Map(), bmap: new Map(), nextId: 1, started: false, hostReady: false, ready: new Set(), breakT: 0, snapT: 0, posT: 0, count() { return this.mode === 'host' ? 1 + this.conns.size : this.mode === 'client' ? 1 + this.players.size : 1; } };
+const NET = { voice: new Set(), mode: 'solo', peer: null, conns: new Map(), hostConn: null, pid: 0, name: '', room: '', players: new Map(), emap: new Map(), bmap: new Map(), nextId: 1, started: false, hostReady: false, ready: new Set(), breakT: 0, snapT: 0, posT: 0, tk: new Map(), diag: [], via: '', reconn: 0, token: '', leaving: false, count() { return this.mode === 'host' ? 1 + this.conns.size : this.mode === 'client' ? 1 + this.players.size : 1; } };
 const CUR = { t: null };
 const IS_TOUCH = ('ontouchstart' in window) || navigator.maxTouchPoints > 0;
 if (_firstRun && IS_TOUCH) settings.quality = 'low';
@@ -3363,6 +3363,23 @@ function lobbyShow() { $('mp').open = true; $('lobby').style.display = 'block'; 
 // =====================================================================
 const VC = { on: false, muted: false, ptt: false, stream: null, pcs: new Map(), peers: new Set(), els: new Map() };
 const VICE = { iceServers: ICE.iceServers.concat([{ urls: ['turn:openrelay.metered.ca:80', 'turn:openrelay.metered.ca:443', 'turns:openrelay.metered.ca:443?transport=tcp'], username: 'openrelayproject', credential: 'openrelayproject' }]) };
+// Co-op connection chain: direct STUN first, then TURN relays (UDP, TCP/443, TLS/443), then MQTT relay servers. Free public TURN servers; verify before adding more.
+const TURNS = [
+  { id: 'turn-udp', ice: [{ urls: ['turn:openrelay.metered.ca:80', 'turn:openrelay.metered.ca:443'], username: 'openrelayproject', credential: 'openrelayproject' }] },
+  { id: 'turn-tcp', ice: [{ urls: ['turn:openrelay.metered.ca:443?transport=tcp'], username: 'openrelayproject', credential: 'openrelayproject' }] },
+  { id: 'turn-tls', ice: [{ urls: ['turns:openrelay.metered.ca:443?transport=tcp'], username: 'openrelayproject', credential: 'openrelayproject' }] },
+  { id: 'turn-tls2', ice: [{ urls: ['turns:freeturn.net:5349?transport=tcp', 'turns:freeturn.tel:5349?transport=tcp'], username: 'free', credential: 'free' }] },
+];
+try { NET.token = sessionStorage.getItem('nb10tk') || ''; } catch (e) {}
+if (!NET.token) { NET.token = Math.random().toString(36).slice(2) + Date.now().toString(36); try { sessionStorage.setItem('nb10tk', NET.token); } catch (e) {} }
+function netChip(t, warn) { const el = $('netChip'); if (!el) return; el.style.display = t ? 'block' : 'none'; el.textContent = t; el.classList.toggle('warn', !!warn); }
+function netUi() {
+  if (NET.mode === 'host') netChip('CO-OP HOST - direct ' + relayUi.direct + ' | relay ' + relayUi.relay, relayUi.direct !== 'ok' && relayUi.relay.indexOf('ok') !== 0);
+  else if (NET.mode === 'client') netChip(NET.reconn > 0 ? 'CO-OP: connection lost, auto-reconnecting (try ' + NET.reconn + ')...' : 'CO-OP: ' + (NET.via || 'connecting'), NET.reconn > 0);
+  else netChip(NET.joining ? 'CO-OP: connecting...' : '', false);
+}
+function diagStr() { return NET.diag.slice(-5).join(' | '); }
+setInterval(netUi, 2000);
 function voiceUi() {
   const b = $('micBtn'); if (!b) return; b.style.display = NET.mode === 'solo' ? 'none' : 'flex'; $('micMode').style.display = NET.mode === 'solo' || !VC.on ? 'none' : 'flex';
   const live = VC.on && !VC.muted; b.classList.toggle('live', live); b.classList.toggle('muted', VC.on && VC.muted);
@@ -3635,16 +3652,24 @@ async function relayConnectAll(code, cid, subTopic, onmsg) {
   const live = []; await Promise.all(BROKERS.map(async (u) => { try { const m = new Mqtt(u, cid + Math.random().toString(36).slice(2, 6)); await m.connect(7000); m.subscribe(subTopic); m.onmsg = (t, p) => onmsg(m, t, p); live.push(m); } catch (e) {} }));
   return live;
 }
+async function relayMaintain(url, code, subTopic, onmsg, attempt) {
+  setTimeout(async () => {
+    if (!RELAY.host || RELAY.host.code !== code) return;
+    try { const m = new Mqtt(url, 'nbh' + Math.random().toString(36).slice(2, 6)); await m.connect(7000); m.subscribe(subTopic); m.onmsg = (t, p) => onmsg(m, t, p); m.onclose = () => { const i = RELAY.host.live.indexOf(m); if (i >= 0) RELAY.host.live.splice(i, 1); relayMaintain(url, code, subTopic, onmsg, 0); }; RELAY.host.live.push(m); relayUiShow(); netUi(); } catch (e) { relayMaintain(url, code, subTopic, onmsg, (attempt || 0) + 1); }
+  }, Math.min(20000, 3000 * ((attempt || 0) + 1)));
+}
 async function relayHostStart(code) {
-  const live = await relayConnectAll(code, 'nbh', 'nb7/' + code + '/h', (m, t, p) => {
+  const onmsg = (m, t, p) => {
     let d; try { d = JSON.parse(p); } catch (e) { return; } if (!d || !d.c || !d.m || typeof d.m !== 'object') return;
     const cid = String(d.c).slice(0, 12); let rc = RELAY.host.conns.get(cid);
     if (d.m.t === 'ping') { if (rc) { rc.last = performance.now(); rc.broker = m; } m.publish('nb7/' + code + '/c/' + cid, JSON.stringify({ t: 'pong' })); if (!rc) return; return; }
-    if (!rc) { if (d.m.t !== 'hi') return; rc = new RConn((msg) => rc.broker.publish('nb7/' + code + '/c/' + cid, JSON.stringify(msg))); rc.broker = m; rc.cid = cid; RELAY.host.conns.set(cid, rc); hostAccept(rc); }
+    if (!rc) { if (d.m.t !== 'hi') return; rc = new RConn((msg) => { const b = (RELAY.host && RELAY.host.live.find((x) => x.ready)) || rc.broker; if (b) b.publish('nb7/' + code + '/c/' + cid, JSON.stringify(msg)); }); rc.broker = m; rc.cid = cid; RELAY.host.conns.set(cid, rc); hostAccept(rc); }
     rc.last = performance.now(); rc.broker = m;
     if (d.m.t === 'bye') { rc.emit('close'); RELAY.host.conns.delete(cid); return; }
     rc.emit('data', d.m);
-  });
+  };
+  const live = await relayConnectAll(code, 'nbh', 'nb7/' + code + '/h', onmsg);
+  for (const m of live) m.onclose = () => { if (!RELAY.host) return; const i = RELAY.host.live.indexOf(m); if (i >= 0) RELAY.host.live.splice(i, 1); relayMaintain(m.url, code, 'nb7/' + code + '/h', onmsg, 0); };
   RELAY.host = { live, conns: new Map(), code };
   RELAY.host.iv = setInterval(() => { for (const [cid, rc] of RELAY.host.conns) if (performance.now() - rc.last > 45000) { rc.open = false; rc.emit('close'); RELAY.host.conns.delete(cid); } }, 1500);
   RELAY.relayOk = live.length > 0; return live.length;
@@ -3654,16 +3679,21 @@ function relayUiShow() { const el = $('mpStatus'); if (NET.mode === 'host' && $(
 function hostCreate() {
   audioInit(); NET.name = myName(); mpStatus('Creating room...');
   const code = genCode(); let opened = false;
-  const openLobby = () => { if (opened) return; opened = true; NET.mode = 'host'; NET.room = code; NET.pid = 0; lobbyShow(); relayUiShow(); };
+  const openLobby = () => { if (opened) return; opened = true; NET.mode = 'host'; NET.room = code; NET.pid = 0; lobbyShow(); relayUiShow(); netUi(); };
   const tryPeer = (n) => {
     const peer = new Peer('nbr7-' + code, { config: VICE }); NET.peer = peer;
-    peer.on('open', () => { relayUi.direct = 'ok'; if (!opened) openLobby(); relayUiShow(); });
+    let wasOpen = false;
+    peer.on('open', () => { wasOpen = true; relayUi.direct = 'ok'; if (!opened) openLobby(); relayUiShow(); netUi(); });
     peer.on('connection', hostAccept);
-    peer.on('error', (err) => { if (err.type === 'unavailable-id' && n < 3) { try { peer.destroy(); } catch (e) {} tryPeer(n + 1); } else { relayUi.direct = 'unavailable (' + err.type + ')'; relayUiShow(); } });
-    peer.on('disconnected', () => { try { peer.reconnect(); } catch (e) {} });
+    peer.on('error', (err) => {
+      if (err.type === 'unavailable-id' && n < 3) { try { peer.destroy(); } catch (e) {} tryPeer(n + 1); return; }
+      relayUi.direct = 'unavailable (' + err.type + ')'; relayUiShow(); netUi();
+      if (err.type === 'network' || err.type === 'server-error' || err.type === 'socket-error' || err.type === 'socket-closed' || err.type === 'unavailable-id') setTimeout(() => { if (NET.mode === 'host') tryPeer(0); }, 4000);
+    });
+    peer.on('disconnected', () => { relayUi.direct = 'reconnecting...'; relayUiShow(); netUi(); try { peer.reconnect(); } catch (e) {} setTimeout(() => { if (NET.mode === 'host' && NET.peer === peer && peer.disconnected && !peer.open) { try { peer.destroy(); } catch (e) {} tryPeer(0); } }, 9000); });
   };
   try { tryPeer(0); } catch (e) { relayUi.direct = 'unavailable'; }
-  relayHostStart(code).then((n) => { relayUi.relay = n ? 'ok (' + n + ' server' + (n > 1 ? 's' : '') + ')' : 'unavailable'; if (n) openLobby(); relayUiShow(); });
+  relayHostStart(code).then((n) => { relayUi.relay = n ? 'ok (' + n + ' server' + (n > 1 ? 's' : '') + ')' : 'unavailable'; if (n) openLobby(); relayUiShow(); netUi(); });
   setTimeout(() => { if (!opened) mpStatus('Could not reach any connection server. Check your internet and press Create room again.'); }, 12000);
 }
 function hostAccept(c) {
@@ -3671,13 +3701,30 @@ function hostAccept(c) {
   c.on('data', (m) => {
     if (!m || typeof m !== 'object') return;
     if (m.t === 'hi') {
-      if (pid) return; let free = 0; for (let i = 1; i < MAXP; i++) if (!NET.conns.has(i)) { free = i; break; }
+      if (pid) return;
+      const tk = String(m.tk || '').replace(/[^a-z0-9]/gi, '').slice(0, 24);
+      if (tk && NET.tk.has(tk)) {
+        const opid = NET.tk.get(tk), old = NET.conns.get(opid), pl0 = NET.players.get(opid);
+        if (pl0) {
+          pid = opid; NET.conns.set(pid, c);
+          if (old && old !== c) { try { old.close(); } catch (e) {} }
+          pl0.gone = 0; if (pl0.goneAlive) { pl0.alive = true; pl0.goneAlive = 0; }
+          pl0.name = String(m.name || pl0.name).replace(/[<>&]/g, '').slice(0, 12);
+          c.send({ t: 'wel', map: MAP, pid, host: NET.name, players: [...NET.players.values()].map((p) => ({ pid: p.pid, name: p.name })), running: NET.started });
+          netBroadcast({ t: 'join', pid, name: pl0.name });
+          if (NET.started) { c.send({ t: 'start', e: isEndless() ? 1 : 0, gm: gameMode() }); if (state.waveBreak) c.send({ t: 'brk' }); c.send(hostSnapshot()); }
+          refreshLobby(); if (NET.started) say(pl0.name + ' reconnected', 2);
+          return;
+        }
+      }
+      let free = 0; for (let i = 1; i < MAXP; i++) if (!NET.conns.has(i)) { free = i; break; }
       if (!free) { c.send({ t: 'full' }); setTimeout(() => c.close(), 500); return; }
       pid = free; NET.conns.set(pid, c); const name = String(m.name || 'Player').replace(/[<>&]/g, '').slice(0, 12);
       NET.players.set(pid, { col: (+m.col > 0 && +m.col <= 0xffffff) ? (+m.col | 0) : 0, cls: String(m.cls || 'assault').replace(/[^a-z]/g, '').slice(0, 8), pid, name, pos: new THREE.Vector3(((pid % 8) - 3.5) * 3, 1.7, spawnZ(pid)), yaw: 0, pitch: 0, hp: 100, alive: true, mv: 0, cur: 'rifle', av: null });
       c.send({ t: 'wel', map: MAP, pid, host: NET.name, players: [...NET.players.values()].map((p) => ({ pid: p.pid, name: p.name })), running: NET.started });
       netBroadcast({ t: 'join', pid, name }); if (NET.started) { c.send({ t: 'start', e: isEndless() ? 1 : 0, gm: gameMode() }); if (state.waveBreak) c.send({ t: 'brk' }); }
       { const cc = NET.players.get(pid).col; if (cc) netBroadcastExcept(pid, { t: 'col', pid, col: cc }); const hc = colHex(settings.col); if (hc) c.send({ t: 'col', pid: 0, col: hc }); for (const q of NET.players.values()) if (q.pid !== pid && q.col) c.send({ t: 'col', pid: q.pid, col: q.col }); }
+      if (tk) NET.tk.set(tk, pid);
       refreshLobby(); if (NET.started) say(name + ' joined', 2);
     } else if (!pid) return;
     else if (m.t === 'p') { const pl = NET.players.get(pid); if (!pl) return; pl.pos.set(Math.max(-R, Math.min(R, +m.x || 0)), +m.y || 1.7, Math.max(-R, Math.min(R, +m.z || 0))); pl.yaw = +m.yaw || 0; pl.pitch = +m.pitch || 0; pl.hp = +m.hp || 0; pl.alive = !!m.al; pl.mv = m.mv ? 1 : 0; pl.cur = m.cur || pl.cur; pl.dr = +m.dr || 0; }
@@ -3697,7 +3744,17 @@ function hostAccept(c) {
     else if (m.t === 'sig') { const to = +m.to; if (to === 0) voiceSig(pid, m.d); else if (NET.conns.has(to)) netTo(to, { t: 'sig', from: pid, d: m.d }); }
     else if (m.t === 'fire') { const pl = NET.players.get(pid); if (pl) { avatarFire(pl, m.cur); netBroadcastExcept(pid, { t: 'fire', pid, cur: m.cur }); } }
   });
-  const gone = () => { if (!pid) return; const pl = NET.players.get(pid); NET.conns.delete(pid); NET.players.delete(pid); NET.ready.delete(pid); if (NET.voice.delete(pid)) { netBroadcast({ t: 'vj', pid, on: 0 }); voicePeer(pid, 0); } if (pl && pl.av) scene.remove(pl.av.root); netBroadcast({ t: 'leave', pid, name: pl ? pl.name : '' }); if (pl && NET.started) say((pl.name) + ' left', 2); pid = 0; refreshLobby(); };
+  const drop = () => { const pl = NET.players.get(pid); NET.conns.delete(pid); NET.players.delete(pid); NET.ready.delete(pid); if (NET.voice.delete(pid)) { netBroadcast({ t: 'vj', pid, on: 0 }); voicePeer(pid, 0); } if (pl && pl.av) scene.remove(pl.av.root); netBroadcast({ t: 'leave', pid, name: pl ? pl.name : '' }); if (pl && NET.started) say((pl.name) + ' left', 2); refreshLobby(); };
+  const gone = () => {
+    if (!pid || NET.conns.get(pid) !== c) return; const pl = NET.players.get(pid), myPid = pid; pid = 0; NET.conns.delete(myPid);
+    if (pl && NET.started && !state.over) {
+      pl.gone = performance.now(); pl.goneAlive = pl.alive ? 1 : 0; pl.alive = false;
+      say(pl.name + ' disconnected', 2, 'auto-reconnect pending (90 s)');
+      setTimeout(() => { if (pl.gone && !NET.conns.has(myPid)) { pid = myPid; drop(); pid = 0; } }, 90000);
+      refreshLobby(); return;
+    }
+    pid = myPid; drop(); pid = 0;
+  };
   c.on('close', gone); c.on('error', gone);
 }
 function netBroadcastExcept(pid, m) { for (const [k, c] of NET.conns) if (k !== pid && c.open) { try { c.send(m); } catch (e) {} } }
@@ -3764,43 +3821,98 @@ function hostTick(dt) {
     NET.breakT -= dt; const all = NET.hostReady && [...NET.players.keys()].every((k) => NET.ready.has(k));
     if (NET.breakT <= 0 || all) { state.waveBreak = false; $('shop').style.display = 'none'; if (!state.down) { state.alive = true; state.phase = 'play'; if (!IS_TOUCH && renderer.domElement.requestPointerLock) renderer.domElement.requestPointerLock(); } startWave(); }
   }
-  if (!NET.pvp && NET.started && !state.over && state.down && NET.players.size && [...NET.players.values()].every((p) => !p.alive)) endGame(false);
+  if (!NET.pvp && NET.started && !state.over && state.down && [...NET.players.values()].filter((p) => !p.gone).length && [...NET.players.values()].filter((p) => !p.gone).every((p) => !p.alive)) endGame(false);
   else if (!NET.pvp && NET.started && !state.over && state.down && !NET.players.size) endGame(false);
 }
 // ---------- client ----------
+// ---------- connection chain (direct -> TURN udp/tcp/tls -> MQTT relay), auto-retry, auto-reconnect ----------
+function tryPeerJoin(code, cfg, timeoutMs) {
+  return new Promise((resolve, reject) => {
+    let done = false, peer = null;
+    const fin = (ok, v) => { if (done) return; done = true; clearTimeout(to); if (!ok) { try { peer && peer.destroy(); } catch (e) {} reject(v); } else resolve(v); };
+    const to = setTimeout(() => fin(false, 'timeout'), timeoutMs);
+    try { peer = new Peer({ config: cfg }); } catch (e) { return fin(false, 'webrtc unavailable'); }
+    peer.on('error', (err) => fin(false, err.type === 'peer-unavailable' ? 'room not found' : String(err.type || 'error')));
+    peer.on('open', () => {
+      const c = peer.connect('nbr7-' + code, { reliable: true, serialization: 'json' });
+      c.on('open', () => { c._peer = peer; c.send({ t: 'hi', name: NET.name, cls: settings.cls, col: colHex(settings.col), tk: NET.token }); });
+      c.on('data', (d) => { if (d && d.t === 'wel' && !done) fin(true, c); clientMsg(d); });
+      c.on('close', onNetClose); c.on('error', () => fin(false, 'connect failed'));
+    });
+  });
+}
+function tryRelayJoin(code, timeoutMs) {
+  return new Promise(async (resolve) => {
+    const cid = 'c' + Math.random().toString(36).slice(2, 9);
+    let got = false, mq = null, done = false, last = performance.now();
+    const c = new RConn((m) => { if (mq) mq.publish('nb7/' + code + '/h', JSON.stringify({ c: cid, m })); });
+    c.on('close', onNetClose);
+    const fin = (v) => { if (done) return; done = true; clearTimeout(to); clearInterval(hiv); if (!v) { c.open = false; try { mq && mq.close(); } catch (e) {} } resolve(v); };
+    const live = await relayConnectAll(code, 'nbc', 'nb7/' + code + '/c/' + cid, (m, t, p) => { let d; try { d = JSON.parse(p); } catch (e) { return; } last = performance.now(); if (d.t === 'pong') return; if (c.open) { if (d.t === 'wel') { got = true; fin(c); } clientMsg(d); } });
+    if (done) return;
+    if (!live.length) return fin(null);
+    mq = live[0]; for (const o of live.slice(1)) o.close();
+    mq.onclose = () => { if (c.open) { c.open = false; c.emit('close'); } };
+    const hiv = setInterval(() => { if (!got && c.open) c.send({ t: 'hi', name: NET.name, cls: settings.cls, col: colHex(settings.col), tk: NET.token }); }, 1500);
+    const pg = setInterval(() => { if (!c.open) { clearInterval(pg); return; } if (got) { c.send({ t: 'ping' }); if (performance.now() - last > 45000) { c.open = false; clearInterval(pg); c.emit('close'); } } }, 4000);
+    const to = setTimeout(() => fin(null), timeoutMs);
+    c.send({ t: 'hi', name: NET.name, cls: settings.cls, col: colHex(settings.col), tk: NET.token });
+  });
+}
+async function joinChain(code, silent) {
+  const stages = [{ id: 'direct', cfg: ICE }];
+  for (const t of TURNS) stages.push({ id: t.id, cfg: { iceServers: ICE.iceServers.concat(t.ice) } });
+  for (const s of stages) {
+    if (!silent) mpStatus('Trying ' + s.id + '... (room ' + code + ')'); netUi();
+    try { const c = await tryPeerJoin(code, s.cfg, 8000); NET.via = s.id; return c; }
+    catch (e) { const d = s.id + ': ' + e; if (NET.diag[NET.diag.length - 1] !== d) NET.diag.push(d); }
+  }
+  if (!silent) mpStatus('Trying relay servers... (room ' + code + ')');
+  const rc = await tryRelayJoin(code, 10000);
+  if (rc) { NET.via = 'relay'; return rc; }
+  if (NET.diag[NET.diag.length - 1] !== 'relay: unreachable') NET.diag.push('relay: unreachable');
+  return null;
+}
+function finishOk(c, how) {
+  NET.mode = 'client'; if (c._peer) NET.peer = c._peer; NET.hostConn = c; NET.joining = false; NET.via = how; NET.reconn = 0; netUi();
+  mpStatus('Connected (' + how + ')' + (NET.diag.length ? ' - failed paths: ' + diagStr() : '') + '. Waiting for the host to start...');
+  if (VC.on) netSend({ t: 'vj', on: 1 });
+}
+function onNetClose() {
+  if (NET.mode !== 'client' || state.over || NET.reconn > 0) { if (NET.mode === 'client' && state.over) netUi(); return; }
+  NET.reconn = 1; netUi(); say('CONNECTION LOST', 2.2, 'auto-reconnecting...');
+  const again = async () => {
+    if (NET.mode !== 'client' || state.over) { NET.reconn = 0; netUi(); return; }
+    const c = await joinChain(NET.room, true);
+    if (c) { finishOk(c, NET.via); say('RECONNECTED', 1.8, 'back in the game (' + NET.via + ')'); return; }
+    NET.reconn++; netUi();
+    if (NET.reconn > 40) { NET.reconn = 0; netUi(); state.over = true; state.alive = false; state.phase = 'over'; if (document.exitPointerLock) document.exitPointerLock(); showMenu('DISCONNECTED', 'The host left or the connection dropped, and auto-reconnect gave up. Last errors: ' + diagStr(), 'BACK TO LOBBY', true); return; }
+    setTimeout(again, Math.min(15000, 1000 * Math.pow(2, Math.min(NET.reconn, 4))));
+  };
+  setTimeout(again, 800);
+}
 function joinRoom(code) {
   audioInit(); NET.name = myName(); code = (code || '').trim().toUpperCase(); if (code.length < 4) { mpStatus('Enter the room code'); return; }
-  if (NET.joining) return; NET.joining = true; NET.room = code;
-  const finishOk = (c, how) => { NET.mode = 'client'; NET.hostConn = c; NET.joining = false; NET.via = how; mpStatus('Connected (' + how + '). Waiting for the host to start...'); };
-  const onClose = () => { if (NET.mode === 'client' && !state.over) { state.over = true; state.alive = false; state.phase = 'over'; if (document.exitPointerLock) document.exitPointerLock(); showMenu('DISCONNECTED', 'The host left or the connection dropped.', 'BACK TO LOBBY', true); } };
-  const relay = async (why) => {
-    mpStatus((why ? why + ' ' : '') + 'Trying relay connection...'); const cid = 'c' + Math.random().toString(36).slice(2, 9); let got = false, last = performance.now(); let mq = null;
-    const live = await relayConnectAll(code, 'nbc', 'nb7/' + code + '/c/' + cid, (m, t, p) => { let d; try { d = JSON.parse(p); } catch (e) { return; } last = performance.now(); if (d.t === 'pong') return; if (c.open) { if (d.t === 'wel') got = true; clientMsg(d); } });
-    if (!live.length) { NET.joining = false; mpStatus('Could not reach any relay server. Check your internet connection, then press Join again.'); return; }
-    mq = live[0]; for (const o of live.slice(1)) o.close();
-    const c = new RConn((m) => mq.publish('nb7/' + code + '/h', JSON.stringify({ c: cid, m }))); c.open = true; c.on('close', onClose);
-    c.send({ t: 'hi', name: NET.name, cls: settings.cls, col: colHex(settings.col) }); const hi = setInterval(() => { if (!got) c.send({ t: 'hi', name: NET.name, cls: settings.cls, col: colHex(settings.col) }); }, 1500);
-    const pg = setInterval(() => { c.send({ t: 'ping' }); if (got && performance.now() - last > 45000 && c.open) { c.open = false; clearInterval(pg); onClose(); } }, 2000);
-    setTimeout(() => { if (!got) { clearInterval(hi); clearInterval(pg); c.open = false; try { mq.close(); } catch (e) {} NET.hostConn = null; NET.joining = false; NET.mode = 'solo'; mpStatus('Room ' + code + ' not found or the host is offline (relay servers reached: ' + live.length + '/' + BROKERS.length + '). Check the code, make sure the host still has the lobby open, and press Join to retry.'); } }, 20000);
-    finishOk(c, 'relay'); mpStatus('Relay connected. Contacting host...');
-  };
-  mpStatus('Connecting to room ' + code + ' directly...');
-  let settled = false, peer; const fallback = (why) => { if (settled) return; settled = true; try { peer && peer.destroy(); } catch (e) {} NET.peer = null; relay(why); };
-  try { peer = new Peer({ config: VICE }); } catch (e) { fallback('Direct connection unavailable.'); return; }
-  NET.peer = peer;
-  peer.on('error', (err) => fallback(err.type === 'peer-unavailable' ? 'Not found on direct network.' : 'Direct connection failed (' + err.type + ').'));
-  const gto = setTimeout(() => fallback('Direct connection is slow or blocked.'), 9000);
-  peer.on('open', () => {
-    const c = peer.connect('nbr7-' + code, { reliable: true, serialization: 'json' });
-    c.on('open', () => { if (settled) return; settled = true; clearTimeout(gto); finishOk(c, 'direct'); c.send({ t: 'hi', name: NET.name, cls: settings.cls, col: colHex(settings.col) }); });
-    c.on('data', clientMsg); c.on('close', onClose);
-  });
+  if (NET.joining) return; NET.joining = true; NET.room = code; NET.diag = []; netUi();
+  (async () => {
+    let round = 0;
+    while (NET.joining && round < 6) {
+      round++;
+      const c = await joinChain(code, false);
+      if (c) { finishOk(c, NET.via); return; }
+      if (!NET.joining) return;
+      const wait = Math.min(12000, 1500 * round);
+      mpStatus('No path worked yet (' + diagStr() + '). Auto-retry ' + round + ' in ' + Math.round(wait / 1000) + 's...');
+      await new Promise((r) => setTimeout(r, wait));
+    }
+    if (NET.joining) { NET.joining = false; netUi(); mpStatus('Could not connect to room ' + code + ' after ' + round + ' rounds. Tried: ' + diagStr() + '. Check the code and that the host lobby is open, then press Join to retry.'); }
+  })();
 }
 function mkPlayer(pid, name) { let p = NET.players.get(pid); if (!p) { p = { pid, name: name || 'Player', pos: new THREE.Vector3(0, 1.7, 22), yaw: 0, pitch: 0, hp: 100, alive: true, mv: 0, cur: 'rifle', av: null }; NET.players.set(pid, p); } if (name) p.name = name; return p; }
 function clientMsg(m) {
   if (!m || typeof m !== 'object') return;
   switch (m.t) {
-    case 'wel': if (m.map && m.map !== MAP) { save.map = m.map; persist(); location.replace(location.pathname + '?room=' + NET.room + '&map=' + m.map); return; } mpStatus('Connected' + (NET.via ? ' (' + NET.via + ')' : '') + '. Waiting for the host to start...'); NET.pid = m.pid; NET.players.clear(); mkPlayer(0, m.host); for (const p of m.players) if (p.pid !== NET.pid) mkPlayer(p.pid, p.name); lobbyShow(); $('play').style.display = 'none'; $('diffRow').style.display = 'none'; break;
+    case 'wel': if (m.map && m.map !== MAP) { save.map = m.map; persist(); location.replace(location.pathname + '?room=' + NET.room + '&map=' + m.map); return; } mpStatus('Connected' + (NET.via ? ' (' + NET.via + ')' : '') + '. Waiting for the host to start...'); NET.pid = m.pid; for (const p of NET.players.values()) if (p.av) { scene.remove(p.av.root); p.av = null; } NET.players.clear(); mkPlayer(0, m.host); for (const p of m.players) if (p.pid !== NET.pid) mkPlayer(p.pid, p.name); lobbyShow(); $('play').style.display = 'none'; $('diffRow').style.display = 'none'; break;
     case 'full': mpStatus('Room is full (16 players max).'); break;
     case 'vj': voicePeer(m.pid, m.on); break;
     case 'vl': (m.list || []).forEach((p) => voicePeer(p, 1)); break;
