@@ -277,6 +277,11 @@ const MAPS = {
     crates: [[-11, -11, 2.4], [11, 11, 2.4], [-11, 11, 2.4], [11, -11, 2.4], [-40, -8, 2.4], [40, 8, 2.4], [-8, 40, 2.4], [8, -40, 2.4]],
     walls: [[-34, 0, 1.4, 10, 2.8], [34, 0, 1.4, 10, 2.8], [0, -36, 10, 1.4, 2.8], [0, 36, 10, 1.4, 2.8]], pillars: [[-44, -44, 7], [44, 44, 7], [-44, 44, 7], [44, -44, 7]],
     bags: [[-30, -30, 5, 0.3], [30, 30, 5, 0.3]], lamps: [[-48, -48], [48, -48], [-48, 48], [48, 48]], barrels: [[-6, 18], [6, -18], [-18, 6], [18, -6]], pits: [] },
+
+  reactor: { name: 'Pulse Reactor', desc: 'A wide reactor hall with a glowing core in the middle. Every 7 seconds the core flashes white, then fires a shockwave ring across the floor. Jump or dash over the ring or take 22 damage and a hard shove. Enemies hit by it take 70 and get knocked flat.', R: 60, stars: true, pulse: true, floorBase: '#1c2c30', floorTint: [0.8, 1.1, 1.1], wallTint: [1.0, 0.95, 1.3], cloudRGB: '24,14,44', cloudLit: '255,226,120', fog: [0x1a1428, 30, 160], sky: [[0, '#0a0818'], [0.42, '#1c1440'], [0.62, '#1a6a6a'], [0.74, '#ff7aa0'], [0.78, '#181224'], [1, '#080610']], sunXY: [540, 330], sunRGB: '255,230,120', hemi: [0xb8a0e8, 0x14101e, 0.9], sunL: [0xffe890, 1.8, [-30, 40, -26]], lamp: 0xffe070, neon: [0x40ffd0, 0xff5090, 0x40ffd0, 0xff5090], dustCol: 0xffe8a0, dustSize: 0.08,
+    crates: [[-11, -11, 2.4], [11, 11, 2.4], [-11, 11, 2.4], [11, -11, 2.4], [-40, -8, 2.4], [40, 8, 2.4], [-8, 40, 2.4], [8, -40, 2.4]],
+    walls: [[-34, 0, 1.4, 10, 2.8], [34, 0, 1.4, 10, 2.8], [0, -36, 10, 1.4, 2.8], [0, 36, 10, 1.4, 2.8]], pillars: [[-44, -44, 7], [44, 44, 7], [-44, 44, 7], [44, -44, 7]],
+    bags: [[-30, -30, 5, 0.3], [30, 30, 5, 0.3]], lamps: [[-48, -48], [48, -48], [-48, 48], [48, 48]], barrels: [[-6, 18], [6, -18], [-18, 6], [18, -6]], pits: [] },
 };
 const MAP = (() => { const q = new URLSearchParams(location.search).get('map'); if (q && MAPS[q]) return q; return MAPS[save.map] ? save.map : 'depot'; })();
 const TH = MAPS[MAP];
@@ -719,6 +724,24 @@ if (TH.lanes) TH.lanes.forEach(([lx, lz, ax, len, dir]) => {
   for (let i = 0; i < n; i++) { const m = new THREE.Mesh(cg, new THREE.MeshBasicMaterial({ color: i % 2 ? 0x50e8ff : 0xbffcff, transparent: true, opacity: 0.75, blending: THREE.AdditiveBlending, depthWrite: false, fog: false })); m.position.y = 0.06; g.add(m); chevs.push({ m, u: i / n * len }); }
   LANE.list.push({ x: lx, z: lz, ax, len, dir, w, strip, chevs, g });
 });
+const PULSE = { on: !!TH.pulse, t: 3, r: -1, said: false, ring: null, core: null };
+if (PULSE.on) {
+  PULSE.core = new THREE.Mesh(new THREE.CylinderGeometry(2.2, 2.6, 5, 20), new THREE.MeshBasicMaterial({ color: 0x40ffd0, fog: false })); PULSE.core.position.set(0, 2.5, 0); scene.add(PULSE.core);
+  PULSE.ring = new THREE.Mesh(new THREE.RingGeometry(0.94, 1, 64), new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.9, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide, fog: false })); PULSE.ring.rotation.x = -Math.PI / 2; PULSE.ring.position.y = 0.4; PULSE.ring.visible = false; scene.add(PULSE.ring);
+}
+function stepPulse(dt, t) {
+  PULSE.t += dt;
+  const warn = PULSE.r < 0 && PULSE.t > 5.5;
+  PULSE.core.material.color.setHex(warn ? (Math.sin(PULSE.t * 20) > 0 ? 0xffffff : 0xff5090) : 0x40ffd0);
+  PULSE.core.scale.y = 1 + 0.08 * Math.sin(t * 4);
+  if (PULSE.r < 0 && PULSE.t >= 7) { PULSE.r = 2; PULSE.t = 0; PULSE.hit = false; PULSE.ehit = new Set(); sfx('boom', 0.5); if (!PULSE.said) { PULSE.said = true; toast('SHOCKWAVE: jump or dash over the ring'); } }
+  if (PULSE.r >= 0) {
+    PULSE.r += 20 * dt; const r = PULSE.r; PULSE.ring.visible = true; PULSE.ring.scale.set(r, r, 1); PULSE.ring.material.opacity = Math.max(0.2, 0.9 - r / 90);
+    if (!PULSE.hit && state.alive && !state.down && player.pos.y < 2.4) { const d = Math.hypot(player.pos.x, player.pos.z); if (Math.abs(d - r) < 1.4) { PULSE.hit = true; hurt(22 * diff().dmg, new THREE.Vector3(0, 0, 0)); const a = Math.atan2(player.pos.z, player.pos.x); player.vel.x += Math.cos(a) * 9; player.vel.z += Math.sin(a) * 9; } }
+    if (NET.mode !== 'client') for (const e of enemies) { if (e.dead || e.fly || PULSE.ehit.has(e)) continue; const d = Math.hypot(e.root.position.x, e.root.position.z); if (Math.abs(d - r) < 1.6) { PULSE.ehit.add(e); damageEnemy(e, 70, false, e.root.position.clone().setY(1), true); } }
+    if (r > TH.R + 4) { PULSE.r = -1; PULSE.ring.visible = false; }
+  }
+}
 const GRID = { list: [], said: false };
 if (TH.plates) TH.plates.forEach(([gx, gz], i) => {
   const disc = new THREE.Mesh(new THREE.CircleGeometry(4.4, 40), new THREE.MeshBasicMaterial({ color: 0x40c8ff, transparent: true, opacity: 0.12, blending: THREE.AdditiveBlending, depthWrite: false, fog: false })); disc.rotation.x = -Math.PI / 2; disc.position.set(gx, 0.05, gz); scene.add(disc);
@@ -2530,7 +2553,7 @@ function stepHornets(dt) {
     h.trailT -= dt; if (h.trailT <= 0) { h.trailT = 0.035; spark(h.m.position.clone(), 0xffa040, 1, 0.4); }
     let boom = h.life <= 0 || h.m.position.y < 0.08;
     if (!boom) for (const c of colliders) { if (h.m.position.y < c.h && h.m.position.x > c.minX && h.m.position.x < c.maxX && h.m.position.z > c.minZ && h.m.position.z < c.maxZ) { boom = true; break; } }
-    if (!boom && Math.abs(h.m.position.x) > R + 2 || Math.abs(h.m.position.z) > R + 2) boom = true;
+    if (!boom && (Math.abs(h.m.position.x) > R + 2 || Math.abs(h.m.position.z) > R + 2)) boom = true;
     if (!boom) for (const e of enemies) { if (e.dead) continue; const d2 = (e.root.position.x - h.m.position.x) ** 2 + (e.root.position.z - h.m.position.z) ** 2; if (d2 < (0.5 * e.scale + 0.35) ** 2 && h.m.position.y < 2.4 * e.scale) { damageEnemy(e, WEAPONS.horn.dmg * dmgMul() * ((state.skills && state.skills.swarm_pow) ? 1.5 : 1), false, h.m.position.clone()); state.hits++; boom = true; break; } }
     if (boom) { hornBoom(h.m.position.clone()); scene.remove(h.m); hornets.splice(i, 1); }
   }
@@ -3174,7 +3197,7 @@ podTick(dt, t);
       if (NET.mode !== 'client') for (const e of enemies) { if (e.dead || e.fly || e.type === 'boss') continue; if (e.root.position.y < 0.6 && !(COVERS.some && false)) { const px = e.root.position.x, pz = e.root.position.z; if (!TH.plats.some((p) => Math.abs(px - p[0]) < p[2] / 2 && Math.abs(pz - p[1]) < p[3] / 2)) hazardHit(px, pz, 0.6, 22); } }
     }
   }
-  if (TH.strikes && state.phase === 'play' && !state.over) stepStrike(dt); if (TH.quake && state.phase === 'play' && !state.over) stepQuake(dt); if (TH.nexus && state.phase === 'play' && !state.over) stepEmp(dt); if (TH.sweep && state.phase === 'play' && !state.over) stepSwp(dt); if (TH.meteor && state.phase === 'play' && !state.over) stepMet(dt); if (TH.cyclone && state.phase === 'play' && !state.over) stepDvl(dt); if (LANE.list.length) stepLane(dt, t); if (GRID.list.length && state.phase === 'play' && !state.over) stepGrid(dt, t);
+  if (TH.strikes && state.phase === 'play' && !state.over) stepStrike(dt); if (TH.quake && state.phase === 'play' && !state.over) stepQuake(dt); if (TH.nexus && state.phase === 'play' && !state.over) stepEmp(dt); if (TH.sweep && state.phase === 'play' && !state.over) stepSwp(dt); if (TH.meteor && state.phase === 'play' && !state.over) stepMet(dt); if (TH.cyclone && state.phase === 'play' && !state.over) stepDvl(dt); if (LANE.list.length) stepLane(dt, t); if (GRID.list.length && state.phase === 'play' && !state.over) stepGrid(dt, t); if (PULSE.on && state.phase === 'play' && !state.over) stepPulse(dt, t);
   if (TH.wells && !WELL.inited) initWell();
   if (WELL.list.length) {
     if (state.phase === 'play' && !state.over) WELL.t -= dt;
@@ -3972,7 +3995,7 @@ $('shareBtn').addEventListener('click', () => {
   if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(t).then(done, () => { window.prompt('Copy your result:', t); });
   else window.prompt('Copy your result:', t);
 });
-window.__game = { GRID, MET, metShow, vorts, DVL, launchVortex, stepVortex, SWP, STRIKE, pickups, RAIN, SNOW, LAVA, WELL, BELT, QUAKE, EMP, hornets, weapons, sfx, KR, SPORE, switchTo, showWeapon, fire, WEAPONS, state, scene, SNAP, POD, TH, assistDir, stepWeapon, ray, solids, enemyMeshes, AIMX, spreadMul, FROST, BRO3D, STORM, TIDE, VENT, BEACON, GATE, glaives, launchGlaive, LANE, laneMul, novas, launchNova, landSlam, makeBro, BRO_STYLE, makeEnemy, enemies, damageEnemy, airDash, player, spark, dropPickup, DR, ZG, ACID, RIFT, goalKill, makeLurk, lurkSeen, FL, SW, SD, LG, colliders, spawnEnemy, MEV, mevStart, deployables, bots: BOTS, spawnBot, deploy, damageEnemy, pauseGame, hurt, shareText, pvpScore, pvpDamage, pvpShot, pvpDown, pvpEnd, isPvp, hostBreak, healPulse, useAbility, CLS, STATS, weapons, camera, net: NET, state, enemies, player, fire, barrels, switchTo, setZoom, keys, startWave, openShop, pickups, save, settings, endGame, pauseGame, spawnEnemy,
+window.__game = { PULSE, GRID, MET, metShow, vorts, DVL, launchVortex, stepVortex, SWP, STRIKE, pickups, RAIN, SNOW, LAVA, WELL, BELT, QUAKE, EMP, hornets, weapons, sfx, KR, SPORE, switchTo, showWeapon, fire, WEAPONS, state, scene, SNAP, POD, TH, assistDir, stepWeapon, ray, solids, enemyMeshes, AIMX, spreadMul, FROST, BRO3D, STORM, TIDE, VENT, BEACON, GATE, glaives, launchGlaive, LANE, laneMul, novas, launchNova, landSlam, makeBro, BRO_STYLE, makeEnemy, enemies, damageEnemy, airDash, player, spark, dropPickup, DR, ZG, ACID, RIFT, goalKill, makeLurk, lurkSeen, FL, SW, SD, LG, colliders, spawnEnemy, MEV, mevStart, deployables, bots: BOTS, spawnBot, deploy, damageEnemy, pauseGame, hurt, shareText, pvpScore, pvpDamage, pvpShot, pvpDown, pvpEnd, isPvp, hostBreak, healPulse, useAbility, CLS, STATS, weapons, camera, net: NET, state, enemies, player, fire, barrels, switchTo, setZoom, keys, startWave, openShop, pickups, save, settings, endGame, pauseGame, spawnEnemy,
   hurt, skipToWave(n) { enemies.splice(0).forEach((e) => { scene.remove(e.root); if (e.laser) scene.remove(e.laser); }); enemyMeshes.length = 0; state.wave = n - 1; state.toSpawn = 0; state.bossPending = false; state.waveClear = false; startWave(); },
   killAll() { enemies.filter((e) => !e.dead).forEach((e) => damageEnemy(e, 99999, false, e.root.position.clone().setY(1.2))); }, MUS, getMusicGain: () => musicGain, getAC: () => AC, ghost: () => GHOST };
 
