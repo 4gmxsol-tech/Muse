@@ -2182,7 +2182,7 @@ function coreShopTxt() { const el = $('coreShop'); if (el) el.textContent = isDe
 $('nextWave').addEventListener('click', () => { audioInit(); if (AC && AC.state === 'suspended') AC.resume(); $('shop').style.display = 'none'; state.alive = !state.down; state.phase = 'play'; if (!IS_TOUCH && renderer.domElement.requestPointerLock) renderer.domElement.requestPointerLock(); if (NET.mode === 'solo') startWave(); else if (NET.mode === 'client') netSend({ t: 'ready' }); else NET.hostReady = true; });
 
 // ---------- shooting ----------
-function dmgMul() { return (BEACON.all === state.wave && state.wave > 0 ? 1.2 : 1) * (state.mods && state.mods.barrel ? 1.15 : 1) * (1 + 0.15 * state.dmgLvl) * (state.rageT > 0 ? ((state.skills && state.skills.sniper_pow) ? 2.5 : 2) : 1) * (state.perfT > 0 ? 1.1 : 1) * (1 + 0.04 * save.meta.perm.dmg) * (CLS[state.cls] || CLS.assault).dmg; }
+function dmgMul() { return (BEACON.all === state.wave && state.wave > 0 ? 1.2 : 1) * (state.mods && state.mods.barrel ? 1.15 : 1) * (1 + 0.15 * state.dmgLvl) * (state.rageT > 0 ? ((state.skills && state.skills.sniper_pow) ? 2.5 : 2) : 1) * (state.perfT > 0 ? 1.1 : 1) * (1 + 0.04 * save.meta.perm.dmg) * (state.odT > 0 ? 1.5 : 1) * (CLS[state.cls] || CLS.assault).dmg; }
 const ray = new THREE.Raycaster();
 let pendingWeapon = null, weaponKick = 0, flashT = 0;
 const AIMX = { bloom: 0, last: 0, assistN: 0 };
@@ -3043,7 +3043,7 @@ function frame() {
       else if (firing) { state.novaC = Math.min(1, state.novaC + dt / 1.1); const nsp = weapons.nova.userData.chg; if (nsp) { nsp.material.opacity = 0.4 + state.novaC * 0.6; nsp.scale.setScalar(0.25 + state.novaC * 1.3); } }
       else { const c = state.novaC; state.novaC = 0; const nsp = weapons.nova.userData.chg; if (nsp) nsp.visible = false; const na = state.ammo.nova; if (na && na.mag > 0) { na.mag--; state.shots++; launchNova(c); updateHud(); if (na.mag === 0 && na.res > 0) setTimeout(() => { if (!state.over && state.alive) reload(); }, 250); } }
     }
-    if (state.comboT > 0) { state.comboT -= dt; if (state.comboT <= 0) state.combo = 0; }
+    if (state.comboT > 0) { state.comboT -= dt; if (state.comboT <= 0) state.combo = 0; } if (state.odCd > 0) state.odCd -= dt; if (state.odT > 0) { state.odT -= dt; if (state.odT <= 0) { document.body.classList.remove('od'); say('OVERDRIVE OVER', 0.8); } } else if (state.combo >= 15 && !(state.odCd > 0)) { state.odT = 5; state.odCd = 20; document.body.classList.add('od'); state.comboT = Math.max(state.comboT, 5); say('OVERDRIVE', 1.4, '+50% damage for 5s'); sfx('powerup', 0.7); try { spark(player.pos.clone().setY(1), 0xffd23f, 30, 8); } catch (er) {} }
   }
   if (NET.mode === 'solo') { if (state.alive) { stepEnemies(dt); stepBolts(dt); stepPickups(dt); waveLogic(dt); } }
   else if (NET.mode === 'host') { if (NET.started && !state.over) { stepEnemies(dt); stepBolts(dt); stepPickups(dt); waveLogic(dt); hostTick(dt); } }
