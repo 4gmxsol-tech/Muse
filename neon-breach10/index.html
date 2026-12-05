@@ -272,6 +272,12 @@ input[type=range]::-moz-range-thumb{width:20px;height:20px;border-radius:50%;bac
 .inp{border:2px solid #4fd6ff;border-radius:10px;background:#120e22;color:#eaf7ff;box-shadow:inset 0 0 10px rgba(79,214,255,.15);text-align:center;font-weight:700;letter-spacing:.05em;font-family:inherit}
 .inp:focus{outline:none;box-shadow:0 0 14px rgba(79,214,255,.6)}
 #mp .btn{font-size:18px!important;padding:10px 28px!important;margin:6px}
+
+#mp #mpBtns button.chip[id]{font-size:14px!important;padding:10px 14px!important;letter-spacing:1px;min-height:0;width:auto}
+#mp #mpBtns{display:flex;flex-wrap:wrap;gap:8px;align-items:center}#mp #mpBtns br{display:none}
+#toast[id]{max-width:86vw;text-align:center}
+html body #menuTools[id] button{width:min(88%,300px)!important;justify-content:center}
+html body #play[id]{font-size:12px!important;letter-spacing:0!important;padding:0 6px!important}
 </style>
 </head><body><div id="vig" style="position:fixed;inset:0;pointer-events:none;z-index:2;background:radial-gradient(ellipse at center,transparent 55%,rgba(6,4,16,0.42) 100%)"></div>
 <div id="hud">
@@ -324,7 +330,7 @@ input[type=range]::-moz-range-thumb{width:20px;height:20px;border-radius:50%;bac
 </div></div>
 <button id="abBtn" type="button"><span class="ak">Q</span><span><b id="abName">ABILITY</b><small id="abCd">READY</small></span></button>
 <div id="revP"><b>Hold E to revive</b><div class="rbar"><i></i></div></div><button id="revBtn" type="button">HOLD TO REVIVE</button>
-<div id="toast"></div><div id="snapFlash"></div><img id="snapThumb" alt=""><button id="camBtn" type="button" aria-label="Photo (P)">&#128247;</button><button id="swapBtn" type="button" aria-label="Swap weapon (X)">&#8644;</button><button id="hudGear" type="button"><span data-i="move"></span><span class="lf">Move &amp; resize</span><span class="ls">Layout</span></button><button id="hudSet" type="button"><span data-i="gear"></span><span class="lf">Settings</span><span class="ls">Settings</span></button><div id="musInd"><i></i><i></i><i></i></div><div id="mutPill"></div><div id="verTag">NB10 v12e38</div><div id="emoFeed"></div><div id="emoBar"></div><button id="fsBtn" type="button" aria-label="Fullscreen"><span data-i="full"></span></button><button id="pwaBtn" type="button" class="chip" style="display:none;position:fixed;left:10px;bottom:10px;z-index:70">Install app</button>
+<div id="toast"></div><div id="snapFlash"></div><img id="snapThumb" alt=""><button id="camBtn" type="button" aria-label="Photo (P)">&#128247;</button><button id="swapBtn" type="button" aria-label="Swap weapon (X)">&#8644;</button><button id="hudGear" type="button"><span data-i="move"></span><span class="lf">Move &amp; resize</span><span class="ls">Layout</span></button><button id="hudSet" type="button"><span data-i="gear"></span><span class="lf">Settings</span><span class="ls">Settings</span></button><div id="musInd"><i></i><i></i><i></i></div><div id="mutPill"></div><div id="verTag">NB10 v12e39</div><div id="emoFeed"></div><div id="emoBar"></div><button id="fsBtn" type="button" aria-label="Fullscreen"><span data-i="full"></span></button><button id="pwaBtn" type="button" class="chip" style="display:none;position:fixed;left:10px;bottom:10px;z-index:70">Install app</button>
 <div id="micWrap"><button id="micBtn" type="button"><span class="mi">MIC</span><span><b id="micTxt">VOICE</b><small id="micN"></small></span></button><button id="micMode" type="button" title="Switch between open mic and push-to-talk (hold V)">OPEN</button></div>
 <script src="lib/peerjs.min.js"></script>
 <script type="module" src="game.js"></script>
