@@ -1421,6 +1421,7 @@ const TYPES = {
   ravager: { s: 1.2, body: 0x4a1a5c, visor: 0xff4ad0, hp: 140, hpw: 9, speed: 3.5, ranged: false, coin: 18, score: 220, label: 'Ravager' },
   shifter: { s: 0.95, body: 0x3a2a6a, visor: 0xc080ff, hp: 85, hpw: 8, speed: 3.0, ranged: true, coin: 20, score: 260, label: 'Shifter' },
   mender: { s: 1.0, body: 0x2a5c4a, visor: 0x7dff9a, hp: 65, hpw: 5, speed: 2.6, ranged: false, coin: 16, score: 220, label: 'Mender' },
+  anchor: { s: 1.45, body: 0x14404a, visor: 0xffb060, hp: 180, hpw: 14, speed: 1.7, ranged: false, coin: 26, score: 300, label: 'Anchor' },
   boss: { s: 2.4, body: 0x3a1f5c, visor: 0xff2bd6, hp: 1500, hpw: 0, speed: 2.3, ranged: true, coin: 300, score: 2500, label: 'Boss' }
 };
 const COVERS = colliders.filter((c) => (c.maxX - c.minX) >= 1.4 && (c.maxZ - c.minZ) >= 1.4 && c.h >= 1.5 && (c.maxX - c.minX) < 20 && (c.maxZ - c.minZ) < 20);
@@ -1431,7 +1432,7 @@ try {
   const gltf = await new GLTFLoader().loadAsync('./models/RobotExpressive.glb');
   const bb = new THREE.Box3().setFromObject(gltf.scene); ROBOT = { scene: gltf.scene, clips: gltf.animations, h: bb.max.y - bb.min.y, minY: bb.min.y };
 } catch (err) { console.warn('robot model failed, using blocky fallback', err); }
-const ROBOT_TINT = { p0: 0x4fd1ff, p1: 0xffd23f, p2: 0x7cff6b, p3: 0xff7ad9, p4: 0xff8a3d, p5: 0xa98bff, p6: 0xf2f2f2, p7: 0x3dffd0, grunt: 0x6f94ff, scout: 0x6bff8a, heavy: 0xff7a6a, boss: 0xc27bff, bomber: 0xff6a2a, sentinel: 0x40d0ff, guardian: 0xd8c040, stalker: 0xc05aff, splitter: 0x8cff4a, weaver: 0xff6bd0, bulwark: 0x5aa8ff, mender: 0x6aff9a, charger: 0xff7a3a, ravager: 0xff4ad0, shifter: 0xc080ff };
+const ROBOT_TINT = { p0: 0x4fd1ff, p1: 0xffd23f, p2: 0x7cff6b, p3: 0xff7ad9, p4: 0xff8a3d, p5: 0xa98bff, p6: 0xf2f2f2, p7: 0x3dffd0, grunt: 0x6f94ff, scout: 0x6bff8a, heavy: 0xff7a6a, boss: 0xc27bff, bomber: 0xff6a2a, sentinel: 0x40d0ff, guardian: 0xd8c040, stalker: 0xc05aff, splitter: 0x8cff4a, weaver: 0xff6bd0, bulwark: 0x5aa8ff, mender: 0x6aff9a, charger: 0xff7a3a, ravager: 0xff4ad0, shifter: 0xc080ff, anchor: 0x2ad0c0 };
 function buildRobot(e, type, T, s) {
   const model = SkeletonUtils.clone(ROBOT.scene); const k = (2.05 * s) / ROBOT.h; model.scale.setScalar(k); model.position.y = -ROBOT.minY * k;
   const main = new THREE.MeshStandardMaterial({ color: ROBOT_TINT[type], roughness: 0.45, metalness: 0.5, emissive: 0x000000 });
@@ -1873,6 +1874,23 @@ function stepEnemies(dt) {
           sfx('shieldbreak', 0.35);
         }
       }
+    } else if (e.type === 'anchor') {
+      // area-denial bruiser: lumbers toward you and projects a slowing field
+      if (!state._anchW) { state._anchW = 1; say('ANCHOR', 1.4, 'Its field slows you - kill it or back off'); }
+      if (!e.aura) {
+        const am = new THREE.Mesh(ringGeo, new THREE.MeshBasicMaterial({ color: 0x2ad0c0, transparent: true, opacity: 0.4, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide, fog: false }));
+        am.rotation.x = -Math.PI / 2; am.position.y = 0.1 / (e.scale || 1); am.scale.setScalar(7 / (e.scale || 1)); e.root.add(am); e.aura = am;
+      }
+      e.aura.material.opacity = 0.26 + 0.16 * Math.sin(e.t * 4);
+      const want = 6; let mx = 0, mz = 0;
+      if (dist > want) { mx = fxn; mz = fzn; }
+      const ml = Math.hypot(mx, mz); if (ml > 0.05) { p.x += (mx / ml) * e.speed * dt; p.z += (mz / ml) * e.speed * dt; collide(p, e.radius, 0); moving = true; }
+      if (dist < 7 && player.pos.y < 3 && state.alive && !state.down && state.phase === 'play') {
+        state.anchorT = 0.3;
+        if (!state._anchHit) { state._anchHit = 1; toast('ANCHOR FIELD: slowed 45% - break away or kill it'); }
+      }
+      if (e.meleeT === undefined) e.meleeT = 0.5;
+      e.meleeT -= dt; if (e.meleeT <= 0 && dist < 2.6) { e.meleeT = 1.2; hurt(16, p.clone()); spark(p.clone().setY(1.4 * e.scale), 0xffb060, 8, 4); }
     } else if (e.type === 'weaver') {
       // skirmisher: never stops, weaves side to side and fires snapshots on the move
       if (!state._weavW) { state._weavW = 1; say('WEAVER', 1.2, 'Fast skirmishers - they shoot on the move'); }
@@ -2665,7 +2683,7 @@ function startWave() {
 function pickType(w) {
   if (WEV.ambush && rnd() < 0.5) return 'stalker';
   if (NET.mode === 'solo' && w >= 3 && rnd() < 0.12) return 'drone';
-  { const q = rnd(); if (w >= 6 && q >= 0.86 && q < 0.93) return 'shifter'; if (w >= 3 && q >= 0.93) return 'splitter'; if (w >= 5 && q < 0.07) return 'stalker'; if (w >= 6 && q >= 0.07 && q < 0.14) return 'guardian'; if (w >= 4 && q >= 0.14 && q < 0.26) return 'sentinel'; if (w >= 2 && q < 0.26 + Math.min(0.1 + w * 0.015, 0.22) * 0.8 && q >= 0.26) return 'bomber'; if (w >= 4 && q >= 0.44 && q < 0.52) return 'weaver'; if (w >= 5 && q >= 0.52 && q < 0.6) return 'bulwark'; if (w >= 4 && q >= 0.6 && q < 0.67) return 'mender'; if (w >= 5 && q >= 0.67 && q < 0.74) return 'charger'; if (w >= 6 && q >= 0.79 && q < 0.86) return 'ravager'; }
+  { const q = rnd(); if (w >= 6 && q >= 0.86 && q < 0.93) return 'shifter'; if (w >= 3 && q >= 0.93) return 'splitter'; if (w >= 5 && q < 0.07) return 'stalker'; if (w >= 6 && q >= 0.07 && q < 0.14) return 'guardian'; if (w >= 4 && q >= 0.14 && q < 0.26) return 'sentinel'; if (w >= 2 && q < 0.26 + Math.min(0.1 + w * 0.015, 0.22) * 0.8 && q >= 0.26) return 'bomber'; if (w >= 4 && q >= 0.44 && q < 0.52) return 'weaver'; if (w >= 5 && q >= 0.52 && q < 0.6) return 'bulwark'; if (w >= 4 && q >= 0.6 && q < 0.67) return 'mender'; if (w >= 5 && q >= 0.67 && q < 0.74) return 'charger'; if (w >= 5 && q >= 0.74 && q < 0.79) return 'anchor'; if (w >= 6 && q >= 0.79 && q < 0.86) return 'ravager'; }
   const r = rnd(); const heavyP = w >= 3 ? Math.min(0.12 + (w - 3) * 0.025, 0.28) : 0; const scoutP = Math.min(0.28 + w * 0.02, 0.42);
   if (r < heavyP) return 'heavy'; if (r < heavyP + scoutP) return 'scout'; return 'grunt';
 }
@@ -2871,7 +2889,7 @@ const clock = new THREE.Clock(); let t = 0;
 function stepPlayer(dt) {
   let f = (keys[BINDS.fwd] ? 1 : 0) - (keys[BINDS.back] ? 1 : 0), s = (keys[BINDS.right] ? 1 : 0) - (keys[BINDS.left] ? 1 : 0);
   if (tc.joyId !== null) { f = -tc.mz; s = tc.mx; }
-  const sprint = ((keys[BINDS.sprint] && f > 0) || Math.hypot(tc.mx, tc.mz) > 0.92) ? 1.55 : 1, sp = 6.2 * (1 + 0.03 * save.meta.perm.spd) * (CLS[state.cls] || CLS.assault).spd * sprint * (state.zoomed ? 0.55 : 1) * (state.hasteT > 0 ? ((state.skills && state.skills.assault_pow) ? 1.4 : 1.25) : 1) * (state.cloakT > 0 && state.skills && state.skills.ghost_pow ? 1.3 : 1) * (TIDE.inW ? 0.6 : 1) * (performance.now() - AIMX.last < 170 && sprint === 1 ? 0.9 : 1) * laneMul(player.pos.x, player.pos.z, player.yaw, f, s);
+  const sprint = ((keys[BINDS.sprint] && f > 0) || Math.hypot(tc.mx, tc.mz) > 0.92) ? 1.55 : 1, sp = 6.2 * (1 + 0.03 * save.meta.perm.spd) * (CLS[state.cls] || CLS.assault).spd * sprint * (state.zoomed ? 0.55 : 1) * (state.hasteT > 0 ? ((state.skills && state.skills.assault_pow) ? 1.4 : 1.25) : 1) * (state.cloakT > 0 && state.skills && state.skills.ghost_pow ? 1.3 : 1) * (TIDE.inW ? 0.6 : 1) * (performance.now() - AIMX.last < 170 && sprint === 1 ? 0.9 : 1) * laneMul(player.pos.x, player.pos.z, player.yaw, f, s) * (state.anchorT > 0 ? 0.55 : 1);
   player.sprint = sprint > 1 && (f !== 0 || s !== 0);
   const sin = Math.sin(player.yaw), cos = Math.cos(player.yaw);
   const wish = new THREE.Vector3(-sin * f + cos * s, 0, -cos * f - sin * s); if (wish.lengthSq() > 0) wish.normalize().multiplyScalar(sp);
@@ -2974,7 +2992,7 @@ function frame() {
   fpsN++;
   requestAnimationFrame(frame); let dt = Math.min(0.05, clock.getDelta()); if (state.slowT > 0 && NET.mode === 'solo') { state.slowT -= dt; dt *= 0.3; } t += dt;
   if (state.alive) {
-    state.time += dt; recSample(); stepGhost(dt); classTick(dt); if (((state.time * 1) | 0) !== state._ach) { state._ach = (state.time * 1) | 0; checkAch(); chLive(); } stepPlayer(dt); if (state.rageT > 0) state.rageT -= dt; if (state.hasteT > 0) state.hasteT -= dt;
+    state.time += dt; recSample(); stepGhost(dt); classTick(dt); if (((state.time * 1) | 0) !== state._ach) { state._ach = (state.time * 1) | 0; checkAch(); chLive(); } stepPlayer(dt); if (state.rageT > 0) state.rageT -= dt; if (state.hasteT > 0) state.hasteT -= dt; if (state.anchorT > 0) state.anchorT -= dt;
     const firing = mouseDown || tc.fire;
     if (firing && WEAPONS[state.cur].auto) fire(); else if (firing && !mouseLatch) { fire(); mouseLatch = true; }
     if (!firing) mouseLatch = false;
@@ -3114,7 +3132,7 @@ PADS.forEach((pd, i) => { pd.ring.material.opacity = 0.55 + Math.sin(t * 3 + i) 
 // =====================================================================
 // CO-OP MULTIPLAYER (WebRTC via PeerJS, host-authoritative)
 // =====================================================================
-const KINDS = ['health', 'armor', 'ammo', 'coin', 'rage', 'haste', 'orb', 'nuke', 'magnet', 'surge'], TYPE_NAMES = ['grunt', 'scout', 'heavy', 'boss', 'bomber', 'sentinel', 'guardian', 'drone', 'stalker', 'splitter', 'weaver', 'bulwark', 'mender', 'charger', 'ravager', 'shifter'], ANIMS = ['Idle', 'Walking', 'Running', 'Punch', 'Death'];
+const KINDS = ['health', 'armor', 'ammo', 'coin', 'rage', 'haste', 'orb', 'nuke', 'magnet', 'surge'], TYPE_NAMES = ['grunt', 'scout', 'heavy', 'boss', 'bomber', 'sentinel', 'guardian', 'drone', 'stalker', 'splitter', 'weaver', 'bulwark', 'mender', 'charger', 'ravager', 'shifter', 'anchor'], ANIMS = ['Idle', 'Walking', 'Running', 'Punch', 'Death'];
 const r2 = (v) => Math.round(v * 100) / 100;
 function netSend(m) { if (NET.hostConn && NET.hostConn.open) { try { NET.hostConn.send(m); } catch (e) {} } }
 function netBroadcast(m) { if (NET.mode !== 'host') return; for (const c of NET.conns.values()) if (c.open) { try { c.send(m); } catch (e) {} } }
