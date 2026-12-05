@@ -2138,8 +2138,8 @@ function dropPickup(pos, kind, val = 0, id = 0, exact = false) {
 }
 function applyPickup(kind, val, base) {
   if (kind === 'health') { state.hp = Math.min(state.maxHp, state.hp + 30); sfx('pickup'); floatText(base.clone(), '+30 HP', 'k'); }
-  else if (kind === 'armor') { state.armor = Math.min(100, state.armor + 35); sfx('armor'); floatText(base.clone(), '+35 armor', 'k'); }
-  else if (kind === 'ammo') { ORDER.forEach((k) => { if (state.unlocked[k]) state.ammo[k].res += Math.ceil(WEAPONS[k].mag * 0.6); }); sfx('pickup'); floatText(base.clone(), '+ammo', 'k'); }
+  else if (kind === 'armor') { state.armor = Math.min(100, state.armor + 35); sfx('armor'); floatText(base.clone(), '+35 armor', 'ar'); }
+  else if (kind === 'ammo') { ORDER.forEach((k) => { if (state.unlocked[k]) state.ammo[k].res += Math.ceil(WEAPONS[k].mag * 0.6); }); sfx('pickup'); floatText(base.clone(), '+ammo', 'am'); }
   else if (kind === 'orb') { DR.give(Math.min(5, DR.n + 1)); sfx('powerup', 0.6); floatText(base.clone(), 'SHIELD ORB', 'k'); }
   else if (kind === 'rage') { state.rageT = 12; sfx('powerup'); floatText(base.clone(), 'RAGE: double damage', 'k'); }
   else if (kind === 'nuke') { let n = 0; for (const e of enemies) { if (e.dead) continue; damageEnemy(e, e.type === 'boss' ? 200 : 160, false, e.root.position.clone().add(new THREE.Vector3(0, 1, 0))); n++; } spark(base.clone(), 0xff5a2a, 40, 9); player.shake = Math.max(player.shake, 0.6); sfx('boom', 1); floatText(base.clone(), 'NUKE x' + n, 'k'); toast('NUKE: blast hit ' + n + ' enemies'); }
