@@ -2045,7 +2045,7 @@ function stepEnemies(dt) {
       if (dist > 1.8) { mx = fxn; mz = fzn; }
       const ml = Math.hypot(mx, mz); if (ml > 0.05) { p.x += (mx / ml) * bspd * dt; p.z += (mz / ml) * bspd * dt; collide(p, e.radius, 0); moving = true; }
       if (e.meleeT === undefined) e.meleeT = 0.6;
-      e.meleeT -= dt; if (e.meleeT <= 0 && dist < 2.4 && NET.mode !== 'client') { e.meleeT = e.enr ? 0.7 : 1.1; hurt(e.enr ? 26 : 16, p.clone()); spark(p.clone().setY(1.4 * e.scale), 0xff6a3a, 10, 5); }
+      e.meleeT -= dt; if (e.meleeT <= 0 && dist < 2.4 && NET.mode !== 'client') { e.meleeT = e.enr ? 0.7 : 1.1; hurt(e.enr ? 26 : 16, p.clone()); spark(p.clone().setY(1.4 * e.scale), 0xff6a3a, 10, 5); { const ka = Math.atan2(player.pos.z - p.z, player.pos.x - p.x), kf = e.enr ? 11 : 7; player.vel.x += Math.cos(ka) * kf; player.vel.z += Math.sin(ka) * kf; } }
     } else if (e.type === 'weaver') {
       // skirmisher: never stops, weaves side to side and fires snapshots on the move
       if (!state._weavW) { state._weavW = 1; say('WEAVER', 1.2, 'Fast skirmishers - they shoot on the move'); }
@@ -2246,7 +2246,7 @@ function drawRadar() {
   if (SD.grp.visible) { let [a, b] = tr(SD.x, SD.z); const d = Math.hypot(a - c, b - c), lim = c - 7; if (d > lim) { a = c + (a - c) / d * lim; b = c + (b - c) / d * lim; } rg.fillStyle = '#39ff7a'; rg.strokeStyle = '#ffffff'; rg.lineWidth = 1; rg.beginPath(); rg.rect(a - 4, b - 4, 8, 8); rg.fill(); rg.stroke(); }
   enemies.forEach((e) => {
     if (e.dead) return; if (e.type === 'stalker' && e.cloaked !== false) return; let [a, b] = tr(e.root.position.x, e.root.position.z); const d = Math.hypot(a - c, b - c), lim = c - 7; if (d > lim) { a = c + (a - c) / d * lim; b = c + (b - c) / d * lim; }
-    rg.fillStyle = e.type === 'boss' ? '#ff4fd8' : e.type === 'heavy' ? '#ff3d3d' : e.type === 'scout' ? '#7cff6b' : e.type === 'drone' ? '#b69cff' : e.type === 'hexer' ? '#d060ff' : e.type === 'jammer' ? '#3dffe0' : e.type === 'burrower' ? '#c89a50' : '#ff9a4a'; rg.beginPath(); rg.arc(a, b, e.type === 'boss' ? 5 : 3.2, 0, 7); rg.fill();
+    rg.fillStyle = e.type === 'boss' ? '#ff4fd8' : e.type === 'heavy' ? '#ff3d3d' : e.type === 'scout' ? '#7cff6b' : e.type === 'drone' ? '#b69cff' : e.type === 'hexer' ? '#d060ff' : e.type === 'jammer' ? '#3dffe0' : e.type === 'berserk' ? (e.enr ? '#ff2a1a' : '#ff6a4a') : e.type === 'burrower' ? '#c89a50' : '#ff9a4a'; rg.beginPath(); rg.arc(a, b, e.type === 'boss' ? 5 : (e.type === 'berserk' && e.enr) ? 4.6 : 3.2, 0, 7); rg.fill();
   });
   if (NET.mode !== 'solo') for (const pl of NET.players.values()) { if (pl.pid === NET.pid) continue; let [a, b] = tr(pl.pos.x, pl.pos.z); const d = Math.hypot(a - c, b - c), lim = c - 7; if (d > lim) { a = c + (a - c) / d * lim; b = c + (b - c) / d * lim; } rg.fillStyle = isPvp() ? '#ff5e62' : '#4fd1ff'; rg.strokeStyle = '#fff'; rg.lineWidth = 1.5; rg.beginPath(); rg.rect(a - 3.5, b - 3.5, 7, 7); rg.fill(); rg.stroke(); }
   { const now = performance.now(); for (let i = pings.length - 1; i >= 0; i--) { const pg = pings[i], age = (now - pg.t) / 1000; if (age > 7) { scene.remove(pg.m); pings.splice(i, 1); continue; } pg.m.children[0].material.opacity = 0.9 * Math.min(1, (7 - age) / 1.5); pg.m.scale.setScalar(1 + 0.15 * Math.sin(age * 6));
