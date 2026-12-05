@@ -2194,7 +2194,7 @@ function updateHud() {
   { const mp = document.getElementById('mutPill'); if (mp) { const on = isDaily() && (state.phase === 'play' || state.phase === 'shop'); mp.style.display = on ? 'block' : 'none'; if (on) mp.textContent = 'DAILY: ' + dailyCfg().mut.n.split(':')[0]; } }
   $('hp').textContent = Math.max(0, Math.ceil(state.hp)); $('hp').style.color = state.hp < state.maxHp * 0.35 ? '#ff6b6b' : ''; const bar = $('hpbar').firstElementChild; bar.style.width = Math.max(0, state.hp / state.maxHp * 100) + '%';
   bar.style.background = state.hp < state.maxHp * 0.35 ? 'linear-gradient(90deg,#ff5757,#ff9a5a)' : 'linear-gradient(90deg,#22d3a6,#7be0a4)';
-  $('arbar').firstElementChild.style.width = state.armor + '%';
+  $('arbar').firstElementChild.style.width = state.armor + '%'; { let _an = document.getElementById('arN'); if (!_an) { _an = document.createElement('small'); _an.id = 'arN'; $('hp').appendChild(_an); } _an.textContent = state.armor > 0 ? ' +' + Math.ceil(state.armor) : ''; $('hpbar').classList.toggle('lowhp', state.hp > 0 && state.hp < state.maxHp * 0.25); }
   $('score').textContent = state.score; $('wave').textContent = Math.max(1, state.wave); $('waveMax').textContent = isEndless() ? '/ ∞' : '/ ' + maxWave(); $('coins').innerHTML = I('coin') + ' ' + state.coins + ' &middot; ' + I('bolt') + ' ' + state.salvage;
   const living = enemies.filter((e) => !e.dead).length; $('left').innerHTML = state.wave ? I('enemy') + ' ' + (living + state.toSpawn + (state.bossPending ? 1 : 0)) : '';
   const m = comboMult(); $('combo').innerHTML = state.combo >= 2 ? I('flame') + ' x' + m + ' (' + state.combo + ')' + (state.odT > 0 ? ' OD ' + state.odT.toFixed(1) + 's' : (state.odCd > 0 ? '' : ' OD ' + state.combo + '/' + ((state.skills && state.skills.od_core) ? 10 : 15))) : ''; $('combobar').firstElementChild.style.width = state.combo >= 2 ? (state.comboT / 4 * 100) + '%' : '0';
@@ -2221,7 +2221,7 @@ function hurt(n, src) {
   if (DR.absorb()) return;
   if (state.drT > 0) n *= (state.skills && state.skills.tank_pow) ? 0.2 : 0.3;
   state.hurtW = true;
-  if (state.armor > 0) { const ab = Math.min(state.armor, n * 0.6); state.armor -= ab; n -= ab; }
+  if (state.armor > 0) { const ab = Math.min(state.armor, n * 0.6); state.armor -= ab; n -= ab; if (state.armor <= 0.01) { state.armor = 0; toast('ARMOR DOWN'); } }
   state.hp -= n; vigT = 0.5; $('vig').style.opacity = 1; player.shake = Math.max(player.shake, 0.25); sfx('hurt'); showDir(src);
   if (state.hp <= 0) { if (isPvp()) pvpDown(); else if (NET.mode === 'solo') endGame(false); else goDown(); } updateHud();
 }
