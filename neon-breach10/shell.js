@@ -56,7 +56,7 @@ details.panel>*:not(summary){display:revert}
 #menu .set label input[type=range]{flex:1 1 90px;min-width:60px;width:auto}
 #menu .set>div{grid-column:1/-1}
 #shellNav{flex:0 0 auto;display:flex;align-items:flex-end;justify-content:space-around;gap:2px;padding:8px 8px calc(8px + env(safe-area-inset-bottom));border-top:1px solid var(--edge);background:linear-gradient(180deg,rgba(255,255,255,.04),rgba(0,0,0,.25))}
-#shellNav .nv{flex:1 1 0;display:flex;flex-direction:column;align-items:center;gap:3px;padding:7px 2px;border:0;border-radius:14px;background:transparent;color:#a79fbd;font:700 10px/1 inherit;letter-spacing:.08em;text-transform:uppercase;cursor:pointer;transition:transform .14s var(--ease),color .18s,background .18s}
+#shellNav .nv{flex:1 1 0;display:flex;flex-direction:column;align-items:center;gap:3px;padding:7px 2px;border:0;border-radius:14px;background:transparent;color:#a79fbd;font:700 10px/1 system-ui,sans-serif;letter-spacing:.08em;text-transform:uppercase;cursor:pointer;transition:transform .14s var(--ease),color .18s,background .18s}
 #shellNav .nv .sv{font-size:22px}
 #shellNav .nv:active{transform:scale(.9)}
 #shellNav .nv.on{color:#fff;background:rgba(255,138,61,.18);box-shadow:inset 0 0 0 1px rgba(255,138,61,.5)}
@@ -209,5 +209,86 @@ body:not(.touch) #menuBtn,body:not(.touch) #menuPop{display:none}
       if (on) { const pr = Math.max(0, Math.min(1, 1 - S.reloadT / S.reloadMax)); const deg = Math.round(pr * 360); const hot = pr >= 0.55 && pr <= 0.75; ring.style.background = 'conic-gradient(' + (hot ? '#ffd23f' : '#ffb25a') + ' ' + deg + 'deg, rgba(255,255,255,.16) 0)'; mk.style.transform = 'rotate(' + Math.round(0.65 * 360) + 'deg)'; }
     };
     loop();
+  }
+}
+
+// ---- v12e53: organized start flow. Home = 1 Mode, 2 Arena, 3 Difficulty, then PLAY. Co-op tab = 1 Name, 2 Create or Join, 3 Room. ----
+{
+  const body = $('shellBody'), modeRow = $('modeRow'), mapRow = $('mapRow'), diffRow = $('diffRow');
+  if (body && modeRow && mapRow && diffRow && window.__setTab) {
+    const ic = (n) => (window.SVGP && window.SVGP[n]) ? '<svg class="sv" viewBox="0 0 24 24" width="1em" height="1em" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">' + window.SVGP[n] + '</svg>' : '';
+    const M = [
+      ['solo', 'campaign', 'Campaign', '15 waves, 3 bosses', 'flag'], ['solo', 'story', 'Story', '5 stages, named bosses', 'star'], ['solo', 'defense', 'Base defense', 'Guard the core, 10 waves', 'shield'],
+      ['solo', 'endless', 'Endless', 'Survive as long as you can', 'inf'], ['solo', 'rush', 'Boss rush', '8 waves of bosses', 'boss'], ['solo', 'daily', 'Daily challenge', 'Same arena for everyone', 'cal'],
+      ['team', 'coop', 'Co-op room', 'Create or join, up to 16', 'smile'], ['team', 'pvp', 'PvP arena', 'Free-for-all, needs a room', 'skull'], ['team', 'teams', 'Team PvP', 'Team vs team, needs a room', 'flag']
+    ];
+    const flow = document.createElement('div'); flow.id = 'flow';
+    const grp = (g, t) => '<div class="fh">' + t + '</div><div class="fgrid">' + M.filter((m) => m[0] === g).map((m) => '<button type="button" class="fcard" data-fm="' + m[1] + '"><span class="fi">' + ic(m[4]) + '</span><b>' + m[2] + '</b><small>' + m[3] + '</small></button>').join('') + '</div>';
+    flow.innerHTML = '<div class="sec fs"><span class="n">1</span> Choose a mode</div>' + grp('solo', 'Solo vs drones') + grp('team', 'With friends') + '<div id="flowSum"></div>';
+    const dl = $('dailyInfo'); if (dl) flow.appendChild(dl);
+    mapRow.parentNode.insertBefore(flow, mapRow);
+    const sec = (el, n, t) => { const s = el.querySelector('.sec'); if (s) s.innerHTML = '<span class="n">' + n + '</span> ' + t; if (s) s.classList.add('fs'); };
+    sec(mapRow, 2, 'Pick an arena'); sec(diffRow, 3, 'Pick a difficulty');
+    const cur = () => { const on = modeRow.querySelector('.chip.on'); return on ? on.dataset.mo : 'campaign'; };
+    const nameOf = (id) => (M.find((m) => m[1] === id) || [0, 0, id])[2];
+    const sum = () => {
+      const m = cur(), map = mapRow.querySelector('.mapc.on'), d = diffRow.querySelector('.chip.on');
+      flow.querySelectorAll('.fcard').forEach((c) => c.classList.toggle('on', c.dataset.fm === m));
+      const s = $('flowSum'); if (s) s.textContent = nameOf(m) + '  \u00b7  ' + (map ? map.querySelector('b').textContent : '') + '  \u00b7  ' + (d ? d.dataset.d : '');
+      const cm = $('coopMode'); if (cm) cm.textContent = 'Room mode: ' + nameOf(m) + ' (change on Home)';
+    };
+    flow.addEventListener('click', (e) => {
+      const c = e.target.closest('.fcard'); if (!c) return; const id = c.dataset.fm;
+      if (id === 'coop') { window.__setTab('coop'); return; }
+      const chip = modeRow.querySelector('[data-mo="' + id + '"]'); if (chip) chip.click();
+      if (id === 'pvp' || id === 'teams') window.__setTab('coop');
+      setTimeout(sum, 50);
+    });
+    new MutationObserver(sum).observe(modeRow, { attributes: true, subtree: true, attributeFilter: ['class'] });
+    new MutationObserver(sum).observe(mapRow, { attributes: true, subtree: true, attributeFilter: ['class'] });
+    new MutationObserver(sum).observe(diffRow, { attributes: true, subtree: true, attributeFilter: ['class'] });
+    // co-op tab: 3 clear steps, same element ids
+    const mp = $('mp'), btns = $('mpBtns'), lobby = $('lobby'), nick = $('nick'), host = $('mpHost'), room = $('roomIn'), join = $('mpJoin');
+    if (mp && btns && lobby && nick && host && room && join) {
+      const mk = (cls, html) => { const d = document.createElement('div'); d.className = cls; if (html) d.innerHTML = html; return d; };
+      const s1 = mk('cstep', '<div class="sec fs"><span class="n">1</span> Your name</div>'); s1.appendChild(nick);
+      const cm = mk('sm', ''); cm.id = 'coopMode'; s1.appendChild(cm);
+      const s2 = mk('cstep', '<div class="sec fs"><span class="n">2</span> Create a room or join a friend</div>');
+      const two = mk('ctwo'); const a = mk('cbox', '<b>Host</b><small>Make a room and share the link</small>'); a.appendChild(host);
+      const b = mk('cbox', '<b>Join</b><small>Enter the 5-letter code</small>'); const jr = mk('cjoin'); jr.appendChild(room); jr.appendChild(join); b.appendChild(jr);
+      two.appendChild(a); two.appendChild(b); s2.appendChild(two);
+      const s3 = mk('cstep', '<div class="sec fs"><span class="n">3</span> Room</div>'); s3.appendChild(lobby); s3.appendChild($('mpStatus'));
+      btns.innerHTML = ''; btns.appendChild(s1); btns.appendChild(s2); mp.appendChild(s3);
+      sum();
+    }
+    const st = document.createElement('style'); st.id = 'flowCss';
+    st.textContent = `
+#modeRow,#progPanel>.sec:first-child{display:none!important}
+#flow{margin:2px 0 6px}
+.fs{display:flex;align-items:center;gap:8px;font-size:12px!important;letter-spacing:.16em!important;color:#d8cfee!important;margin:14px 0 6px!important}
+.fs .n{display:inline-grid;place-items:center;width:22px;height:22px;border-radius:50%;background:rgba(255,138,61,.25);border:1px solid #ff8a3d;color:#fff;font-size:12px;letter-spacing:0}
+#flow .fh{font:700 11px/1 system-ui,sans-serif;letter-spacing:.14em;text-transform:uppercase;color:#8d84a8;margin:8px 2px 6px}
+.fgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(clamp(128px,40vw,190px),1fr));gap:8px}
+.fcard{display:grid;grid-template-columns:30px 1fr;grid-template-rows:auto auto;column-gap:8px;align-items:center;text-align:left;min-height:56px;padding:8px 10px;border-radius:14px;background:var(--glass2);border:1px solid var(--edge);color:#fff;cursor:pointer;transition:transform .14s var(--ease),border-color .18s,background .18s,box-shadow .18s}
+.fcard .fi{grid-row:1/3;font-size:22px;color:#ffb25a;display:grid;place-items:center}
+.fcard b{font:800 13px/1.15 system-ui,sans-serif;letter-spacing:.02em;text-transform:none}
+.fcard small{font:600 11px/1.2 system-ui,sans-serif;color:#a79fbd;text-transform:none;letter-spacing:0}
+.fcard:active{transform:scale(.95)}
+.fcard.on{background:rgba(255,138,61,.22);border-color:#ff8a3d;box-shadow:0 0 14px rgba(255,138,61,.3)}
+#flowSum{margin:10px 0 0;padding:8px 12px;border-radius:12px;background:rgba(255,255,255,.05);border:1px dashed var(--edge);font:800 13px/1.2 system-ui,sans-serif;text-align:center;color:#ffd9a8;text-transform:capitalize;letter-spacing:.03em}
+.cstep{margin:0 0 6px}
+#coopMode{font:700 12px/1.2 system-ui,sans-serif;color:#a79fbd;margin:6px 2px 0;text-transform:none;letter-spacing:0}
+#mp #mpBtns{display:block!important}
+.ctwo{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,230px),1fr));gap:8px}
+.cbox{display:flex;flex-direction:column;gap:6px;padding:10px;border-radius:14px;background:var(--glass2);border:1px solid var(--edge);text-align:left}
+.cbox b{font:800 14px/1 system-ui,sans-serif;text-transform:none}.cbox small{font:600 11px/1.2 system-ui,sans-serif;color:#a79fbd;text-transform:none}
+.cjoin{display:flex;gap:6px;align-items:center}
+.cbox .inp,#mp #nick{width:100%!important;box-sizing:border-box;margin:0;min-height:44px}
+.cjoin .inp{flex:1 1 90px;min-width:0}
+.cbox .chip,#mp .cstep .chip{min-height:44px;flex:0 0 auto}
+.cbox>.chip{width:100%}
+`;
+    document.head.appendChild(st);
+    sum();
   }
 }
