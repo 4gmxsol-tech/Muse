@@ -1661,6 +1661,7 @@ function makeLurk(e) { if (e.lurkGl) return; e.lurker = true; const s = e.scale 
 const _lkF = new THREE.Vector3();
 function lurkSeen(e) { const p = e.root.position; camera.getWorldDirection(_lkF); let dx = p.x - camera.position.x, dz = p.z - camera.position.z, d = Math.hypot(dx, dz) || 1; if (state.alive && (_lkF.x * dx + _lkF.z * dz) / (Math.hypot(_lkF.x, _lkF.z) || 1) / d > 0.72) { const o = camera.position, tv = new THREE.Vector3(p.x - o.x, 1.2 - o.y, p.z - o.z), td = tv.length(); ray.set(o, tv.normalize()); ray.far = td; const hs = ray.intersectObjects(solids, false); if (!hs.length || hs[0].distance > td - 0.6) return true; }
   for (const pl of NET.players.values()) { if (pl.pid === NET.pid || !pl.alive) continue; dx = p.x - pl.pos.x; dz = p.z - pl.pos.z; d = Math.hypot(dx, dz) || 1; if ((-Math.sin(pl.yaw || 0) * dx - Math.cos(pl.yaw || 0) * dz) / d > 0.72) return true; } return false; }
+function barTint(e, k) { if (!e.barFg || e._bt === k) return; if (e._bc0 === undefined) e._bc0 = e.barFg.material.color.getHex(); e._bt = k; e.barFg.material.color.setHex(k === 1 ? 0xff2a1a : k === 2 ? 0xffe000 : (e.elite ? 0xffd23f : e._bc0)); }
 function makeElite(e) { if (e.eliteGl) return; e.elite = true; if (e.barFg) e.barFg.material.color.set(0xffd23f); const s = e.scale || 1; const gl = new THREE.Sprite(new THREE.SpriteMaterial({ map: glowTex, color: 0xffc94a, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, opacity: 0.55, depthTest: false })); gl.scale.set(2.6 * s, 3.4 * s, 1); gl.position.y = 1.2 * s; gl.renderOrder = 5; e.root.add(gl); e.eliteGl = gl; }
 function makeEnemy(type, x, z, wave) {
   const T = TYPES[type], s = T.s;
@@ -2028,7 +2029,7 @@ function stepEnemies(dt) {
         const am = new THREE.Mesh(ringGeo, new THREE.MeshBasicMaterial({ color: 0x2ad0c0, transparent: true, opacity: 0.4, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide, fog: false }));
         am.rotation.x = -Math.PI / 2; am.position.y = 0.1 / (e.scale || 1); am.scale.setScalar(7 / (e.scale || 1)); e.root.add(am); e.aura = am;
       }
-      e.aura.material.opacity = 0.26 + 0.16 * Math.sin(e.t * 4);
+      e.aura.material.opacity = 0.26 + 0.16 * Math.sin(e.t * 4); e.aura.material.color.setHex(dist < 7 && player.pos.y < 3 ? 0xff5a3a : 0x2ad0c0);
       const want = 6; let mx = 0, mz = 0;
       if (dist > want) { mx = fxn; mz = fzn; }
       const ml = Math.hypot(mx, mz); if (ml > 0.05) { p.x += (mx / ml) * e.speed * dt; p.z += (mz / ml) * e.speed * dt; collide(p, e.radius, 0); moving = true; }
@@ -2113,7 +2114,7 @@ function stepEnemies(dt) {
     if (e.rotor) e.rotor.rotation.z += dt * 18; if (e.flinch > 0) { e.flinch -= dt; e.root.position.y = e.fly ? e.hoverY : (e.anim ? 0 : Math.sin(e.flinch * 40) * 0.03); } else e.root.position.y = e.fly ? e.hoverY + Math.sin(e.t * 2.2) * 0.25 : (e.leapY || 0);
     if (e.flash > 0) { e.flash -= dt; e.mat.emissive.setHex(e.flashHead ? 0xffffff : 0xff2a14); e.mat.emissiveIntensity = e.flashHead ? 0.9 : 0.75; } else if (!e.charging && e.type !== 'bomber') { if (MEV.dark > 0) { e.mat.emissive.setHex({ boss: 0xff2020, bomber: 0xffa020, splitter: 0x40ff80, elite: 0xffd040, sniper: 0x40a0ff, runner: 0xff40d0 }[e.elite ? 'elite' : e.type] || 0xff3a1a); e.mat.emissiveIntensity = 0.45; } else if (e.enraged && e.type === 'boss') { e.mat.emissive.setHex(Math.floor(e.t * 6) % 2 ? 0x8a1030 : 0x1a0208); e.mat.emissiveIntensity = 0.7; } else if (e.phase2 && e.type === 'boss') { e.mat.emissive.setHex(Math.floor(e.t * 4) % 2 ? 0xff5a20 : 0x401005); e.mat.emissiveIntensity = 0.55; } else if (e.type === 'berserk' && e.enr) { e.mat.emissive.setHex(Math.floor(e.t * 10) % 2 ? 0x8a0a0a : 0x2a0000); e.mat.emissiveIntensity = 0.8; } else if ((e.type === 'charger' && e.chgS === 'dazed') || (e.type === 'ravager' && e.ravS === 'land')) { e.mat.emissive.setHex(Math.floor(e.t * 6) % 2 ? 0xc8a800 : 0x2a2200); e.mat.emissiveIntensity = 0.8; } else e.mat.emissive.setHex(0x000000); }
     // health bar faces the camera
-    if (e.hp < e.maxHp && e.type !== 'boss') { e.bar.visible = true; e.bar.quaternion.copy(e.root.quaternion).invert().multiply(camera.quaternion); const f = Math.max(0.001, e.hp / e.maxHp); e.barFg.scale.x = f; e.barFg.position.x = -(1 - f) * e.barW / 2; }
+    if (e.hp < e.maxHp && e.type !== 'boss') { e.bar.visible = true; e.bar.quaternion.copy(e.root.quaternion).invert().multiply(camera.quaternion); const f = Math.max(0.001, e.hp / e.maxHp); e.barFg.scale.x = f; e.barFg.position.x = -(1 - f) * e.barW / 2; barTint(e, (e.type === 'berserk' && e.enr) ? 1 : ((e.type === 'charger' && e.chgS === 'dazed') || (e.type === 'ravager' && e.ravS === 'land')) ? 2 : 0); }
     player.pos.copy(__sv); CUR.t = null;
   }
   const bb = $('bossbar');
@@ -4030,7 +4031,7 @@ function clientStep(dt) {
     if ((n.fl & 128) && !e.bro) makeBro(e, !!(n.fl & 256));
     if (e.type === 'stalker') { e.cloaked = !!(n.fl & 16); e.root.visible = e.cloaked ? Math.sin(performance.now() / 90) > 0.2 : true; }
     if (n.fl & 1024) { e.mat.emissive.setHex(Math.sin(performance.now() / 55) > 0 ? 0x2a7a9a : 0x000000); e.mat.emissiveIntensity = 1; } else if (n.fl & 1) { e.mat.emissive.setHex(0xffffff); e.mat.emissiveIntensity = 0.8; } else if (n.fl & 2048) { e.mat.emissive.setHex(Math.floor(performance.now() / 100) % 2 ? 0x8a0a0a : 0x2a0000); e.mat.emissiveIntensity = 0.8; } else if (n.fl & 4096) { e.mat.emissive.setHex(Math.floor(performance.now() / 170) % 2 ? 0xc8a800 : 0x2a2200); e.mat.emissiveIntensity = 0.8; } else e.mat.emissive.setHex(0x000000);
-    if (e.hp < e.maxHp && e.type !== 'boss') { e.bar.visible = true; e.bar.quaternion.copy(e.root.quaternion).invert().multiply(camera.quaternion); const f = Math.max(0.001, e.hp / e.maxHp); e.barFg.scale.x = f; e.barFg.position.x = -(1 - f) * e.barW / 2; }
+    if (e.hp < e.maxHp && e.type !== 'boss') { e.bar.visible = true; e.bar.quaternion.copy(e.root.quaternion).invert().multiply(camera.quaternion); const f = Math.max(0.001, e.hp / e.maxHp); e.barFg.scale.x = f; e.barFg.position.x = -(1 - f) * e.barW / 2; barTint(e, (n.fl & 2048) ? 1 : (n.fl & 4096) ? 2 : 0); }
   }
   const bb = $('bossbar');
   if (boss) { bb.style.display = 'block'; $('bossName').textContent = bossTitle(state.wave) + '  ' + Math.ceil(boss.hp / boss.maxHp * 100) + '%' + (boss.chanT ? ' - FINAL STAND' : boss.phase2 ? ' - BREACH' : boss.enraged ? ' - ENRAGED' : ''); bb.querySelector('.bar i').style.width = Math.max(0, boss.hp / boss.maxHp * 100) + '%'; } else bb.style.display = 'none';
