@@ -323,3 +323,20 @@ body.menuopen #fsBtn[id]{right:max(8px,env(safe-area-inset-right))}
 `;
   document.head.appendChild(st);
 }
+
+// ---- v12e55: HUD touch targets never below 44px (centres stay put), safe-area aware corners ----
+{
+  const st = document.createElement('style'); st.id = 'hudMin';
+  st.textContent = `
+html body.touch #btnRel[id],html body.touch #btnZoom[id],html body.touch #btnSwap[id]{width:max(44px,calc(var(--u)*50px))!important;height:max(44px,calc(var(--u)*50px))!important;margin:calc((max(44px,var(--u)*50px) - var(--u)*50px)/-2)!important}
+html body.touch #btnJump[id]{width:max(46px,calc(var(--u)*54px))!important;height:max(46px,calc(var(--u)*54px))!important}
+html body.touch #btnPing[id],html body.touch #btnLight[id]{width:max(44px,calc(var(--u)*38px))!important;height:max(44px,calc(var(--u)*38px))!important}
+html body.touch #camBtn[id],html body.touch #menuBtn[id]{width:44px!important;height:44px!important}
+html body.touch #menuBtn[id]{left:max(14px,env(safe-area-inset-left))}
+html body.touch #camBtn[id]{right:max(14px,env(safe-area-inset-right))!important}
+html body.touch #btnFire[id]{margin-right:env(safe-area-inset-right)}
+html body.touch #joy[id]{margin-left:env(safe-area-inset-left)}
+@media (orientation:landscape){html body.touch #btnPing[id]{left:calc(var(--u)*146px + 4px)!important}html body.touch #btnLight[id]{left:calc(var(--u)*146px + 4px)!important;bottom:calc(var(--bp) + 84px + var(--u)*8px + 52px)!important}}
+`;
+  document.head.appendChild(st);
+}
