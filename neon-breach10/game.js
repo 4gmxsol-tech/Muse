@@ -289,7 +289,7 @@ const MAPS = {
     walls: [[-34, 0, 1.4, 10, 2.8], [34, 0, 1.4, 10, 2.8], [0, -36, 10, 1.4, 2.8], [0, 36, 10, 1.4, 2.8]], pillars: [[-44, -44, 7], [44, 44, 7], [-44, 44, 7], [44, -44, 7]],
     bags: [[-30, -30, 5, 0.3], [30, 30, 5, 0.3]], lamps: [[-48, -48], [48, -48], [-48, 48], [48, 48]], barrels: [[-6, 18], [6, -18], [-18, 6], [18, -6]], pits: [] },
 
-  colonnade: { name: 'Colonnade', desc: 'A marble hall packed with 30 tall columns in three rings. No hazards, just cover: columns block bullets, so you can hide, peek and flank. Enemies funnel between the columns.', R: 48, stars: true, floorBase: '#cfc8b8', floorTint: [1.2, 1.15, 1.0], wallTint: [1.0, 0.95, 1.3], cloudRGB: '24,14,44', cloudLit: '255,226,120', fog: [0x1a1428, 30, 160], sky: [[0, '#0a0818'], [0.42, '#1c1440'], [0.62, '#8fb0d8'], [0.74, '#ffd0a0'], [0.78, '#181224'], [1, '#080610']], sunXY: [540, 330], sunRGB: '255,230,120', hemi: [0xb8a0e8, 0x14101e, 0.9], sunL: [0xffe890, 1.8, [-30, 40, -26]], lamp: 0xffe070, neon: [0xffe2a0, 0xffc860, 0xffe2a0, 0xffc860], dustCol: 0xffe8a0, dustSize: 0.08,
+  colonnade: { name: 'Colonnade', desc: 'A marble hall packed with 30 tall columns in three rings. No hazards, just cover: columns block bullets, so you can hide, peek and flank. Enemies funnel between the columns.', R: 48, stars: true, floorBase: '#8a7f6a', floorTint: [1.2, 1.15, 1.0], wallTint: [1.0, 0.95, 1.3], cloudRGB: '24,14,44', cloudLit: '255,226,120', fog: [0x1a1428, 30, 160], sky: [[0, '#0a0818'], [0.42, '#1c1440'], [0.62, '#8fb0d8'], [0.74, '#ffd0a0'], [0.78, '#181224'], [1, '#080610']], sunXY: [540, 330], sunRGB: '255,230,120', hemi: [0xb8a0e8, 0x14101e, 0.9], sunL: [0xffe890, 1.8, [-30, 40, -26]], lamp: 0xffe070, neon: [0xffe2a0, 0xffc860, 0xffe2a0, 0xffc860], dustCol: 0xffe8a0, dustSize: 0.08,
     crates: [[0, 0, 2.4], [-6, 6, 1.8], [6, -6, 1.8]],
     walls: [], pillars: [[12, 0, 9], [6, 10, 9], [-6, 10, 9], [-12, 0, 9], [-6, -10, 9], [6, -10, 9], [22, 4, 9], [15, 16, 9], [3, 22, 9], [-11, 19, 9], [-20, 9, 9], [-22, -4, 9], [-15, -16, 9], [-3, -22, 9], [11, -19, 9], [20, -9, 9], [33, 0, 9], [30, 14, 9], [21, 26, 9], [7, 32, 9], [-7, 32, 9], [-21, 26, 9], [-30, 14, 9], [-33, 0, 9], [-30, -14, 9], [-21, -26, 9], [-7, -32, 9], [7, -32, 9], [21, -26, 9], [30, -14, 9]],
     bags: [], lamps: [[-30, -30], [30, -30], [-30, 30], [30, 30]], barrels: [[-16, 0], [16, 0]], pits: [] },
@@ -1758,7 +1758,13 @@ function findCover(e) {
 }
 function stepToward(e, tx, tz, spd, dt) {
   const p = e.root.position, dx = tx - p.x, dz = tz - p.z, d = Math.hypot(dx, dz);
-  if (d > 0.05) { const k = Math.min(1, spd * dt / d); p.x += dx * k; p.z += dz * k; collide(p, e.radius, 0); }
+  if (d > 0.05) {
+    const k = Math.min(1, spd * dt / d), bx = p.x, bz = p.z; p.x += dx * k; p.z += dz * k;
+    if (e._sdT > 0) { e._sdT -= dt; p.x += (-dz / d) * e._sd * spd * dt; p.z += (dx / d) * e._sd * spd * dt; }
+    collide(p, e.radius, 0);
+    // unstick: if a column or crate eats most of the step for a moment, sidestep around it
+    if (d > 3 && Math.hypot(p.x - bx, p.z - bz) < spd * dt * 0.3) { e._stk = (e._stk || 0) + dt; if (e._stk > 0.35 && !(e._sdT > 0)) { e._sd = Math.random() < 0.5 ? 1 : -1; e._sdT = 0.9; e._stk = 0; } } else e._stk = 0;
+  }
   return d;
 }
 function separate(e) {
