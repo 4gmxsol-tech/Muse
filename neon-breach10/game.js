@@ -1374,6 +1374,7 @@ const TYPES = {
   bulwark: { s: 1.35, body: 0x2a4a6a, visor: 0x5ad8ff, hp: 130, hpw: 11, speed: 2.0, ranged: true, coin: 22, score: 260, label: 'Bulwark' },
   charger: { s: 1.15, body: 0x5a2a1a, visor: 0xff5a2a, hp: 120, hpw: 7, speed: 3.2, ranged: false, coin: 22, score: 300, label: 'Charger' },
   ravager: { s: 1.2, body: 0x4a1a5c, visor: 0xff4ad0, hp: 140, hpw: 9, speed: 3.5, ranged: false, coin: 18, score: 220, label: 'Ravager' },
+  shifter: { s: 0.95, body: 0x3a2a6a, visor: 0xc080ff, hp: 85, hpw: 8, speed: 3.0, ranged: true, coin: 20, score: 260, label: 'Shifter' },
   mender: { s: 1.0, body: 0x2a5c4a, visor: 0x7dff9a, hp: 65, hpw: 5, speed: 2.6, ranged: false, coin: 16, score: 220, label: 'Mender' },
   boss: { s: 2.4, body: 0x3a1f5c, visor: 0xff2bd6, hp: 1500, hpw: 0, speed: 2.3, ranged: true, coin: 300, score: 2500, label: 'Boss' }
 };
@@ -1385,7 +1386,7 @@ try {
   const gltf = await new GLTFLoader().loadAsync('./models/RobotExpressive.glb');
   const bb = new THREE.Box3().setFromObject(gltf.scene); ROBOT = { scene: gltf.scene, clips: gltf.animations, h: bb.max.y - bb.min.y, minY: bb.min.y };
 } catch (err) { console.warn('robot model failed, using blocky fallback', err); }
-const ROBOT_TINT = { p0: 0x4fd1ff, p1: 0xffd23f, p2: 0x7cff6b, p3: 0xff7ad9, p4: 0xff8a3d, p5: 0xa98bff, p6: 0xf2f2f2, p7: 0x3dffd0, grunt: 0x6f94ff, scout: 0x6bff8a, heavy: 0xff7a6a, boss: 0xc27bff, bomber: 0xff6a2a, sentinel: 0x40d0ff, guardian: 0xd8c040, stalker: 0xc05aff, splitter: 0x8cff4a, weaver: 0xff6bd0, bulwark: 0x5aa8ff, mender: 0x6aff9a, charger: 0xff7a3a, ravager: 0xff4ad0 };
+const ROBOT_TINT = { p0: 0x4fd1ff, p1: 0xffd23f, p2: 0x7cff6b, p3: 0xff7ad9, p4: 0xff8a3d, p5: 0xa98bff, p6: 0xf2f2f2, p7: 0x3dffd0, grunt: 0x6f94ff, scout: 0x6bff8a, heavy: 0xff7a6a, boss: 0xc27bff, bomber: 0xff6a2a, sentinel: 0x40d0ff, guardian: 0xd8c040, stalker: 0xc05aff, splitter: 0x8cff4a, weaver: 0xff6bd0, bulwark: 0x5aa8ff, mender: 0x6aff9a, charger: 0xff7a3a, ravager: 0xff4ad0, shifter: 0xc080ff };
 function buildRobot(e, type, T, s) {
   const model = SkeletonUtils.clone(ROBOT.scene); const k = (2.05 * s) / ROBOT.h; model.scale.setScalar(k); model.position.y = -ROBOT.minY * k;
   const main = new THREE.MeshStandardMaterial({ color: ROBOT_TINT[type], roughness: 0.45, metalness: 0.5, emissive: 0x000000 });
@@ -1798,6 +1799,34 @@ function stepEnemies(dt) {
         if (healed) { floatText(p.clone().setY(2.2 * e.scale), 'MEND +' + healed * 30, ''); sfx('powerup', 0.35);
           const rr = new THREE.Mesh(ringGeo, new THREE.MeshBasicMaterial({ color: 0x6aff9a, transparent: true, opacity: 0.8, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide }));
           rr.rotation.x = -Math.PI / 2; rr.position.set(p.x, 0.12, p.z); rr.scale.setScalar(1.5); scene.add(rr); fx.push({ m: rr, v: new THREE.Vector3(), life: 0.5, grav: 0, still: true, fadeT: 0.5, s0: 1.5 }); }
+      }
+    } else if (e.type === 'shifter') {
+      // breach-touched skirmisher: keeps mid range, fires snapshots, blinks sideways or toward you
+      if (!state._shftW) { state._shftW = 1; say('SHIFTER', 1.4, 'It blinks through the breach - watch for the flicker'); }
+      const want = 10; let mx = 0, mz = 0;
+      if (dist > want) { mx = fxn; mz = fzn; } else if (dist < want - 3) { mx = -fxn * 0.7; mz = -fzn * 0.7; }
+      e.strafeT -= dt; if (e.strafeT < 0) { e.strafe = -e.strafe; e.strafeT = 0.8 + Math.random() * 0.8; }
+      mx += -fzn * 0.9 * e.strafe; mz += fxn * 0.9 * e.strafe;
+      const ml = Math.hypot(mx, mz); if (ml > 0.05) { p.x += (mx / ml) * e.speed * dt; p.z += (mz / ml) * e.speed * dt; collide(p, e.radius, 0); moving = true; }
+      e.shootT -= dt; if (e.shootT <= 0 && dist < 28) { enemyShoot(e, 0, 19, 0.07); e.shootT = 1.4 + Math.random() * 0.8; }
+      if (e.shiftT === undefined) e.shiftT = 2.5 + Math.random() * 1.5;
+      e.shiftT -= dt;
+      if (e.flash <= 0) e.mat.emissive.setHex(Math.floor(e.t * (e.shiftT < 0.5 ? 14 : 3)) % 2 ? 0x2a1a4a : 0x000000);
+      if (e.shiftT <= 0) {
+        e.shiftT = 3.5 + Math.random() * 1.5;
+        const toward = dist > 14 ? 1 : 0;
+        const ba = toward ? Math.atan2(fxn, fzn) + (Math.random() - 0.5) * 0.6 : Math.atan2(-fzn * e.strafe, fxn * e.strafe) + (Math.random() - 0.5) * 0.8;
+        const bd = toward ? Math.min(6.5, dist - 5) : 5;
+        const bx2 = p.x + Math.sin(ba) * bd, bz2 = p.z + Math.cos(ba) * bd;
+        let free = Math.hypot(bx2, bz2) <= R - 1.5;
+        if (free) for (const cl of colliders) { if (cl.maxX > bx2 - 0.4 && cl.minX < bx2 + 0.4 && cl.maxZ > bz2 - 0.4 && cl.minZ < bz2 + 0.4) { free = false; break; } }
+        if (bd > 1 && free) {
+          spark(p.clone().setY(1.2), 0xc080ff, 14, 5);
+          tracer(p.clone().setY(1.2), new THREE.Vector3(bx2, 1.2, bz2), 0xc080ff);
+          p.x = bx2; p.z = bz2;
+          spark(p.clone().setY(1.2), 0xc080ff, 18, 6);
+          sfx('shieldbreak', 0.35);
+        }
       }
     } else if (e.type === 'weaver') {
       // skirmisher: never stops, weaves side to side and fires snapshots on the move
@@ -2547,7 +2576,7 @@ function startWave() {
 function pickType(w) {
   if (WEV.ambush && rnd() < 0.5) return 'stalker';
   if (NET.mode === 'solo' && w >= 3 && rnd() < 0.12) return 'drone';
-  { const q = rnd(); if (w >= 3 && q >= 0.93) return 'splitter'; if (w >= 5 && q < 0.07) return 'stalker'; if (w >= 6 && q >= 0.07 && q < 0.14) return 'guardian'; if (w >= 4 && q >= 0.14 && q < 0.26) return 'sentinel'; if (w >= 2 && q < 0.26 + Math.min(0.1 + w * 0.015, 0.22) * 0.8 && q >= 0.26) return 'bomber'; if (w >= 4 && q >= 0.44 && q < 0.52) return 'weaver'; if (w >= 5 && q >= 0.52 && q < 0.6) return 'bulwark'; if (w >= 4 && q >= 0.6 && q < 0.67) return 'mender'; if (w >= 5 && q >= 0.67 && q < 0.74) return 'charger'; if (w >= 6 && q >= 0.79 && q < 0.86) return 'ravager'; }
+  { const q = rnd(); if (w >= 6 && q >= 0.86 && q < 0.93) return 'shifter'; if (w >= 3 && q >= 0.93) return 'splitter'; if (w >= 5 && q < 0.07) return 'stalker'; if (w >= 6 && q >= 0.07 && q < 0.14) return 'guardian'; if (w >= 4 && q >= 0.14 && q < 0.26) return 'sentinel'; if (w >= 2 && q < 0.26 + Math.min(0.1 + w * 0.015, 0.22) * 0.8 && q >= 0.26) return 'bomber'; if (w >= 4 && q >= 0.44 && q < 0.52) return 'weaver'; if (w >= 5 && q >= 0.52 && q < 0.6) return 'bulwark'; if (w >= 4 && q >= 0.6 && q < 0.67) return 'mender'; if (w >= 5 && q >= 0.67 && q < 0.74) return 'charger'; if (w >= 6 && q >= 0.79 && q < 0.86) return 'ravager'; }
   const r = rnd(); const heavyP = w >= 3 ? Math.min(0.12 + (w - 3) * 0.025, 0.28) : 0; const scoutP = Math.min(0.28 + w * 0.02, 0.42);
   if (r < heavyP) return 'heavy'; if (r < heavyP + scoutP) return 'scout'; return 'grunt';
 }
@@ -2996,7 +3025,7 @@ PADS.forEach((pd, i) => { pd.ring.material.opacity = 0.55 + Math.sin(t * 3 + i) 
 // =====================================================================
 // CO-OP MULTIPLAYER (WebRTC via PeerJS, host-authoritative)
 // =====================================================================
-const KINDS = ['health', 'armor', 'ammo', 'coin', 'rage', 'haste', 'orb', 'nuke', 'magnet', 'surge'], TYPE_NAMES = ['grunt', 'scout', 'heavy', 'boss', 'bomber', 'sentinel', 'guardian', 'drone', 'stalker', 'splitter', 'weaver', 'bulwark', 'mender', 'charger', 'ravager'], ANIMS = ['Idle', 'Walking', 'Running', 'Punch', 'Death'];
+const KINDS = ['health', 'armor', 'ammo', 'coin', 'rage', 'haste', 'orb', 'nuke', 'magnet', 'surge'], TYPE_NAMES = ['grunt', 'scout', 'heavy', 'boss', 'bomber', 'sentinel', 'guardian', 'drone', 'stalker', 'splitter', 'weaver', 'bulwark', 'mender', 'charger', 'ravager', 'shifter'], ANIMS = ['Idle', 'Walking', 'Running', 'Punch', 'Death'];
 const r2 = (v) => Math.round(v * 100) / 100;
 function netSend(m) { if (NET.hostConn && NET.hostConn.open) { try { NET.hostConn.send(m); } catch (e) {} } }
 function netBroadcast(m) { if (NET.mode !== 'host') return; for (const c of NET.conns.values()) if (c.open) { try { c.send(m); } catch (e) {} } }
