@@ -3857,7 +3857,7 @@ function pickTarget(ref) {
 function hurtT(n, src) { if (!CUR.t || CUR.t.local) hurt(n, src); else if (CUR.t.core) hurtCore(n, src); else if (CUR.t.bot) hurtBot(CUR.t.bot, n); else netTo(CUR.t.pid, { t: 'hurt', n, x: src.x, z: src.z }); }
 function tgtEye() { return (CUR.t && !CUR.t.local) ? CUR.t.pos.clone() : camera.position.clone(); }
 function hostSnapshot() {
-  const en = enemies.filter((e) => e.id != null).map((e) => [e.id, TYPE_NAMES.indexOf(e.type), r2(e.root.position.x), r2(e.root.position.z), r2(e.root.rotation.y), e.anim ? Math.max(0, ANIMS.indexOf(e.anim.cur)) : 0, Math.max(0, r2(e.hp / e.maxHp)), e.dead ? 1 : 0, (e.flash > 0 ? 1 : 0) | (e.anim && e.anim.flashT > 0 ? 2 : 0) | (e.shield > 0 && !(e.empSup > 0) ? 4 : 0) | (e.aiming ? 8 : 0) | (e.cloaked ? 16 : 0) | (e.elite ? 32 : 0) | (e.lurker ? 64 : 0) | (e.bro ? 128 : 0) | (e.bigBro ? 256 : 0) | (e.plate > 0 && !(e.empSup > 0) ? 512 : 0) | (e.stunT > 0 ? 1024 : 0) | (e.type === 'berserk' && e.enr ? 2048 : 0) | ((e.type === 'charger' && e.chgS === 'dazed') || (e.type === 'ravager' && e.ravS === 'land') ? 4096 : 0), r2(e.root.position.y)]);
+  const en = enemies.filter((e) => e.id != null).map((e) => [e.id, TYPE_NAMES.indexOf(e.type), r2(e.root.position.x), r2(e.root.position.z), r2(e.root.rotation.y), e.anim ? Math.max(0, ANIMS.indexOf(e.anim.cur)) : 0, Math.max(0, r2(e.hp / e.maxHp)), e.dead ? 1 : 0, (e.flash > 0 ? 1 : 0) | (e.anim && e.anim.flashT > 0 ? 2 : 0) | (e.shield > 0 && !(e.empSup > 0) ? 4 : 0) | (e.aiming ? 8 : 0) | (e.cloaked ? 16 : 0) | (e.elite ? 32 : 0) | (e.lurker ? 64 : 0) | (e.bro ? 128 : 0) | (e.bigBro ? 256 : 0) | (e.plate > 0 && !(e.empSup > 0) ? 512 : 0) | (e.stunT > 0 ? 1024 : 0) | (e.type === 'berserk' && e.enr ? 2048 : 0) | ((e.type === 'charger' && e.chgS === 'dazed') || (e.type === 'ravager' && e.ravS === 'land') ? 4096 : 0) | (e.sig === 5 && e.type === 'boss' ? 16384 : 0) | (e.gpT > 0 ? 8192 : 0), r2(e.root.position.y)]);
   const bo = bolts.map((b) => [b.id, r2(b.m.position.x), r2(b.m.position.y), r2(b.m.position.z), r2(b.v.x), r2(b.v.y), r2(b.v.z), b.k || 0]);
   const pk = pickups.map((p) => [p.id, KINDS.indexOf(p.kind), r2(p.m.position.x), r2(p.m.position.z), Math.round(p.life), p.val]);
   const mv = Math.hypot(player.vel.x, player.vel.z) > 0.5 ? 1 : 0;
@@ -4052,6 +4052,16 @@ function clientStep(dt) {
     }
     if (e.shieldMesh) { e.shieldMesh.visible = !!(n.fl & 4); e.shieldMesh.material.opacity = 0.2 + Math.sin(performance.now() / 250) * 0.04; } if (e.plateMesh) e.plateMesh.visible = !!(n.fl & 512);
     if (e.type === 'sentinel') updateLaser(e, !!(n.fl & 8), tgtEye());
+    if (e.type === 'boss' && (n.fl & 16384)) {
+      if (!e.orbs) { const _og = new THREE.BoxGeometry(0.5, 0.5, 0.5), _om = new THREE.MeshBasicMaterial({ color: 0xc070ff, fog: false }); e.orbs = []; for (let _oi = 0; _oi < 6; _oi++) { const _o = new THREE.Mesh(_og, _om); e.root.add(_o); e.orbs.push(_o); } }
+      const _tt = performance.now() / 1000, _gp = !!(n.fl & 8192); e.orbA = (e.orbA || 0) + dt * (_gp ? 5 : 1.6);
+      for (let _oi = 0; _oi < 6; _oi++) { const _oa = e.orbA + _oi * 1.0472, _or = _gp ? 2.0 : 2.8; e.orbs[_oi].position.set(Math.cos(_oa) * _or, 2.1 + Math.sin(_tt * 2 + _oi) * 0.3, Math.sin(_oa) * _or); e.orbs[_oi].rotation.set(_tt * 2, _tt * 3, 0); }
+      if (_gp) {
+        if (!e.gpRing) { const _gr = new THREE.Mesh(new THREE.RingGeometry(5.6, 6, 40), new THREE.MeshBasicMaterial({ color: 0xc070ff, transparent: true, opacity: 0.85, side: THREE.DoubleSide, blending: THREE.AdditiveBlending, depthWrite: false, fog: false })); _gr.rotation.x = -Math.PI / 2; _gr.position.y = 0.07; e.root.add(_gr); e.gpRing = _gr; e.gpC = 1.8; say('GRAVITY PULL', 1.1, 'It drags you in. Break away or sprint out!'); sfx('lock', 0.7); }
+        e.gpC = Math.max(0, e.gpC - dt); e.gpRing.material.opacity = 0.4 + 0.5 * Math.abs(Math.sin(_tt * 14)); e.gpRing.scale.setScalar(Math.max(0.3, 0.3 + e.gpC / 1.8 * 1.5));
+        if (e.gpC < 1.2 && state.alive && !state.down) { const _px = e.root.position.x - player.pos.x, _pz = e.root.position.z - player.pos.z, _pl = Math.hypot(_px, _pz); if (_pl > 4 && _pl < 40) { player.vel.x += _px / _pl * 45 * dt; player.vel.z += _pz / _pl * 45 * dt; } }
+      } else if (e.gpRing) { e.root.remove(e.gpRing); e.gpRing.material.dispose(); e.gpRing = null; }
+    }
     if ((n.fl & 32) && !e.elite) makeElite(e);
     if ((n.fl & 64) && !e.lurker) makeLurk(e);
     if ((n.fl & 128) && !e.bro) makeBro(e, !!(n.fl & 256));
