@@ -611,11 +611,13 @@ const wallMat = new THREE.MeshStandardMaterial({ map: wallTex, roughness: 0.85, 
 const wallH = 8;
 addBox(0, -R - 1, R * 2 + 4, 2, wallH, wallMat); addBox(0, R + 1, R * 2 + 4, 2, wallH, wallMat);
 addBox(-R - 1, 0, 2, R * 2, wallH, wallMat); addBox(R + 1, 0, 2, R * 2, wallH, wallMat);
-// wall-top neon strips (identity)
-const neon = TH.neon;
-[[0, -R, R * 2, 0.18], [0, R, R * 2, 0.18]].forEach(([x, z, w, d], i) => {
-  const m = new THREE.Mesh(new THREE.BoxGeometry(w, 0.18, d), new THREE.MeshBasicMaterial({ color: neon[i] })); m.position.set(x, wallH - 0.4, z > 0 ? z - 0.15 : z + 0.15); scene.add(m);
+// wall-top neon strips (identity), all four walls, gently pulsing
+const neon = TH.neon; const neonStrips = [];
+[[0, -R, R * 2, 0.18, 0], [0, R, R * 2, 0.18, 1], [-R, 0, 0.18, R * 2, 2], [R, 0, 0.18, R * 2, 3]].forEach(([x, z, w, d, i]) => {
+  const m = new THREE.Mesh(new THREE.BoxGeometry(w, 0.18, d), new THREE.MeshBasicMaterial({ color: neon[i % neon.length], transparent: true, opacity: 0.9 })); m.position.set(x > 0 ? x - 0.15 : x < 0 ? x + 0.15 : x, wallH - 0.4, z > 0 ? z - 0.15 : z < 0 ? z + 0.15 : z); scene.add(m); neonStrips.push(m);
 });
+{ const ring = new THREE.Mesh(new THREE.RingGeometry(2.6, 3.0, 48), new THREE.MeshBasicMaterial({ color: neon[0], transparent: true, opacity: 0.4, side: THREE.DoubleSide, blending: THREE.AdditiveBlending, depthWrite: false, fog: false })); ring.rotation.x = -Math.PI / 2; ring.position.y = 0.07; scene.add(ring); neonStrips.push(ring); }
+setInterval(() => { const t = performance.now() / 900, k = neonStrips.length; for (let i = 0; i < k; i++) neonStrips[i].material.opacity = 0.62 + 0.3 * (0.5 + 0.5 * Math.sin(t + i * 1.7)); }, 90);
 const crateMat = new THREE.MeshStandardMaterial({ map: crateTex, roughness: 0.9 });
 const metalMat = new THREE.MeshStandardMaterial({ map: metalTex, roughness: 0.45, metalness: 0.7 });
 const contMat = new THREE.MeshStandardMaterial({ map: containerTex, roughness: 0.7, metalness: 0.35 });
