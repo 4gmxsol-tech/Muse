@@ -3293,7 +3293,7 @@ function stepWeapon(dt) {
 let hudT = 0;
 function frame() {
   fpsN++;
-  requestAnimationFrame(frame); let dt = Math.min(0.05, clock.getDelta()); if (state.slowT > 0 && NET.mode === 'solo') { state.slowT -= dt; dt *= 0.3; } t += dt;
+  requestAnimationFrame(frame); if (window.__fpsCap || state.phase !== 'play') { const _n = performance.now(), _c = window.__fpsCap || (IS_TOUCH ? 30 : 60); if (_n - (window.__lastF || 0) < 1000 / _c - 3) return; window.__lastF = _n; } let dt = Math.min(0.05, clock.getDelta()); if (state.slowT > 0 && NET.mode === 'solo') { state.slowT -= dt; dt *= 0.3; } t += dt;
   if (state.alive) {
     state.time += dt; recSample(); stepGhost(dt); classTick(dt); if (((state.time * 1) | 0) !== state._ach) { state._ach = (state.time * 1) | 0; checkAch(); chLive(); } stepPlayer(dt); if (state.rageT > 0) state.rageT -= dt; if (state.hasteT > 0) state.hasteT -= dt; if (state.anchorT > 0) state.anchorT -= dt;
     const firing = mouseDown || tc.fire;
