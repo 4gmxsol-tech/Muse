@@ -4019,21 +4019,21 @@ function tryPeerJoin(code, cfg, timeoutMs) {
     });
   });
 }
-function tryRelayJoin(code, timeoutMs) {
+function tryRelayJoin(code, timeoutMs, abort) {
   return new Promise(async (resolve) => {
     const cid = 'c' + Math.random().toString(36).slice(2, 9);
     let got = false, mq = null, done = false, last = performance.now();
     const c = new RConn((m) => { if (mq) mq.publish('nb7/' + code + '/h', JSON.stringify({ c: cid, m })); });
     c.on('close', onNetClose);
     const fin = (v) => { if (done) return; done = true; clearTimeout(to); clearInterval(hiv); if (!v) { c.open = false; try { for (const o of live) o.close(); } catch (e) {} } resolve(v); };
-    const live = await relayConnectAll(code, 'nbc', 'nb7/' + code + '/c/' + cid, (m, t, p) => { let d; try { d = JSON.parse(p); } catch (e) { return; } last = performance.now(); if (d.t === 'pong') return; if (c.open) { if (d.t === 'wel') { got = true; fin(c); } clientMsg(d); } });
+    const live = await relayConnectAll(code, 'nbc', 'nb7/' + code + '/c/' + cid, (m, t, p) => { let d; try { d = JSON.parse(p); } catch (e) { return; } last = performance.now(); if (d.t === 'pong') { if (got && NET.started) { const rtt = performance.now() - _pingT; nbReconShow(rtt > 2000, rtt > 2000 ? 'Weak connection - the game may lag' : undefined); } return; } if (c.open) { if (d.t === 'wel') { got = true; if (abort && abort.aborted) { fin(null); return; } fin(c); } clientMsg(d); } });
     if (done) return;
     if (!live.length) return fin(null);
     mq = live[0];
     const arm = (m) => { m.onclose = () => { const i = live.indexOf(m); if (i >= 0) live.splice(i, 1); if (m === mq) { const nx = live.find((x) => x.ready); if (nx) { mq = nx; try { toast('Switched to a backup relay server'); } catch (e) {} } else if (c.open) { c.open = false; c.emit('close'); } } }; };
     for (const o of live) arm(o);
     const hiv = setInterval(() => { if (!got && c.open) c.send({ t: 'hi', name: NET.name, cls: settings.cls, col: colHex(settings.col), tk: NET.token }); }, 1500);
-    const pg = setInterval(() => { if (!c.open) { clearInterval(pg); return; } if (got) { c.send({ t: 'ping' }); if (performance.now() - last > 45000) { c.open = false; clearInterval(pg); c.emit('close'); } } }, 4000);
+    const pg = setInterval(() => { if (!c.open) { clearInterval(pg); return; } if (got) { _pingT = performance.now(); c.send({ t: 'ping' }); const sil = performance.now() - last; if (sil > 12000 && live.length > 1) { const nx = live.find((x) => x !== mq && x.ready); if (nx) { mq = nx; last = performance.now(); try { toast('Switched to a backup relay server'); } catch (e) {} } } else if (sil > 20000) { c.open = false; clearInterval(pg); c.emit('close'); } } }, 4000);
     const to = setTimeout(() => fin(null), timeoutMs);
     c.send({ t: 'hi', name: NET.name, cls: settings.cls, col: colHex(settings.col), tk: NET.token });
   });
@@ -4042,23 +4042,34 @@ async function joinChain(code, silent) {
   let stages = [{ id: 'direct', cfg: ICE }];
   for (const t of TURNS) stages.push({ id: t.id, cfg: { iceServers: ICE.iceServers.concat(t.ice) } });
   let lastVia = ''; try { lastVia = sessionStorage.getItem('nbvia:' + code) || ''; } catch (e) {}
+  const saveVia = (v) => { try { sessionStorage.setItem('nbvia:' + code, v); } catch (e) {} };
   if (lastVia === 'relay') {
     if (!silent) mpStatus('Reconnecting through the relay... (room ' + code + ')'); netUi();
-    const rc0 = await tryRelayJoin(code, 8000); if (rc0) { NET.via = 'relay'; return rc0; }
+    const rc0 = await tryRelayJoin(code, 8000); if (rc0) { NET.via = 'relay'; saveVia('relay'); return rc0; }
+    if (NET.diag[NET.diag.length - 1] !== 'relay: unreachable') NET.diag.push('relay: unreachable');
   } else if (lastVia) { const i = stages.findIndex((x) => x.id === lastVia); if (i > 0) stages = [stages[i]].concat(stages.slice(0, i), stages.slice(i + 1)); }
-  for (const s of stages) {
+  const s0 = stages[0];
+  if (!silent) mpStatus('Trying ' + s0.id + '... (room ' + code + ')'); netUi();
+  try { const c = await tryPeerJoin(code, s0.cfg, 5000); NET.via = s0.id; saveVia(s0.id); return c; }
+  catch (e) { const d = s0.id + ': ' + e; if (NET.diag[NET.diag.length - 1] !== d) NET.diag.push(d); }
+  // race: relay starts now and competes with the remaining TURN stages
+  const abort = { aborted: false }; let relayDone = null;
+  const relayP = tryRelayJoin(code, 40000, abort).then((rc) => { relayDone = rc || false; return rc; });
+  for (let i = 1; i < stages.length; i++) {
+    if (relayDone !== null) break;
+    const s = stages[i];
     if (!silent) mpStatus('Trying ' + s.id + '... (room ' + code + ')'); netUi();
-    try { const c = await tryPeerJoin(code, s.cfg, 5000); NET.via = s.id; try { sessionStorage.setItem('nbvia:' + code, s.id); } catch (e) {} return c; }
+    try { const c = await tryPeerJoin(code, s.cfg, 5000); abort.aborted = true; NET.via = s.id; saveVia(s.id); return c; }
     catch (e) { const d = s.id + ': ' + e; if (NET.diag[NET.diag.length - 1] !== d) NET.diag.push(d); }
   }
   if (!silent) mpStatus('Trying relay servers... (room ' + code + ')');
-  const rc = await tryRelayJoin(code, 10000);
-  if (rc) { NET.via = 'relay'; try { sessionStorage.setItem('nbvia:' + code, 'relay'); } catch (e) {} return rc; }
+  const rc = await relayP;
+  if (rc) { NET.via = 'relay'; saveVia('relay'); return rc; }
   if (NET.diag[NET.diag.length - 1] !== 'relay: unreachable') NET.diag.push('relay: unreachable');
   return null;
 }
-let _nbRecon = null;
-function nbReconShow(on) { if (!_nbRecon) { _nbRecon = document.createElement('div'); _nbRecon.id = 'nbRecon'; _nbRecon.style.cssText = 'position:fixed;top:10px;left:50%;transform:translateX(-50%);z-index:9998;background:rgba(10,14,30,.92);border:1px solid #ffb25a;color:#ffd9a0;padding:8px 16px;border-radius:12px;font:600 14px system-ui;pointer-events:none;display:none'; _nbRecon.textContent = 'Connection dropped - reconnecting, stay on this screen'; document.body.appendChild(_nbRecon); } _nbRecon.style.display = on ? 'block' : 'none'; }
+let _nbRecon = null, _pingT = 0;
+function nbReconShow(on, txt) { if (!_nbRecon) { _nbRecon = document.createElement('div'); _nbRecon.id = 'nbRecon'; _nbRecon.style.cssText = 'position:fixed;top:10px;left:50%;transform:translateX(-50%);z-index:9998;background:rgba(10,14,30,.92);border:1px solid #ffb25a;color:#ffd9a0;padding:8px 16px;border-radius:12px;font:600 14px system-ui;pointer-events:none;display:none'; _nbRecon.textContent = txt || 'Connection dropped - reconnecting, stay on this screen'; document.body.appendChild(_nbRecon); } _nbRecon.style.display = on ? 'block' : 'none'; }
 function finishOk(c, how) {
   nbReconShow(false);
   NET.mode = 'client'; if (c._peer) NET.peer = c._peer; NET.hostConn = c; NET.joining = false; NET.via = how; NET.reconn = 0; netUi();
