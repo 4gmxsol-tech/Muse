@@ -7,11 +7,16 @@
     { id: 'lime', n: 'Toxic Lime', lv: 5, c: 0x4a7a22, e: 0x9aff3a },
     { id: 'gold', n: 'Royal Gold', lv: 7, c: 0xb08a22, e: 0xffd23f },
     { id: 'crim', n: 'Crimson', lv: 9, c: 0x7a1a1a, e: 0xff3a3a },
-    { id: 'void', n: 'Void', lv: 12, c: 0x2a1a4a, e: 0xb05aff }
+    { id: 'void', n: 'Void', lv: 12, c: 0x2a1a4a, e: 0xb05aff },
+    { id: 'ice', n: 'Frostbite', lv: 1, ms: 3, c: 0x6a9ab8, e: 0xbfeaff },
+    { id: 'ember', n: 'Ember Forged', lv: 1, ms: 6, c: 0x8a3a10, e: 0xff7a1a },
+    { id: 'prism', n: 'Legend Prism', lv: 1, ms: 12, c: 0x5a3a8a, e: 0xff5ae8 }
   ];
   const KEY = 'nb10skin';
+  const stars = () => (window.__nbStars ? window.__nbStars() : 0);
+  const okS = (s) => s.lv <= lvl() && (!s.ms || stars() >= s.ms);
   const lvl = () => (window.__nbLevel ? window.__nbLevel().l : 1);
-  const cur = () => { let id = 'std'; try { id = localStorage.getItem(KEY) || 'std'; } catch (e) {} const s = SK.find((k) => k.id === id) || SK[0]; return s.lv <= lvl() ? s : SK[0]; };
+  const cur = () => { let id = 'std'; try { id = localStorage.getItem(KEY) || 'std'; } catch (e) {} const s = SK.find((k) => k.id === id) || SK[0]; return okS(s) ? s : SK[0]; };
   const apply = () => {
     const G = window.__game; if (!G || !G.weapons) return;
     const s = cur();
@@ -37,11 +42,11 @@
     sel.appendChild(c);
     let idx = SK.indexOf(cur());
     const hex = (n) => '#' + n.toString(16).padStart(6, '0');
-    const draw = () => { const s = SK[idx], ok = s.lv <= lvl(); c.classList.toggle('lock', !ok); c.querySelector('b').textContent = s.n; c.querySelector('em').textContent = ok ? (cur() === s ? 'EQUIPPED' : 'TAP TO EQUIP') : 'UNLOCKS AT LEVEL ' + s.lv; c.querySelector('.th').style.background = s.c ? 'linear-gradient(135deg,' + hex(s.c) + ',' + hex(s.e) + ')' : 'linear-gradient(135deg,#4a5060,#7d879b)'; };
+    const draw = () => { const s = SK[idx], ok = s.lv <= lvl(); c.classList.toggle('lock', !ok); c.querySelector('b').textContent = s.n; c.querySelector('em').textContent = ok ? (cur() === s ? 'EQUIPPED' : 'TAP TO EQUIP') : (s.ms ? 'NEEDS ' + s.ms + ' MASTERY STARS (' + stars() + ')' : 'UNLOCKS AT LEVEL ' + s.lv); c.querySelector('.th').style.background = s.c ? 'linear-gradient(135deg,' + hex(s.c) + ',' + hex(s.e) + ')' : 'linear-gradient(135deg,#4a5060,#7d879b)'; };
     c.addEventListener('click', (e) => {
       const b = e.target.closest('button[data-d]');
-      if (b) { idx = (idx + Number(b.dataset.d) + SK.length) % SK.length; const s = SK[idx]; if (s.lv <= lvl()) { try { localStorage.setItem(KEY, s.id); } catch (er) {} apply(); } draw(); }
-      else { const s = SK[idx]; if (s.lv <= lvl()) { try { localStorage.setItem(KEY, s.id); } catch (er) {} apply(); draw(); } }
+      if (b) { idx = (idx + Number(b.dataset.d) + SK.length) % SK.length; const s = SK[idx]; if (okS(s)) { try { localStorage.setItem(KEY, s.id); } catch (er) {} apply(); } draw(); }
+      else { const s = SK[idx]; if (okS(s)) { try { localStorage.setItem(KEY, s.id); } catch (er) {} apply(); draw(); } }
     });
     window.__nbSkinDraw = () => { idx = SK.indexOf(cur()); draw(); };
     draw(); apply();

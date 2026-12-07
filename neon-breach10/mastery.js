@@ -32,4 +32,5 @@
   };
   setInterval(() => { wrap(); render(); }, 1000);
   window.__nbMast = m;
+  window.__nbStars = () => Object.keys(m).reduce((a, k) => a + lvl(m[k] || 0), 0);
 })();
