@@ -1775,10 +1775,10 @@ const _fw = new THREE.Vector3();
 const bolts = []; const boltGeo = new THREE.SphereGeometry(0.14, 8, 6); const boltMat = new THREE.MeshBasicMaterial({ color: 0xff8a3d }); const boltMatB = new THREE.MeshBasicMaterial({ color: 0xff4fd8 }); const boltMatC = new THREE.MeshBasicMaterial({ color: 0x40e8ff });
 const player = { pos: new THREE.Vector3(0, 1.7, TH.spawnZ || 22), vel: new THREE.Vector3(), yaw: 0, pitch: 0, onGround: true, bob: 0, stepT: 0, shake: 0, kick: 0, lookDX: 0, lookDY: 0 };
 camera.position.copy(player.pos);
-// ---------- v12e149: third-person camera (settings.cam: fp/near/far, set by camview.js) ----------
-const TPC = { av: null };
+// ---------- v12e151: third-person camera, rigged human soldier (settings.cam: fp/near/far, set by camview.js) ----------
+const TPC = { av: null, mixer: null, acts: null, spine: null, handR: null, last: 0, proc: null }; window.__tpc = TPC;
 const _tpcRay = new THREE.Raycaster(); const _tpcV = new THREE.Vector3(); const _tpcD = new THREE.Vector3();
-function makeTpcAvatar() {
+function makeProcAvatar() {
   const acc = new THREE.Color(colHex(settings.col));
   const cloth = new THREE.MeshStandardMaterial({ color: 0x6b7a52, roughness: 0.92, metalness: 0.03, emissive: 0x141a0e, emissiveIntensity: 0.9 });
   const vestM = new THREE.MeshStandardMaterial({ color: 0x4a553c, roughness: 0.85, metalness: 0.06, emissive: 0x0f130a, emissiveIntensity: 0.9 });
@@ -1822,6 +1822,52 @@ function makeTpcAvatar() {
   g.userData = { legL, legR, aim };
   return g;
 }
+function makeRifleProp() {
+  const gm = new THREE.MeshStandardMaterial({ color: 0x232830, roughness: 0.45, metalness: 0.6 });
+  const r = new THREE.Group();
+  const add = (geo, x, y, z) => { const m = new THREE.Mesh(geo, gm); m.position.set(x, y, z); r.add(m); return m; };
+  add(new THREE.BoxGeometry(0.05, 0.09, 0.4), 0, 0, 0);
+  add(new THREE.CylinderGeometry(0.014, 0.014, 0.24, 6), 0, 0.012, -0.3).rotation.x = Math.PI / 2;
+  add(new THREE.BoxGeometry(0.045, 0.13, 0.08), 0, -0.1, 0.04);
+  add(new THREE.BoxGeometry(0.045, 0.06, 0.18), 0, -0.01, 0.26);
+  return r;
+}
+function makeTpcAvatar() {
+  const g = new THREE.Group();
+  const fill = new THREE.PointLight(0xffe0b8, 0.5, 3.5, 1.6); fill.position.set(0.3, 2.1, 1.1); g.add(fill);
+  new GLTFLoader().load('assets/soldier.glb', (gt) => {
+    const rig = gt.scene;
+    rig.traverse(o => { if (o.isMesh || o.isSkinnedMesh) o.frustumCulled = false; });
+    const bb = new THREE.Box3().setFromObject(rig); const h = Math.max(0.5, bb.max.y - bb.min.y);
+    rig.scale.setScalar(1.78 / h);
+    rig.rotation.y = Math.PI;
+    g.add(rig);
+    TPC.mixer = new THREE.AnimationMixer(rig);
+    TPC.acts = {};
+    gt.animations.forEach(c => {
+      const a = TPC.mixer.clipAction(c); TPC.acts[c.name.toLowerCase()] = a;
+      if (/^(idle|walk|run)$/.test(c.name.toLowerCase())) { a.play(); a.setEffectiveWeight(c.name.toLowerCase() === 'idle' ? 1 : 0); }
+    });
+    rig.traverse(o => {
+      if (o.isBone) {
+        const n = o.name.toLowerCase();
+        if (!TPC.spine && n.indexOf('spine1') >= 0) TPC.spine = o;
+        if (!TPC.handR && n.indexOf('righthand') >= 0 && n.indexOf('index') < 0 && n.indexOf('thumb') < 0) TPC.handR = o;
+      }
+    });
+    if (TPC.handR) {
+      const rp = makeRifleProp();
+      const ws = new THREE.Vector3(); TPC.handR.getWorldScale(ws);
+      rp.scale.setScalar(1 / Math.max(1e-6, ws.x));
+      rp.rotation.set(-Math.PI / 2, 0, 0);
+      rp.position.set(9, 3, 0);
+      TPC.handR.add(rp);
+    }
+  }, undefined, () => {
+    const pa = makeProcAvatar(); g.add(pa); TPC.proc = pa.userData;
+  });
+  return g;
+}
 function thirdCam(mode) {
   if (!TPC.av) { TPC.av = makeTpcAvatar(); scene.add(TPC.av); }
   const tp = mode !== 'fp';
@@ -1843,10 +1889,21 @@ function thirdCam(mode) {
   camera.position.y = Math.max(0.5, Math.min(26, camera.position.y));
   TPC.av.position.set(px, player.pos.y - 1.7, pz);
   TPC.av.rotation.y = player.yaw;
-  const sp = Math.hypot(player.vel.x, player.vel.z), sw = Math.min(1, sp / 6);
-  TPC.av.userData.legL.rotation.x = Math.sin(player.bob * 2) * 0.7 * sw;
-  TPC.av.userData.legR.rotation.x = -Math.sin(player.bob * 2) * 0.7 * sw;
-  TPC.av.userData.aim.rotation.x = (player.pitch + player.kick) * 0.8;
+  const sp = Math.hypot(player.vel.x, player.vel.z);
+  if (TPC.mixer && TPC.acts) {
+    const now = performance.now(); const dt = Math.min(0.05, ((now - TPC.last) / 1000) || 0.016); TPC.last = now;
+    TPC.mixer.update(dt);
+    const rw = THREE.MathUtils.smoothstep(sp, 3.5, 6), ww = THREE.MathUtils.smoothstep(sp, 0.4, 2.5) * (1 - rw), iw = Math.max(0, 1 - ww - rw);
+    if (TPC.acts.idle) TPC.acts.idle.setEffectiveWeight(iw);
+    if (TPC.acts.walk) TPC.acts.walk.setEffectiveWeight(ww);
+    if (TPC.acts.run) TPC.acts.run.setEffectiveWeight(rw);
+    if (TPC.spine) TPC.spine.rotation.x += (player.pitch + player.kick) * 0.35;
+  } else if (TPC.proc) {
+    const sw = Math.min(1, sp / 6);
+    TPC.proc.legL.rotation.x = Math.sin(player.bob * 2) * 0.7 * sw;
+    TPC.proc.legR.rotation.x = -Math.sin(player.bob * 2) * 0.7 * sw;
+    TPC.proc.aim.rotation.x = (player.pitch + player.kick) * 0.8;
+  }
 }
 window.__tpcHide = () => { if (TPC.av) TPC.av.visible = false; weaponRoot.visible = true; };
 function updateLaser(e, on, to) {
