@@ -1,7 +1,7 @@
 // v12e111: clean HUD (less text). Default ON. Toggle on home screen or press H.
 (function () {
-  const KEY = 'nb10clean';
-  let on = true; try { const v = localStorage.getItem(KEY); if (v !== null) on = v === '1'; } catch (e) {}
+  const KEY = 'nb10clean2';
+  let on = false; try { const v = localStorage.getItem(KEY); if (v !== null) on = v === '1'; } catch (e) {}
   const css = document.createElement('style');
   css.textContent = `
 body.nbclean #hud .tr,body.nbclean #kfeed,body.nbclean #verTag,body.nbclean #hudGear,body.nbclean #hudSet,body.nbclean #sub,body.nbclean #dashI,body.nbclean #goalL,body.nbclean #goalP,body.nbclean #abCd,body.nbclean #toast{display:none!important}
