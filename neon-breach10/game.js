@@ -3851,7 +3851,8 @@ async function relayHostStart(code) {
   RELAY.relayOk = live.length > 0; return live.length;
 }
 let relayUi = { direct: '...', relay: '...' };
-function relayUiShow() { const el = $('mpStatus'); if (NET.mode === 'host' && $('lobby').style.display !== 'none') { el.textContent = 'Room ready. Share the link, then press START. Direct connection: ' + relayUi.direct + ' | Relay fallback: ' + relayUi.relay + '. Friends can also join later.'; } }
+function relayUiShow() { const el = $('mpStatus'); const rb = $('relayRetry'); if (NET.mode === 'host' && $('lobby').style.display !== 'none') { let t = 'Room ready. Share the link, then press START. Direct connection: ' + relayUi.direct + ' | Relay fallback: ' + relayUi.relay + '.'; if (relayUi.relay === 'unavailable') t += ' WARNING: the relay is down, so friends far away may not be able to join. Press RETRY INTERNET RELAY below.'; else t += ' Friends can also join later.'; el.textContent = t; if (rb) rb.style.display = relayUi.relay === 'unavailable' ? '' : 'none'; } else if (rb) rb.style.display = 'none'; }
+{ const rb = $('relayRetry'); if (rb) rb.addEventListener('click', () => { if (NET.mode !== 'host' || !NET.room) return; relayUi.relay = 'retrying...'; relayUiShow(); relayHostStart(NET.room).then((n) => { relayUi.relay = n ? 'ok (' + n + ' server' + (n > 1 ? 's' : '') + ')' : 'unavailable'; relayUiShow(); netUi(); }); }); }
 function hostCreate() {
   audioInit(); NET.name = myName(); mpStatus('Creating room...');
   const code = genCode(); let opened = false;
@@ -4024,12 +4025,13 @@ function tryRelayJoin(code, timeoutMs) {
     let got = false, mq = null, done = false, last = performance.now();
     const c = new RConn((m) => { if (mq) mq.publish('nb7/' + code + '/h', JSON.stringify({ c: cid, m })); });
     c.on('close', onNetClose);
-    const fin = (v) => { if (done) return; done = true; clearTimeout(to); clearInterval(hiv); if (!v) { c.open = false; try { mq && mq.close(); } catch (e) {} } resolve(v); };
+    const fin = (v) => { if (done) return; done = true; clearTimeout(to); clearInterval(hiv); if (!v) { c.open = false; try { for (const o of live) o.close(); } catch (e) {} } resolve(v); };
     const live = await relayConnectAll(code, 'nbc', 'nb7/' + code + '/c/' + cid, (m, t, p) => { let d; try { d = JSON.parse(p); } catch (e) { return; } last = performance.now(); if (d.t === 'pong') return; if (c.open) { if (d.t === 'wel') { got = true; fin(c); } clientMsg(d); } });
     if (done) return;
     if (!live.length) return fin(null);
-    mq = live[0]; for (const o of live.slice(1)) o.close();
-    mq.onclose = () => { if (c.open) { c.open = false; c.emit('close'); } };
+    mq = live[0];
+    const arm = (m) => { m.onclose = () => { const i = live.indexOf(m); if (i >= 0) live.splice(i, 1); if (m === mq) { const nx = live.find((x) => x.ready); if (nx) { mq = nx; try { toast('Switched to a backup relay server'); } catch (e) {} } else if (c.open) { c.open = false; c.emit('close'); } } }; };
+    for (const o of live) arm(o);
     const hiv = setInterval(() => { if (!got && c.open) c.send({ t: 'hi', name: NET.name, cls: settings.cls, col: colHex(settings.col), tk: NET.token }); }, 1500);
     const pg = setInterval(() => { if (!c.open) { clearInterval(pg); return; } if (got) { c.send({ t: 'ping' }); if (performance.now() - last > 45000) { c.open = false; clearInterval(pg); c.emit('close'); } } }, 4000);
     const to = setTimeout(() => fin(null), timeoutMs);
@@ -4055,7 +4057,10 @@ async function joinChain(code, silent) {
   if (NET.diag[NET.diag.length - 1] !== 'relay: unreachable') NET.diag.push('relay: unreachable');
   return null;
 }
+let _nbRecon = null;
+function nbReconShow(on) { if (!_nbRecon) { _nbRecon = document.createElement('div'); _nbRecon.id = 'nbRecon'; _nbRecon.style.cssText = 'position:fixed;top:10px;left:50%;transform:translateX(-50%);z-index:9998;background:rgba(10,14,30,.92);border:1px solid #ffb25a;color:#ffd9a0;padding:8px 16px;border-radius:12px;font:600 14px system-ui;pointer-events:none;display:none'; _nbRecon.textContent = 'Connection dropped - reconnecting, stay on this screen'; document.body.appendChild(_nbRecon); } _nbRecon.style.display = on ? 'block' : 'none'; }
 function finishOk(c, how) {
+  nbReconShow(false);
   NET.mode = 'client'; if (c._peer) NET.peer = c._peer; NET.hostConn = c; NET.joining = false; NET.via = how; NET.reconn = 0; netUi();
   mpStatus('Connected (' + how + ')' + (NET.diag.length ? ' - failed paths: ' + diagStr() : '') + '. Waiting for the host to start...');
   if (VC.on) netSend({ t: 'vj', on: 1 });
@@ -4063,13 +4068,13 @@ function finishOk(c, how) {
 function onNetClose() {
   if (NET.lan && NET.mode === 'client') { if (!state.over) { state.over = true; state.alive = false; state.phase = 'over'; if (document.exitPointerLock) document.exitPointerLock(); showMenu('DISCONNECTED', 'The Wi-Fi link to the host dropped. Join again with a new code.', 'BACK TO LOBBY', true); } return; }
   if (NET.mode !== 'client' || state.over || NET.reconn > 0) { if (NET.mode === 'client' && state.over) netUi(); return; }
-  NET.reconn = 1; netUi(); say('CONNECTION LOST', 2.2, 'auto-reconnecting...');
+  NET.reconn = 1; netUi(); nbReconShow(true); say('CONNECTION LOST', 2.2, 'auto-reconnecting...');
   const again = async () => {
     if (NET.mode !== 'client' || state.over) { NET.reconn = 0; netUi(); return; }
     const c = await joinChain(NET.room, true);
     if (c) { finishOk(c, NET.via); say('RECONNECTED', 1.8, 'back in the game (' + NET.via + ')'); return; }
     NET.reconn++; netUi();
-    if (NET.reconn > 40) { NET.reconn = 0; netUi(); state.over = true; state.alive = false; state.phase = 'over'; if (document.exitPointerLock) document.exitPointerLock(); showMenu('DISCONNECTED', 'The host left or the connection dropped, and auto-reconnect gave up. Last errors: ' + diagStr(), 'BACK TO LOBBY', true); return; }
+    if (NET.reconn > 40) { NET.reconn = 0; netUi(); nbReconShow(false); state.over = true; state.alive = false; state.phase = 'over'; if (document.exitPointerLock) document.exitPointerLock(); showMenu('DISCONNECTED', 'The host left or the connection dropped, and auto-reconnect gave up. Last errors: ' + diagStr(), 'BACK TO LOBBY', true); return; }
     setTimeout(again, Math.min(15000, 1000 * Math.pow(2, Math.min(NET.reconn, 4))));
   };
   setTimeout(again, 800);
