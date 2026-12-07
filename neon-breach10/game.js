@@ -1775,6 +1775,57 @@ const _fw = new THREE.Vector3();
 const bolts = []; const boltGeo = new THREE.SphereGeometry(0.14, 8, 6); const boltMat = new THREE.MeshBasicMaterial({ color: 0xff8a3d }); const boltMatB = new THREE.MeshBasicMaterial({ color: 0xff4fd8 }); const boltMatC = new THREE.MeshBasicMaterial({ color: 0x40e8ff });
 const player = { pos: new THREE.Vector3(0, 1.7, TH.spawnZ || 22), vel: new THREE.Vector3(), yaw: 0, pitch: 0, onGround: true, bob: 0, stepT: 0, shake: 0, kick: 0, lookDX: 0, lookDY: 0 };
 camera.position.copy(player.pos);
+// ---------- v12e149: third-person camera (settings.cam: fp/near/far, set by camview.js) ----------
+const TPC = { av: null };
+const _tpcRay = new THREE.Raycaster(); const _tpcV = new THREE.Vector3(); const _tpcD = new THREE.Vector3();
+function makeTpcAvatar() {
+  const acc = new THREE.Color(colHex(settings.col));
+  const body = new THREE.MeshStandardMaterial({ color: 0x232c40, roughness: 0.55, metalness: 0.45 });
+  const glow = new THREE.MeshStandardMaterial({ color: acc, emissive: acc, emissiveIntensity: 1.2, roughness: 0.4 });
+  const dark = new THREE.MeshStandardMaterial({ color: 0x11161f, roughness: 0.7, metalness: 0.3 });
+  const g = new THREE.Group();
+  const mk = (geo, mat, x, y, z) => { const m = new THREE.Mesh(geo, mat); m.position.set(x, y, z); g.add(m); return m; };
+  const legL = mk(new THREE.BoxGeometry(0.17, 0.52, 0.2), dark, -0.15, 0.26, 0);
+  const legR = mk(new THREE.BoxGeometry(0.17, 0.52, 0.2), dark, 0.15, 0.26, 0);
+  mk(new THREE.BoxGeometry(0.56, 0.62, 0.34), body, 0, 0.95, 0);
+  mk(new THREE.BoxGeometry(0.58, 0.1, 0.36), glow, 0, 1.18, 0);
+  mk(new THREE.BoxGeometry(0.3, 0.28, 0.3), body, 0, 1.5, 0);
+  mk(new THREE.BoxGeometry(0.22, 0.07, 0.02), glow, 0, 1.52, -0.16);
+  const aim = new THREE.Group(); aim.position.set(0.34, 1.22, 0); g.add(aim);
+  const arm = new THREE.Mesh(new THREE.BoxGeometry(0.13, 0.13, 0.4), body); arm.position.z = -0.2; aim.add(arm);
+  const gun = new THREE.Mesh(new THREE.BoxGeometry(0.09, 0.14, 0.62), dark); gun.position.z = -0.5; aim.add(gun);
+  const tip = new THREE.Mesh(new THREE.BoxGeometry(0.05, 0.05, 0.1), glow); tip.position.z = -0.82; aim.add(tip);
+  mk(new THREE.BoxGeometry(0.3, 0.36, 0.14), dark, 0, 1.0, 0.24);
+  g.userData = { legL, legR, aim };
+  return g;
+}
+function thirdCam(mode) {
+  if (!TPC.av) { TPC.av = makeTpcAvatar(); scene.add(TPC.av); }
+  const tp = mode !== 'fp';
+  weaponRoot.visible = !tp;
+  TPC.av.visible = tp && state.phase === 'play' && state.alive && !state.over;
+  if (!tp) return;
+  const d = mode === 'far' ? 6.5 : 3.2, h = mode === 'far' ? 1.5 : 0.6;
+  _tpcD.set(0, 0, -1).applyEuler(camera.rotation);
+  const px = player.pos.x, py = camera.position.y, pz = player.pos.z;
+  const tx = px - _tpcD.x * d, ty = py + h - _tpcD.y * d, tz = pz - _tpcD.z * d;
+  _tpcV.set(tx - px, ty - py, tz - pz); const dist = _tpcV.length() || 0.001; _tpcV.normalize();
+  _tpcRay.set(new THREE.Vector3(px, py, pz), _tpcV); _tpcRay.far = dist;
+  const hs = _tpcRay.intersectObjects(solids, false);
+  let k = 1;
+  if (hs.length && hs[0].distance < dist) k = Math.max(0.12, (hs[0].distance - 0.4) / dist);
+  camera.position.set(px + (tx - px) * k, py + (ty - py) * k, pz + (tz - pz) * k);
+  const rr = Math.hypot(camera.position.x, camera.position.z), mR = R - 0.6;
+  if (rr > mR) { camera.position.x *= mR / rr; camera.position.z *= mR / rr; }
+  camera.position.y = Math.max(0.5, Math.min(26, camera.position.y));
+  TPC.av.position.set(px, player.pos.y - 1.7, pz);
+  TPC.av.rotation.y = player.yaw;
+  const sp = Math.hypot(player.vel.x, player.vel.z), sw = Math.min(1, sp / 6);
+  TPC.av.userData.legL.rotation.x = Math.sin(player.bob * 2) * 0.7 * sw;
+  TPC.av.userData.legR.rotation.x = -Math.sin(player.bob * 2) * 0.7 * sw;
+  TPC.av.userData.aim.rotation.x = (player.pitch + player.kick) * 0.8;
+}
+window.__tpcHide = () => { if (TPC.av) TPC.av.visible = false; weaponRoot.visible = true; };
 function updateLaser(e, on, to) {
   if (!on) { if (e.laser) e.laser.visible = false; return; }
   if (!e.laser) { e.laser = new THREE.Mesh(tracerGeo, new THREE.MeshBasicMaterial({ color: 0xff2a2a, transparent: true, opacity: 0.6, depthWrite: false, blending: THREE.AdditiveBlending })); e.laser.scale.x = e.laser.scale.y = 3; e.laser.frustumCulled = false; scene.add(e.laser); }
@@ -3392,7 +3443,8 @@ function frame() {
   if (RP) stepReplay(dt);
   player.shake = Math.max(0, player.shake - dt);
   if (!RP) { camera.position.set(player.pos.x, player.pos.y + Math.abs(Math.cos(player.bob)) * 0.035 + (Math.random() - 0.5) * player.shake * 0.12, player.pos.z);
-  camera.rotation.set(player.pitch + player.kick, player.yaw + (Math.random() - 0.5) * player.shake * 0.03 * (settings.shake ? 1 : 0), Math.sin(player.bob) * 0.004); }
+  camera.rotation.set(player.pitch + player.kick, player.yaw + (Math.random() - 0.5) * player.shake * 0.03 * (settings.shake ? 1 : 0), Math.sin(player.bob) * 0.004);
+  if (settings.cam && settings.cam !== 'fp') thirdCam(settings.cam); else if (TPC.av) thirdCam('fp'); }
   lights.forEach((l, i) => { l.intensity = 28 + Math.sin(t * 1.5 + i) * 4; });
   lavaMat.emissiveIntensity = 1.1 + Math.sin(t * 2.2) * 0.25;
   { const sp = Math.hypot(player.vel.x, player.vel.z); const k = 1 + Math.min(0.6, sp * 0.045) + AIMX.bloom * 0.3 + weaponKick * 0.2; $('cross').style.transform = 'scale(' + k.toFixed(2) + ')'; }
