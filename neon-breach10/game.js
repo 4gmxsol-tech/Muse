@@ -4107,7 +4107,7 @@ function mkPlayer(pid, name) { let p = NET.players.get(pid); if (!p) { p = { pid
 function clientMsg(m) {
   if (!m || typeof m !== 'object') return;
   switch (m.t) {
-    case 'wel': if (m.map && m.map !== MAP) { save.map = m.map; persist(); location.replace(location.pathname + '?room=' + NET.room + '&map=' + m.map); return; } mpStatus('Connected' + (NET.via ? ' (' + NET.via + ')' : '') + '. Waiting for the host to start...'); NET.pid = m.pid; for (const p of NET.players.values()) if (p.av) { scene.remove(p.av.root); p.av = null; } NET.players.clear(); mkPlayer(0, m.host); for (const p of m.players) if (p.pid !== NET.pid) mkPlayer(p.pid, p.name); lobbyShow(); $('play').style.display = 'none'; $('diffRow').style.display = 'none'; break;
+    case 'wel': if (m.map && m.map !== MAP) { save.map = m.map; persist(); location.replace(location.pathname + (NET.lan ? '?map=' + m.map : '?room=' + NET.room + '&map=' + m.map)); return; } mpStatus('Connected' + (NET.via ? ' (' + NET.via + ')' : '') + '. Waiting for the host to start...'); NET.pid = m.pid; for (const p of NET.players.values()) if (p.av) { scene.remove(p.av.root); p.av = null; } NET.players.clear(); mkPlayer(0, m.host); for (const p of m.players) if (p.pid !== NET.pid) mkPlayer(p.pid, p.name); lobbyShow(); $('play').style.display = 'none'; $('diffRow').style.display = 'none'; break;
     case 'full': mpStatus('Room is full (16 players max).'); break;
     case 'vj': voicePeer(m.pid, m.on); break;
     case 'vl': (m.list || []).forEach((p) => voicePeer(p, 1)); break;
@@ -4421,3 +4421,5 @@ async function goFull() { try { const el = document.documentElement; if (!docume
 fsBtn.addEventListener('click', () => { if (document.fullscreenElement) document.exitFullscreen(); else goFull(); });
 if (IS_TOUCH) document.getElementById('play').addEventListener('click', goFull);
 if (matchMedia('(display-mode: standalone)').matches) document.body.classList.add('standalone-ok');
+
+window.__nbNet = { NET, RConn, hostAccept, finishOk, clientMsg, onNetClose, lobbyShow, netUi, genCode, myName, audioInit, mpStatus, joinRoom, hostCreate, mkPlayer, colHex, settings };
