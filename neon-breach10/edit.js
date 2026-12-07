@@ -11,6 +11,7 @@
   let lay = load(), tool = 'crate', el = null, cv = null, cx = null;
   const draw = () => {
     if (!cv) return; const W = cv.width, s = W / (R * 2 + 4);
+    const cnt = el && el.querySelector('.cnt'); if (cnt) cnt.textContent = lay.length + ' / 60 placed';
     cx.fillStyle = '#12101c'; cx.fillRect(0, 0, W, W);
     cx.strokeStyle = 'rgba(255,255,255,.07)'; cx.lineWidth = 1;
     for (let i = -R; i <= R; i += 2) { const p = (i + R + 2) * s; cx.beginPath(); cx.moveTo(p, 0); cx.lineTo(p, W); cx.stroke(); cx.beginPath(); cx.moveTo(0, p); cx.lineTo(W, p); cx.stroke(); }
@@ -27,7 +28,7 @@
   const open = () => {
     if (!el) {
       el = document.createElement('div'); el.id = 'nbEdit';
-      el.innerHTML = '<div class="ttl">ARENA EDITOR</div><canvas width="640" height="640"></canvas><div class="row"><button data-t="crate">CRATE</button><button data-t="big">BIG CRATE</button><button data-t="wall">WALL</button><button data-t="barrel">BARREL</button><button data-t="erase">ERASE</button></div><div class="hint">Tap the grid to place. ROTATE WALL flips the next wall. Blue = spawn, orange = center: keep clear. Barrels explode when shot.</div><div class="row"><button data-a="rotate">ROTATE WALL</button><button data-a="undo">UNDO</button><button data-a="clear">CLEAR ALL</button><button data-a="done">SAVE &amp; USE</button><button data-a="cancel">CANCEL</button></div>';
+      el.innerHTML = '<div class="ttl">ARENA EDITOR</div><canvas width="640" height="640"></canvas><div class="row"><button data-t="crate">CRATE</button><button data-t="big">BIG CRATE</button><button data-t="wall">WALL</button><button data-t="barrel">BARREL</button><button data-t="erase">ERASE</button></div><div class="hint">Tap the grid to place. ROTATE WALL flips the next wall. Blue = spawn, orange = center: keep clear. Barrels explode when shot. <b class="cnt" style="color:#ffb25a"></b></div><div class="row"><button data-a="rotate">ROTATE WALL</button><button data-a="undo">UNDO</button><button data-a="clear">CLEAR ALL</button><button data-a="done">SAVE &amp; USE</button><button data-a="cancel">CANCEL</button></div>';
       document.body.appendChild(el); cv = el.querySelector('canvas'); cx = cv.getContext('2d');
       el.addEventListener('click', (e) => {
         const t = e.target.closest('button'); if (!t) return;
