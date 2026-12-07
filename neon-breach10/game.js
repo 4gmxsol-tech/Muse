@@ -3034,8 +3034,42 @@ function onKill(e, head) {
   if (state.combo === 5) { state.hp = Math.min(state.maxHp, state.hp + 25); say('STREAK x5', 1.4, '+25 health'); sfx('powerup', 0.6); }
   else if (state.combo === 25 && !isPvp()) { state.armor = Math.min(state.maxArmor || 100, (state.armor || 0) + 50); say('IRON WILL', 1.6, '+50 armor'); sfx('powerup', 0.7); }
   else if (state.combo === 10) { ORDER.forEach((k) => { if (state.unlocked[k]) { state.ammo[k].res += Math.ceil(WEAPONS[k].res * 0.3); } }); say('STREAK x10', 1.4, '+ammo'); sfx('powerup', 0.7); }
+  else if (state.combo === 12) callDrone();
   else if (state.combo === 15) { say('STREAK x15', 1.6, 'AIRSTRIKE'); sfx('boss', 0.6); enemies.forEach((o, i) => { if (o.dead || o === e) return; const sx = o.root.position.x, sz = o.root.position.z; setTimeout(() => { if (state.over) return; mevBlast({ x: sx, z: sz }); }, 300 + i * 150); }); }
   dropLoot(e); if (e.type === 'boss') { say('BOSS DEFEATED', 2.6, 'Big coin drop'); sfx('win', 0.8); if (NET.mode === 'solo') { state.slowT = 1.3; player.shake = Math.max(player.shake, 0.5); } }
+}
+// ---- support drone: killstreak reward at combo 12, hovers by the player and shoots the nearest enemy for 25s ----
+const DRONE = { g: null, t: 0, fireT: 0 };
+function callDrone() {
+  if (NET.mode === 'client' || isPvp()) { state.coins += 40; say('STREAK x12', 1.4, '+40 coins'); sfx('powerup', 0.6); updateHud(); return; }
+  if (!DRONE.g) {
+    const g = new THREE.Group();
+    g.add(new THREE.Mesh(new THREE.OctahedronGeometry(0.22, 0), new THREE.MeshStandardMaterial({ color: 0x2a3a4a, emissive: 0x40c8ff, emissiveIntensity: 0.9, flatShading: true })));
+    const ring = new THREE.Mesh(new THREE.TorusGeometry(0.34, 0.03, 6, 18), new THREE.MeshBasicMaterial({ color: 0x40c8ff })); ring.rotation.x = Math.PI / 2; g.add(ring);
+    const gl = new THREE.Sprite(new THREE.SpriteMaterial({ map: glowTex, color: 0x40c8ff, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, opacity: 0.7 })); gl.scale.set(0.9, 0.9, 1); g.add(gl);
+    g.visible = false; scene.add(g); DRONE.g = g;
+  }
+  DRONE.g.position.set(player.pos.x + 1.1, 2.6, player.pos.z + 1.1); DRONE.g.visible = true; DRONE.t = 25; DRONE.fireT = 0.4;
+  say('STREAK x12', 1.6, 'SUPPORT DRONE'); sfx('powerup', 0.8);
+}
+function droneTick(dt) {
+  if (!DRONE.g || !DRONE.g.visible) return;
+  DRONE.t -= dt;
+  if (DRONE.t <= 0 || state.over || NET.mode === 'client') { DRONE.g.visible = false; DRONE.t = 0; return; }
+  const bob = Math.sin(performance.now() / 300) * 0.15;
+  DRONE.g.position.lerp(new THREE.Vector3(player.pos.x + 1.1, 2.6 + bob, player.pos.z + 1.1), Math.min(1, dt * 5));
+  DRONE.g.rotation.y += dt * 4;
+  DRONE.fireT -= dt;
+  if (DRONE.fireT <= 0) {
+    let best = null, bd = 900;
+    for (const e of enemies) { if (e.dead) continue; const d2 = (e.root.position.x - player.pos.x) ** 2 + (e.root.position.z - player.pos.z) ** 2; if (d2 < bd) { bd = d2; best = e; } }
+    if (best) {
+      DRONE.fireT = 0.75;
+      const to = best.root.position.clone().setY(1.2 * best.scale);
+      tracer(DRONE.g.position.clone(), to, 0x40c8ff); sfx('smg', 0.25);
+      damageEnemy(best, 16 * dmgMul(), false, to);
+    } else DRONE.fireT = 0.2;
+  }
 }
 function shareText() {
   const mins = Math.floor(state.time / 60), secs = Math.floor(state.time % 60);
@@ -3260,6 +3294,7 @@ function stepFx(dt) {
 }
 function stepWeapon(dt) {
   if (state.fireT > 0) state.fireT -= dt;
+  droneTick(dt);
   if (flashT > 0) { flashT -= dt; if (flashT <= 0) for (const k in weapons) { weapons[k].userData.flash.visible = false; weapons[k].userData.flash.userData.light.intensity = 0; } }
   if (state.reloadT > 0) { state.reloadT -= dt; if (state.reloadT <= 0) finishReload(); }
   if (state.perfT > 0) state.perfT -= dt; if (state.clearVacT > 0) state.clearVacT -= dt;
@@ -4420,7 +4455,7 @@ $('shareBtn').addEventListener('click', () => {
   if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(t).then(done, () => { window.prompt('Copy your result:', t); });
   else window.prompt('Copy your result:', t);
 });
-window.__game = { renderer, GALE, PULSE, GRID, MET, metShow, vorts, DVL, launchVortex, stepVortex, SWP, STRIKE, pickups, RAIN, SNOW, LAVA, WELL, BELT, QUAKE, EMP, hornets, weapons, sfx, KR, SPORE, switchTo, showWeapon, fire, WEAPONS, state, scene, SNAP, POD, TH, assistDir, stepWeapon, ray, solids, enemyMeshes, AIMX, spreadMul, FROST, BRO3D, STORM, TIDE, VENT, BEACON, GATE, glaives, launchGlaive, LANE, laneMul, novas, launchNova, landSlam, makeBro, BRO_STYLE, makeEnemy, enemies, damageEnemy, airDash, player, spark, dropPickup, DR, ZG, ACID, RIFT, goalKill, makeLurk, lurkSeen, FL, SW, SD, LG, colliders, spawnEnemy, MEV, mevStart, deployables, bots: BOTS, spawnBot, deploy, damageEnemy, pauseGame, hurt, shareText, pvpScore, pvpDamage, pvpShot, pvpDown, pvpEnd, isPvp, hostBreak, healPulse, useAbility, CLS, STATS, weapons, camera, net: NET, state, enemies, player, fire, barrels, switchTo, setZoom, keys, startWave, openShop, pickups, save, settings, endGame, pauseGame, spawnEnemy,
+window.__game = { callDrone, DRONE, renderer, GALE, PULSE, GRID, MET, metShow, vorts, DVL, launchVortex, stepVortex, SWP, STRIKE, pickups, RAIN, SNOW, LAVA, WELL, BELT, QUAKE, EMP, hornets, weapons, sfx, KR, SPORE, switchTo, showWeapon, fire, WEAPONS, state, scene, SNAP, POD, TH, assistDir, stepWeapon, ray, solids, enemyMeshes, AIMX, spreadMul, FROST, BRO3D, STORM, TIDE, VENT, BEACON, GATE, glaives, launchGlaive, LANE, laneMul, novas, launchNova, landSlam, makeBro, BRO_STYLE, makeEnemy, enemies, damageEnemy, airDash, player, spark, dropPickup, DR, ZG, ACID, RIFT, goalKill, makeLurk, lurkSeen, FL, SW, SD, LG, colliders, spawnEnemy, MEV, mevStart, deployables, bots: BOTS, spawnBot, deploy, damageEnemy, pauseGame, hurt, shareText, pvpScore, pvpDamage, pvpShot, pvpDown, pvpEnd, isPvp, hostBreak, healPulse, useAbility, CLS, STATS, weapons, camera, net: NET, state, enemies, player, fire, barrels, switchTo, setZoom, keys, startWave, openShop, pickups, save, settings, endGame, pauseGame, spawnEnemy,
   hurt, skipToWave(n) { enemies.splice(0).forEach((e) => { scene.remove(e.root); if (e.laser) scene.remove(e.laser); }); enemyMeshes.length = 0; state.wave = n - 1; state.toSpawn = 0; state.bossPending = false; state.waveClear = false; startWave(); },
   killAll() { enemies.filter((e) => !e.dead).forEach((e) => damageEnemy(e, 99999, false, e.root.position.clone().setY(1.2))); }, MUS, getMusicGain: () => musicGain, getAC: () => AC, ghost: () => GHOST };
 
