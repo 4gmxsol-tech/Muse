@@ -27,6 +27,14 @@ body.nbnet #nbRdy{display:flex}
 #nbRdy .rw.on em{color:#40ff80}
 #nbRdy .rw.me{border-color:rgba(255,178,90,.7)}
 #nbHome .play.rd{animation:none;background:linear-gradient(180deg,#5aff9a,#1fbf5a);box-shadow:0 6px 0 #0e7a35,0 14px 40px rgba(40,255,120,.35)}
+#nbRes{display:none;flex-direction:column;gap:8px;max-width:520px;padding:14px 16px;border-radius:18px;background:linear-gradient(180deg,rgba(40,30,62,.88),rgba(18,14,32,.92));border:1px solid rgba(255,178,90,.5);box-shadow:0 8px 30px rgba(0,0,0,.5)}
+body.nbres #nbRes{display:flex}
+#nbRes .rt{font:900 clamp(20px,3vw,30px) system-ui,sans-serif;letter-spacing:.12em;color:#ffb25a}
+#nbRes .rb{font:600 13px/1.5 system-ui,sans-serif;color:#d9ceef}#nbRes .rb b{color:#fff}
+#nbRes .aw{display:flex;gap:6px;flex-wrap:wrap}
+#nbRes .aw span{font:800 11px system-ui,sans-serif;letter-spacing:.1em;padding:5px 10px;border-radius:20px;background:rgba(124,232,255,.14);border:1px solid rgba(124,232,255,.5);color:#7ce8ff}
+#nbRes .aw span.mvp{background:rgba(255,210,63,.16);border-color:#ffd23f;color:#ffd23f}
+body.nbres #nbHome .ttl,body.nbres #nbHome .sub,body.nbres #nbHome .stats,body.nbres #nbDaily,body.nbres #nbLvl{display:none}
 #nbHome .party{font:800 15px system-ui,sans-serif;letter-spacing:.12em;color:#e8f4ff;background:linear-gradient(180deg,#2c4a6e,#1b2f4a);border:1px solid rgba(124,232,255,.45);border-radius:16px;padding:0 24px;min-height:60px;cursor:pointer;box-shadow:0 5px 0 #0e1a2c,0 0 22px rgba(80,200,255,.2)}
 #nbHome .party:active{transform:translateY(4px);box-shadow:0 1px 0 #0e1a2c}
 @keyframes nbpulse{50%{box-shadow:0 6px 0 #a8501a,0 14px 56px rgba(255,140,60,.75)}}
@@ -58,7 +66,7 @@ body.menuopen:not(.nbh).nbleg #nbBack{display:block}
     coop: SV('<path d="M12 3l8 3v6c0 5-3.5 8-8 9-4.5-1-8-4-8-9V6z"/>')
   };
   const h = document.createElement('div'); h.id = 'nbHome';
-  h.innerHTML = '<div class="hero"><div class="sub">3D WAVE SHOOTER</div><h1 class="ttl">NEON<b>BREACH</b></h1><div class="stats" id="nbhStats"></div><div id="nbLvl"></div><div id="nbDaily"></div><div id="nbRdy"></div><div class="cta"><button class="play" id="nbhPlay" type="button">PLAY</button><button class="party" id="nbhParty" type="button">PLAY WITH FRIENDS</button></div></div>' +
+  h.innerHTML = '<div class="hero"><div class="sub">3D WAVE SHOOTER</div><h1 class="ttl">NEON<b>BREACH</b></h1><div id="nbRes"></div><div class="stats" id="nbhStats"></div><div id="nbLvl"></div><div id="nbDaily"></div><div id="nbRdy"></div><div class="cta"><button class="play" id="nbhPlay" type="button">PLAY</button><button class="party" id="nbhParty" type="button">PLAY WITH FRIENDS</button></div></div>' +
     '<div class="sel"><div class="sc" id="nbhMode"><div class="ic">' + SV('<path d="M5 21V4h12l-2 4 2 4H5"/>') + '</div><div class="tx"><small>Mode</small><b></b></div><button type="button" data-d="-1">&#8249;</button><button type="button" data-d="1">&#8250;</button></div>' +
     '<div class="sc" id="nbhMap"><div class="th"></div><div class="tx"><small>Arena</small><b></b></div><button type="button" data-d="-1">&#8249;</button><button type="button" data-d="1">&#8250;</button></div>' +
     '<div class="sc" id="nbhDiff"><div class="ic">' + SV('<path d="M12 3c3 4 5 6 5 10a5 5 0 0 1-10 0c0-2 1-3 2-4 0 2 1 3 2 3 0-3-1-5 1-9z"/>') + '</div><div class="tx"><small>Difficulty</small><b></b></div><button type="button" data-d="-1">&#8249;</button><button type="button" data-d="1">&#8250;</button></div></div>' +
@@ -90,13 +98,37 @@ body.menuopen:not(.nbh).nbleg #nbBack{display:block}
     window.__rdyReset && window.__rdyReset(); $('play').click();
   }, true);
   ['roomCode', 'plist'].forEach((id) => { const e = $(id); if (e) new MutationObserver(rdyRender).observe(e, { childList: true, subtree: true, characterData: true }); });
-  setInterval(rdyRender, 1500);
+  setInterval(rdyRender, 1500); setInterval(() => { if (document.body.classList.contains('nbh')) resRender(); }, 1000);
+  const resRender = () => {
+    const t = $('mTitle') ? $('mTitle').textContent.trim() : '', box = h.querySelector('#nbRes');
+    const isRes = !!t && !/^NEON BREACH/i.test(t);
+    document.body.classList.toggle('nbres', isRes);
+    const pl = $('play'), lbl = pl ? pl.textContent.trim() : 'PLAY';
+    const net = document.body.classList.contains('nbnet');
+    if (!net && lbl) h.querySelector('#nbhPlay').textContent = lbl.toUpperCase();
+    if (!isRes) { box.innerHTML = ''; return; }
+    const aw = [], g = window.__game, s = g && g.state;
+    if (s) {
+      const acc = s.shots ? s.hits / s.shots : 0;
+      if (acc >= 0.5 && s.shots >= 20) aw.push('SHARPSHOOTER ' + Math.round(acc * 100) + '%');
+      if (s.headshots >= 10) aw.push('HEADHUNTER ' + s.headshots);
+      if (s.bestCombo >= 10) aw.push('COMBO MASTER x' + s.bestCombo);
+      if (s.kills >= 50) aw.push('DEMOLISHER ' + s.kills + ' KILLS');
+      const n = g.net;
+      if (n && n.mode === 'host' && g.STATS && g.STATS.size > 1) {
+        let best = null; g.STATS.forEach((v, pid) => { if (!best || v.k > best.k) best = { k: v.k, pid }; });
+        const nm = (pid) => pid === 0 ? (n.name || 'Host') : ((n.players.get(pid) || {}).name || 'Player');
+        if (best && best.k > 0) aw.unshift('MVP ' + nm(best.pid).replace(/[<>&]/g, '') + ' \u00b7 ' + best.k + ' kills');
+      }
+    }
+    box.innerHTML = '<div class="rt">' + t.replace(/[<>&]/g, '') + '</div><div class="rb">' + ($('mText') ? $('mText').innerHTML : '') + '</div>' + (aw.length ? '<div class="aw">' + aw.map((a, i) => '<span' + (/^MVP/.test(a) ? ' class="mvp"' : '') + '>' + a + '</span>').join('') + '</div>' : '');
+  };
   const rowsOf = () => ({ m: [...document.querySelectorAll('#modeRow .chip')], a: [...document.querySelectorAll('#mapRow .mapc')], d: [...document.querySelectorAll('#diffRow .chip')] });
   const activeIdx = (arr) => Math.max(0, arr.findIndex((e) => e.classList.contains('on')));
   const txt = (e) => (e.querySelector('b') ? e.querySelector('b').textContent : (e.dataset.mo || e.dataset.d || e.textContent)).trim();
   const modeName = (e) => (e.querySelector('.t') ? e.querySelector('.t').textContent : e.textContent).trim();
   window.__nbLvlRefresh = () => { const dq = h.querySelector('#nbDaily'); if (dq && window.__nbDaily) { dq.innerHTML = '<h4>DAILY CHALLENGES ' + window.__nbDaily().c.filter((c) => c.done).length + '/3</h4>' + window.__nbDaily().c.map((c) => '<div class="dq' + (c.done ? ' ok' : '') + '"><i style="width:' + Math.round(c.p / c.n * 100) + '%"></i><span>' + c.t + '</span><span>' + (c.done ? 'DONE' : c.p + '/' + c.n + ' \u00b7 +' + c.r + ' XP') + '</span></div>').join(''); } const el = h.querySelector('#nbLvl'); if (!el || !window.__nbLevel) return; const v = window.__nbLevel(); el.innerHTML = 'LV ' + v.l + '<span class="bar"><i style="width:' + Math.round(v.r / v.n * 100) + '%"></i></span><small>' + v.r + ' / ' + v.n + ' XP</small>'; };
-  const refresh = () => { window.__nbLvlRefresh();
+  const refresh = () => { resRender(); window.__nbLvlRefresh();
     const r = rowsOf(); if (!r.m.length) return;
     const m = r.m[activeIdx(r.m)], a = r.a[activeIdx(r.a)], d = r.d[activeIdx(r.d)];
     h.querySelector('#nbhMode b').textContent = modeName(m);
