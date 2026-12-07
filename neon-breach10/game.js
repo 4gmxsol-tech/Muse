@@ -3109,7 +3109,7 @@ $('play').addEventListener('click', () => {
   state.alive = true; state.phase = 'play'; setMusic(true); if (!IS_TOUCH && renderer.domElement.requestPointerLock) renderer.domElement.requestPointerLock();
 });
 $('mapDesc').textContent = TH.desc;
-document.querySelectorAll('#mapRow .mapc').forEach((b) => { b.classList.toggle('on', b.dataset.m === MAP); b.addEventListener('click', () => { if (b.dataset.m === MAP) return; if (NET.mode !== 'solo') return; save.map = b.dataset.m; persist(); location.href = location.pathname; }); });
+document.querySelectorAll('#mapRow .mapc').forEach((b) => { b.classList.toggle('on', b.dataset.m === MAP); b.addEventListener('click', () => { if (b.dataset.m === MAP) return; if (NET.mode !== 'solo') return; save.map = b.dataset.m; persist(); if (state.phase === 'play' || state.phase === 'paused' || state.phase === 'over' || state.phase === 'shop' || state.phase === 'replay') { window.__pendingMap = b.dataset.m; document.querySelectorAll('#mapRow .mapc').forEach((x) => x.classList.toggle('on', x.dataset.m === b.dataset.m)); try { say('ARENA: ' + MAPS[b.dataset.m].name.toUpperCase(), 2.2, 'applies when the next round starts'); } catch (e) {} return; } location.href = location.pathname; }); });
 document.querySelectorAll('#diffRow .chip').forEach((b) => b.addEventListener('click', () => { settings.diff = b.dataset.d; persist(); document.querySelectorAll('#diffRow .chip').forEach((x) => x.classList.toggle('on', x === b)); }));
 $('sVol').value = Math.round(settings.vol * 100); $('sSens').value = Math.round(settings.sens * 100); $('sMus').checked = settings.music;
 $('sVol').addEventListener('input', () => { settings.vol = $('sVol').value / 100; if (master) master.gain.value = settings.vol; persist(); });
