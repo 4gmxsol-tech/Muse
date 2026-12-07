@@ -2994,6 +2994,7 @@ function onKill(e, head) {
   if (e.type === 'boss') { ACHX.boss = 1; state.bossKills = (state.bossKills || 0) + 1; }
   if (e.type === 'stalker') { save.meta.stalkK = (save.meta.stalkK || 0) + 1; }
   if (e.type === 'splitter' && NET.mode !== 'client' && !state.over) { const px = e.root.position.x, pz = e.root.position.z; if (e.cleanK) floatText(e.root.position.clone().setY(2.4), 'CLEAN KILL', 'df'); for (let k = 0; k < (e.cleanK ? 1 : 2); k++) { try { const m = makeEnemy('scout', Math.max(-27, Math.min(27, px + (k ? 1.3 : -1.3))), pz, state.wave); if (m && m.root) { m.root.scale.multiplyScalar(0.8); } } catch (er) {} } floatText(e.root.position.clone().setY(2.2), 'SPLIT!', 'k'); }
+  try { const _loc = NET.mode === 'solo' || CURSRC === 0, _km = { n: _loc ? 'You' : ((NET.players.get(CURSRC) || {}).name || 'Ally'), w: _loc ? state.cur : '', h: head ? 1 : 0, t: e.type, b: e.type === 'boss' ? 1 : 0 }; if (window.__kfShow) window.__kfShow(_km); if (NET.mode === 'host') netBroadcast(Object.assign({ t: 'kf' }, _km, { n: _loc ? (NET.name || 'Host') : _km.n })); } catch (_e) {}
   state.kills++; if (state.harvT > 0 && state.alive && !state.down) { state.hp = Math.min(state.maxHp, state.hp + ((state.skills && state.skills.reaper_heal) ? 20 : 12)); spark(new THREE.Vector3(player.pos.x, 1.4, player.pos.z), 0xe04060, 6, 3); updateHud(); } state.combo++; state.comboT = 4; state.bestCombo = Math.max(state.bestCombo, state.combo); if (head) state.headshots++; goalKill(head); masteryKill(); if (NET.mode !== 'client') { hitMarker(head, true); sfx('killding', 0.5); }
   if (!isPvp() && !isTeams()) { if (NET.mode === 'host' && CURSRC) netTo(CURSRC, { t: 'killcred', b: e.type === 'boss' ? 1 : 0, x: r2(e.root.position.x), z: r2(e.root.position.z) }); else killCredit(e.root.position, e.type === 'boss'); }
   deathBurst(e); recEv('k', e.root.position.x * 10, e.root.position.z * 10); const pts = Math.round(e.T.score * (e.elite ? 3 : 1) * (e.bigBro ? 3 : 1) * (head ? 1.5 : 1) * comboMult()); if (e.lurker) state.lurkers = (state.lurkers || 0) + 1; if (e.elite) { state.elites = (state.elites || 0) + 1; floatText(e.root.position.clone().setY(2.8 * e.scale), 'ELITE x3', 'k'); } if (e.bigBro) floatText(e.root.position.clone().setY(3.6 * e.scale), 'BIG BRO x3', 'k'); state.score += pts;
@@ -4101,6 +4102,7 @@ function clientMsg(m) {
     case 'pscore': { NET.lastRows = m.rows || []; if (m.feed) say(m.feed, 1.8); const r = (m.rows || []).find((x) => x[0] === NET.pid); if (r) { state.pk = r[3]; updateHud(); } break; }
     case 'ping': { const p = NET.players.get(m.pid); showPing(+m.x || 0, +m.z || 0, m.pid === 0 ? 'Host' : (p ? p.name : ''), m.pid); break; }
     case 'mev': mevStart(m.k, m.pts, m.len); break;
+    case 'kf': { const _m = { n: m.n, w: '', h: m.h, t: m.t, b: m.b }; if (window.__kfShow) window.__kfShow(_m); break; }
     case 'emo': { const p = NET.players.get(m.pid); showEmo(m.pid === 0 ? 'Host' : (p ? p.name : ''), String(m.e).slice(0, 4)); break; }
     case 'sw': swStart(+m.x || 0, +m.z || 0); break;
     case 'pulse': healPulse(+m.x || 0, +m.z || 0, 40); break;

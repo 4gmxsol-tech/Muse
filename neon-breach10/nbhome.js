@@ -47,7 +47,7 @@ body.menuopen:not(.nbh).nbleg #nbBack{display:block}
     coop: SV('<path d="M12 3l8 3v6c0 5-3.5 8-8 9-4.5-1-8-4-8-9V6z"/>')
   };
   const h = document.createElement('div'); h.id = 'nbHome';
-  h.innerHTML = '<div class="hero"><div class="sub">3D WAVE SHOOTER</div><h1 class="ttl">NEON<b>BREACH</b></h1><div class="stats" id="nbhStats"></div><div class="cta"><button class="play" id="nbhPlay" type="button">PLAY</button><button class="party" id="nbhParty" type="button">PLAY WITH FRIENDS</button></div></div>' +
+  h.innerHTML = '<div class="hero"><div class="sub">3D WAVE SHOOTER</div><h1 class="ttl">NEON<b>BREACH</b></h1><div class="stats" id="nbhStats"></div><div id="nbLvl"></div><div class="cta"><button class="play" id="nbhPlay" type="button">PLAY</button><button class="party" id="nbhParty" type="button">PLAY WITH FRIENDS</button></div></div>' +
     '<div class="sel"><div class="sc" id="nbhMode"><div class="ic">' + SV('<path d="M5 21V4h12l-2 4 2 4H5"/>') + '</div><div class="tx"><small>Mode</small><b></b></div><button type="button" data-d="-1">&#8249;</button><button type="button" data-d="1">&#8250;</button></div>' +
     '<div class="sc" id="nbhMap"><div class="th"></div><div class="tx"><small>Arena</small><b></b></div><button type="button" data-d="-1">&#8249;</button><button type="button" data-d="1">&#8250;</button></div>' +
     '<div class="sc" id="nbhDiff"><div class="ic">' + SV('<path d="M12 3c3 4 5 6 5 10a5 5 0 0 1-10 0c0-2 1-3 2-4 0 2 1 3 2 3 0-3-1-5 1-9z"/>') + '</div><div class="tx"><small>Difficulty</small><b></b></div><button type="button" data-d="-1">&#8249;</button><button type="button" data-d="1">&#8250;</button></div></div>' +
@@ -59,7 +59,8 @@ body.menuopen:not(.nbh).nbleg #nbBack{display:block}
   const activeIdx = (arr) => Math.max(0, arr.findIndex((e) => e.classList.contains('on')));
   const txt = (e) => (e.querySelector('b') ? e.querySelector('b').textContent : (e.dataset.mo || e.dataset.d || e.textContent)).trim();
   const modeName = (e) => (e.querySelector('.t') ? e.querySelector('.t').textContent : e.textContent).trim();
-  const refresh = () => {
+  window.__nbLvlRefresh = () => { const el = h.querySelector('#nbLvl'); if (!el || !window.__nbLevel) return; const v = window.__nbLevel(); el.innerHTML = 'LV ' + v.l + '<span class="bar"><i style="width:' + Math.round(v.r / v.n * 100) + '%"></i></span><small>' + v.r + ' / ' + v.n + ' XP</small>'; };
+  const refresh = () => { window.__nbLvlRefresh();
     const r = rowsOf(); if (!r.m.length) return;
     const m = r.m[activeIdx(r.m)], a = r.a[activeIdx(r.a)], d = r.d[activeIdx(r.d)];
     h.querySelector('#nbhMode b').textContent = modeName(m);
