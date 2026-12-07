@@ -302,6 +302,11 @@ const MAPS = {
     crates: [[0, 0, 2.4], [-26, -26, 1.8], [26, 26, 1.8]],
     walls: [[-4, -10, 16, 1.4, 3], [10, -4, 1.4, 16, 3], [4, 10, 16, 1.4, 3], [-10, 4, 1.4, 16, 3], [-12, -22, 16, 1.4, 3], [22, -12, 1.4, 16, 3], [12, 22, 16, 1.4, 3], [-22, 12, 1.4, 16, 3], [0, -16, 1.4, 5, 3], [0, 16, 1.4, 5, 3], [-16, 0, 5, 1.4, 3], [16, 0, 5, 1.4, 3]], pillars: [],
     bags: [], lamps: [[-30, -30], [30, -30], [-30, 30], [30, 30]], barrels: [[-16, 0], [16, 0]], pits: [] },
+  station: { name: 'Derelict Station', desc: 'Abandoned space station. A walled core room and a narrow ring corridor with offset doorways. Close quarters, tight corners, no hazards. Great for co-op: hold a door, cover each other.', R: 24, spawnZ: 15, stars: true, floorBase: '#262c34', floorTint: [0.8, 0.95, 1.15], wallTint: [2.2, 2.6, 3.4], cloudRGB: '10,14,28', cloudLit: '120,200,255', fog: [0x080a14, 20, 90], sky: [[0, '#02030a'], [0.42, '#060a1c'], [0.62, '#10204a'], [0.74, '#2a6a9a'], [0.78, '#080c18'], [1, '#03050c']], sunXY: [520, 330], sunRGB: '120,200,255', hemi: [0x8aaae8, 0x202838, 1.1], sunL: [0x9ad0ff, 1.2, [-20, 30, -20]], lamp: 0xff4a4a, neon: [0x40e0ff, 0xff4a4a, 0x40e0ff, 0xff4a4a], dustCol: 0x9ad8ff, dustSize: 0.06,
+    crates: [[-14, -14, 1.8], [14, 14, 1.8], [14, -14, 1.8], [-14, 14, 1.8], [0, 0, 2.2], [-4, 3, 1.4], [4, -3, 1.4]],
+    walls: [[-5.5, -8, 5, 1.2, 3.4], [5.5, -8, 5, 1.2, 3.4], [-5.5, 8, 5, 1.2, 3.4], [5.5, 8, 5, 1.2, 3.4], [-8, -5.5, 1.2, 5, 3.4], [-8, 5.5, 1.2, 5, 3.4], [8, -5.5, 1.2, 5, 3.4], [8, 5.5, 1.2, 5, 3.4],
+      [-12, -21, 18, 1.2, 3.4], [13, -21, 16, 1.2, 3.4], [12, 21, 18, 1.2, 3.4], [-13, 21, 16, 1.2, 3.4], [-21, -12, 1.2, 18, 3.4], [-21, 13, 1.2, 16, 3.4], [21, 12, 1.2, 18, 3.4], [21, -13, 1.2, 16, 3.4]], pillars: [],
+    bags: [], lamps: [[-15, -15], [15, -15], [-15, 15], [15, 15], [0, 0]], barrels: [[-14, 0], [14, 0], [0, -14], [0, 14]], pits: [] },
   colonnade: { name: 'Colonnade', desc: 'A marble hall packed with 30 tall columns in three rings. No hazards, just cover: columns block bullets, so you can hide, peek and flank. Enemies funnel between the columns.', R: 48, stars: true, floorBase: '#8a7f6a', floorTint: [1.2, 1.15, 1.0], wallTint: [1.0, 0.95, 1.3], cloudRGB: '24,14,44', cloudLit: '255,226,120', fog: [0x1a1428, 30, 160], sky: [[0, '#0a0818'], [0.42, '#1c1440'], [0.62, '#8fb0d8'], [0.74, '#ffd0a0'], [0.78, '#181224'], [1, '#080610']], sunXY: [540, 330], sunRGB: '255,230,120', hemi: [0xb8a0e8, 0x14101e, 0.9], sunL: [0xffe890, 1.8, [-30, 40, -26]], lamp: 0xffe070, neon: [0xffe2a0, 0xffc860, 0xffe2a0, 0xffc860], dustCol: 0xffe8a0, dustSize: 0.08,
     crates: [[0, 0, 2.4], [-6, 6, 1.8], [6, -6, 1.8]],
     walls: [], pillars: [[12, 0, 9], [6, 10, 9], [-6, 10, 9], [-12, 0, 9], [-6, -10, 9], [6, -10, 9], [22, 4, 9], [15, 16, 9], [3, 22, 9], [-11, 19, 9], [-20, 9, 9], [-22, -4, 9], [-15, -16, 9], [-3, -22, 9], [11, -19, 9], [20, -9, 9], [33, 0, 9], [30, 14, 9], [21, 26, 9], [7, 32, 9], [-7, 32, 9], [-21, 26, 9], [-30, 14, 9], [-33, 0, 9], [-30, -14, 9], [-21, -26, 9], [-7, -32, 9], [7, -32, 9], [21, -26, 9], [30, -14, 9]],
@@ -604,7 +609,10 @@ const contMat = new THREE.MeshStandardMaterial({ map: containerTex, roughness: 0
 const sandMat = new THREE.MeshStandardMaterial({ map: sandTex, roughness: 1 });
 TH.crates.forEach(([x, z, w]) => addBox(x, z, w, w, w, crateMat));
 // containers / walls
-TH.walls.forEach(([x, z, w, d, h]) => addBox(x, z, w, d, h, contMat));
+const stationMat = MAP === 'station' ? new THREE.MeshStandardMaterial({ color: 0xc8d4ea, roughness: 0.7, metalness: 0.1, emissive: 0x2a4468, emissiveIntensity: 1 }) : null;
+const stationWalls = [];
+TH.walls.forEach(([x, z, w, d, h]) => { const _w = addBox(x, z, w, d, h, stationMat ? (() => { const c = stationMat.clone(); c.needsUpdate = true; return c; })() : contMat); if (stationMat) stationWalls.push(_w); if (stationMat) { const t = new THREE.Mesh(new THREE.BoxGeometry(w + 0.1, 0.12, d + 0.1), new THREE.MeshBasicMaterial({ color: (x + z) % 2 < 1 ? 0x40e0ff : 0xff4a4a })); t.position.set(x, h - 0.2, z); scene.add(t); const t2 = t.clone(); t2.position.y = 0.25; scene.add(t2); } });
+if (stationMat) [500, 2000, 5000].forEach((ms) => setTimeout(() => stationWalls.forEach((m) => { m.material = m.material.clone(); m.material.needsUpdate = true; }), ms));
 // pillars
 const marbleMat = new THREE.MeshStandardMaterial({ color: 0xf2e6c8, roughness: 0.35, metalness: 0.05, emissive: 0x3a2a10, emissiveIntensity: 0.5 }), marbleBase = new THREE.MeshStandardMaterial({ color: 0xb8923c, roughness: 0.4, metalness: 0.3, emissive: 0x4a3410, emissiveIntensity: 0.6 });
 TH.pillars.forEach(([x, z, h]) => { if (MAP === 'colonnade') { addBox(x, z, 1.6, 1.6, h, marbleMat); addBox(x, z, 2.3, 2.3, 0.7, marbleBase); addBox(x, z, 2.3, 2.3, 0.5, marbleBase).position.y += h - 0.5; } else addBox(x, z, 1.6, 1.6, h, metalMat); });
@@ -1736,7 +1744,7 @@ const hpv = type === 'boss' ? (isRush() ? 1100 + wave * 320 : wave >= 15 ? 6500 
 }
 const _fw = new THREE.Vector3();
 const bolts = []; const boltGeo = new THREE.SphereGeometry(0.14, 8, 6); const boltMat = new THREE.MeshBasicMaterial({ color: 0xff8a3d }); const boltMatB = new THREE.MeshBasicMaterial({ color: 0xff4fd8 }); const boltMatC = new THREE.MeshBasicMaterial({ color: 0x40e8ff });
-const player = { pos: new THREE.Vector3(0, 1.7, 22), vel: new THREE.Vector3(), yaw: 0, pitch: 0, onGround: true, bob: 0, stepT: 0, shake: 0, kick: 0, lookDX: 0, lookDY: 0 };
+const player = { pos: new THREE.Vector3(0, 1.7, TH.spawnZ || 22), vel: new THREE.Vector3(), yaw: 0, pitch: 0, onGround: true, bob: 0, stepT: 0, shake: 0, kick: 0, lookDX: 0, lookDY: 0 };
 camera.position.copy(player.pos);
 function updateLaser(e, on, to) {
   if (!on) { if (e.laser) e.laser.visible = false; return; }
@@ -3442,7 +3450,7 @@ function netSend(m) { if (NET.hostConn && NET.hostConn.open) { try { NET.hostCon
 function netBroadcast(m) { if (NET.mode !== 'host') return; for (const c of NET.conns.values()) if (c.open) { try { c.send(m); } catch (e) {} } }
 function netTo(pid, m) { const c = NET.conns.get(pid); if (c && c.open) { try { c.send(m); } catch (e) {} } }
 function spawnX() { return NET.mode === 'solo' ? 0 : ((NET.pid % 8) - 3.5) * 3; }
-function spawnZ(pid) { return 22 - Math.floor(pid / 8) * 3; }
+function spawnZ(pid) { return (TH.spawnZ || 22) - Math.floor(pid / 8) * 3; }
 function mpStatus(t) { $('mpStatus').textContent = t; }
 // invite links must be public web addresses: inside the Android app the page origin is localhost, which no friend can open
 const LIVE_BASE = 'https://4gmxsol-tech.github.io/Muse/neon-breach10/';
@@ -4095,7 +4103,7 @@ async function lanHostConnect(txt) {
     g('lanCopy').addEventListener('click', async () => { const v = $('lanOut').value; if (!v) return; try { if (navigator.share) await navigator.share({ text: v }); else await navigator.clipboard.writeText(v); lanSay('Code copied / shared.'); } catch (e) { $('lanOut').select(); try { document.execCommand('copy'); lanSay('Code copied.'); } catch (x) {} } });
     const lj = new URLSearchParams(location.search).get('lanjoin'); if (lj) setTimeout(() => { const t = document.querySelector('button.nv[data-tab=coop]'); if (t) t.click(); $('mp').open = true; $('lanIn').value = lj; lanJoinCode(lj); }, 900);
   } }
-function mkPlayer(pid, name) { let p = NET.players.get(pid); if (!p) { p = { pid, name: name || 'Player', pos: new THREE.Vector3(0, 1.7, 22), yaw: 0, pitch: 0, hp: 100, alive: true, mv: 0, cur: 'rifle', av: null }; NET.players.set(pid, p); } if (name) p.name = name; return p; }
+function mkPlayer(pid, name) { let p = NET.players.get(pid); if (!p) { p = { pid, name: name || 'Player', pos: new THREE.Vector3(0, 1.7, TH.spawnZ || 22), yaw: 0, pitch: 0, hp: 100, alive: true, mv: 0, cur: 'rifle', av: null }; NET.players.set(pid, p); } if (name) p.name = name; return p; }
 function clientMsg(m) {
   if (!m || typeof m !== 'object') return;
   switch (m.t) {
