@@ -3434,6 +3434,10 @@ PADS.forEach((pd, i) => { pd.ring.material.opacity = 0.55 + Math.sin(t * 3 + i) 
 // =====================================================================
 const KINDS = ['health', 'armor', 'ammo', 'coin', 'rage', 'haste', 'orb', 'nuke', 'magnet', 'surge', 'emp', 'od', 'ct'], TYPE_NAMES = ['grunt', 'scout', 'heavy', 'boss', 'bomber', 'sentinel', 'guardian', 'drone', 'stalker', 'splitter', 'weaver', 'bulwark', 'mender', 'charger', 'ravager', 'shifter', 'anchor', 'hexer', 'burrower', 'jammer', 'berserk', 'leech'], ANIMS = ['Idle', 'Walking', 'Running', 'Punch', 'Death'];
 const r2 = (v) => Math.round(v * 100) / 100;
+const RDY = {};
+function rdyBcast() { const s = {}; for (const pl of NET.players.values()) s[pl.pid] = RDY[pl.pid] ? 1 : 0; s[0] = RDY[0] ? 1 : 0; netBroadcast({ t: 'rdys', s }); if (window.__rdyUpdate) window.__rdyUpdate(s); }
+window.__rdySet = (r) => { if (NET.mode === 'host') { RDY[0] = r ? 1 : 0; rdyBcast(); } else if (NET.mode === 'client') netSend({ t: 'rdy', r: r ? 1 : 0 }); };
+window.__rdyReset = () => { for (const k of Object.keys(RDY)) delete RDY[k]; if (NET.mode === 'host') rdyBcast(); };
 function netSend(m) { if (NET.hostConn && NET.hostConn.open) { try { NET.hostConn.send(m); } catch (e) {} } }
 function netBroadcast(m) { if (NET.mode !== 'host') return; for (const c of NET.conns.values()) if (c.open) { try { c.send(m); } catch (e) {} } }
 function netTo(pid, m) { const c = NET.conns.get(pid); if (c && c.open) { try { c.send(m); } catch (e) {} } }
@@ -3839,6 +3843,7 @@ function hostAccept(c) {
     else if (m.t === 'brl') { const b = barrels[m.i]; if (b && !b.dead && isFinite(m.d)) damageBarrel(b, Math.min(m.d, 200), b.pos.clone()); }
     else if (m.t === 'deploy') { if ((m.k === 'turret' || m.k === 'mine' || m.k === 'wall' || m.k === 'spikes' || m.k === 'slow') && isFinite(+m.x) && isFinite(+m.z)) deploy(m.k, Math.max(-R + 1, Math.min(R - 1, +m.x)), Math.max(-R + 1, Math.min(R - 1, +m.z)), isFinite(+m.a) ? +m.a : 0); }
     else if (m.t === 'take') { const k = pickups.findIndex((p) => p.id === m.id); const pl = NET.players.get(pid); if (k >= 0 && pl && pl.pos.distanceTo(pickups[k].m.position) < 4.5) { const p = pickups[k]; netTo(pid, { t: 'give', k: p.kind, v: p.val }); scene.remove(p.m); pickups.splice(k, 1); } }
+    else if (m.t === 'rdy') { RDY[pid] = m.r ? 1 : 0; rdyBcast(); }
     else if (m.t === 'emo') { const pl = NET.players.get(pid); showEmo(pl ? pl.name : '', String(m.e).slice(0, 4)); netBroadcastExcept(pid, { t: 'emo', pid, e: String(m.e).slice(0, 4) }); }
     else if (m.t === 'ping') { const pl = NET.players.get(pid); const px = +m.x || 0, pz = +m.z || 0; showPing(px, pz, pl ? pl.name : '', pid); netBroadcastExcept(pid, { t: 'ping', pid, x: px, z: pz }); }
     else if (m.t === 'phit') { const t2 = +m.pid; const sp = NET.players.get(pid); if ((t2 === 0 || NET.players.has(t2)) && isFinite(m.d)) { const dd = Math.min(Math.max(m.d, 0), 400), sx = sp ? sp.pos.x : 0, sz = sp ? sp.pos.z : 0; if (t2 === 0) { state.lastBy = pid; hurt(dd, new THREE.Vector3(sx, 0, sz)); } else netTo(t2, { t: 'hurt', n: dd, x: sx, z: sz, by: pid }); } }
@@ -4103,6 +4108,7 @@ function clientMsg(m) {
     case 'ping': { const p = NET.players.get(m.pid); showPing(+m.x || 0, +m.z || 0, m.pid === 0 ? 'Host' : (p ? p.name : ''), m.pid); break; }
     case 'mev': mevStart(m.k, m.pts, m.len); break;
     case 'kf': { const _m = { n: m.n, w: '', h: m.h, t: m.t, b: m.b }; if (window.__kfShow) window.__kfShow(_m); break; }
+    case 'rdys': { if (window.__rdyUpdate) window.__rdyUpdate(m.s || {}); break; }
     case 'emo': { const p = NET.players.get(m.pid); showEmo(m.pid === 0 ? 'Host' : (p ? p.name : ''), String(m.e).slice(0, 4)); break; }
     case 'sw': swStart(+m.x || 0, +m.z || 0); break;
     case 'pulse': healPulse(+m.x || 0, +m.z || 0, 40); break;

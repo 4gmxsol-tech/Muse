@@ -7,7 +7,7 @@
 #nbHome{position:fixed;inset:0;z-index:9;display:none;color:#fff;font-family:system-ui,-apple-system,Segoe UI,Roboto,sans-serif;background:linear-gradient(90deg,rgba(6,4,12,.92) 0%,rgba(10,6,20,.7) 45%,rgba(10,6,20,.25) 100%),radial-gradient(ellipse at 80% 20%,rgba(255,60,160,.18),transparent 60%);padding:max(18px,env(safe-area-inset-top)) max(26px,env(safe-area-inset-right)) max(16px,env(safe-area-inset-bottom)) max(26px,env(safe-area-inset-left));box-sizing:border-box;grid-template-columns:minmax(0,1.05fr) minmax(0,1fr);grid-template-rows:1fr auto;gap:18px 34px}
 body.nbh #nbHome{display:grid}
 body.nbh #menu .card,body.nbh #shellNav{display:none!important}
-body.nbh #nbParty{display:none!important}
+body.nbh #nbParty,body.nbh #pwaBtn{display:none!important}
 body.nbh #menu{background:transparent!important;backdrop-filter:none!important}
 #nbHome .hero{display:flex;flex-direction:column;justify-content:center;gap:14px;padding-top:70px;min-height:0}
 #nbHome .ttl{margin:0;font-size:clamp(40px,7.2vw,96px);line-height:.92;font-weight:900;letter-spacing:.06em;color:#ff9a5a;text-shadow:0 0 30px rgba(255,120,60,.5),0 0 90px rgba(255,60,160,.25)}
@@ -17,6 +17,16 @@ body.nbh #menu{background:transparent!important;backdrop-filter:none!important}
 #nbHome .cta{display:flex;gap:12px;flex-wrap:wrap;margin-top:6px}
 #nbHome .play{font:900 clamp(20px,3.4vw,30px) system-ui,sans-serif;letter-spacing:.16em;color:#1a0f08;background:linear-gradient(180deg,#ffb25a,#ff7a2a);border:0;border-radius:16px;padding:18px clamp(34px,6vw,70px);min-height:60px;cursor:pointer;box-shadow:0 6px 0 #a8501a,0 14px 40px rgba(255,120,50,.45);animation:nbpulse 2.4s ease-in-out infinite}
 #nbHome .play:active{transform:translateY(5px);box-shadow:0 1px 0 #a8501a}
+#nbRdy{display:none;flex-direction:column;gap:6px;max-width:460px}
+body.nbnet #nbRdy{display:flex}
+#nbRdy .rw{display:flex;align-items:center;gap:10px;padding:7px 12px;border-radius:12px;background:rgba(18,14,32,.8);border:1px solid rgba(255,255,255,.12);font:700 13px system-ui,sans-serif;letter-spacing:.06em}
+#nbRdy .rw i{width:12px;height:12px;border-radius:50%;background:#555;flex:0 0 auto}
+#nbRdy .rw.on i{background:#40ff80;box-shadow:0 0 10px #40ff80}
+#nbRdy .rw b{flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#nbRdy .rw em{font-style:normal;font-size:11px;color:#9a8fb8}
+#nbRdy .rw.on em{color:#40ff80}
+#nbRdy .rw.me{border-color:rgba(255,178,90,.7)}
+#nbHome .play.rd{animation:none;background:linear-gradient(180deg,#5aff9a,#1fbf5a);box-shadow:0 6px 0 #0e7a35,0 14px 40px rgba(40,255,120,.35)}
 #nbHome .party{font:800 15px system-ui,sans-serif;letter-spacing:.12em;color:#e8f4ff;background:linear-gradient(180deg,#2c4a6e,#1b2f4a);border:1px solid rgba(124,232,255,.45);border-radius:16px;padding:0 24px;min-height:60px;cursor:pointer;box-shadow:0 5px 0 #0e1a2c,0 0 22px rgba(80,200,255,.2)}
 #nbHome .party:active{transform:translateY(4px);box-shadow:0 1px 0 #0e1a2c}
 @keyframes nbpulse{50%{box-shadow:0 6px 0 #a8501a,0 14px 56px rgba(255,140,60,.75)}}
@@ -47,7 +57,7 @@ body.menuopen:not(.nbh).nbleg #nbBack{display:block}
     coop: SV('<path d="M12 3l8 3v6c0 5-3.5 8-8 9-4.5-1-8-4-8-9V6z"/>')
   };
   const h = document.createElement('div'); h.id = 'nbHome';
-  h.innerHTML = '<div class="hero"><div class="sub">3D WAVE SHOOTER</div><h1 class="ttl">NEON<b>BREACH</b></h1><div class="stats" id="nbhStats"></div><div id="nbLvl"></div><div class="cta"><button class="play" id="nbhPlay" type="button">PLAY</button><button class="party" id="nbhParty" type="button">PLAY WITH FRIENDS</button></div></div>' +
+  h.innerHTML = '<div class="hero"><div class="sub">3D WAVE SHOOTER</div><h1 class="ttl">NEON<b>BREACH</b></h1><div class="stats" id="nbhStats"></div><div id="nbLvl"></div><div id="nbRdy"></div><div class="cta"><button class="play" id="nbhPlay" type="button">PLAY</button><button class="party" id="nbhParty" type="button">PLAY WITH FRIENDS</button></div></div>' +
     '<div class="sel"><div class="sc" id="nbhMode"><div class="ic">' + SV('<path d="M5 21V4h12l-2 4 2 4H5"/>') + '</div><div class="tx"><small>Mode</small><b></b></div><button type="button" data-d="-1">&#8249;</button><button type="button" data-d="1">&#8250;</button></div>' +
     '<div class="sc" id="nbhMap"><div class="th"></div><div class="tx"><small>Arena</small><b></b></div><button type="button" data-d="-1">&#8249;</button><button type="button" data-d="1">&#8250;</button></div>' +
     '<div class="sc" id="nbhDiff"><div class="ic">' + SV('<path d="M12 3c3 4 5 6 5 10a5 5 0 0 1-10 0c0-2 1-3 2-4 0 2 1 3 2 3 0-3-1-5 1-9z"/>') + '</div><div class="tx"><small>Difficulty</small><b></b></div><button type="button" data-d="-1">&#8249;</button><button type="button" data-d="1">&#8250;</button></div></div>' +
@@ -55,6 +65,31 @@ body.menuopen:not(.nbh).nbleg #nbBack{display:block}
   document.body.appendChild(h);
   const back = document.createElement('button'); back.id = 'nbBack'; back.type = 'button'; back.textContent = '\u2039 HOME'; document.body.appendChild(back);
 
+
+  const NETG = () => (window.__game && window.__game.net) || null;
+  let rdy = {}, myReady = false;
+  const roster = () => { const n = NETG(); if (!n || n.mode === 'solo') return []; const out = [], seen = new Set(); const add = (pid, name) => { if (seen.has(pid)) return; seen.add(pid); out.push({ pid, name }); }; add(0, n.mode === 'host' ? (n.name || 'Host') : 'Host'); if (n.mode === 'client') add(n.pid, (n.name || 'You') + ' (you)'); n.players.forEach((p) => add(p.pid, p.pid === n.pid ? (p.name || 'You') + ' (you)' : p.name)); return out.sort((a, b) => a.pid - b.pid); };
+  const rdyRender = () => {
+    const n = NETG(), net = n && n.mode !== 'solo' && !!(n.room || ($('roomCode') && $('roomCode').textContent.trim()));
+    rdy[0] = 1; document.body.classList.toggle('nbnet', !!net);
+    const box = h.querySelector('#nbRdy'), pb = h.querySelector('#nbhPlay');
+    if (!net) { pb.textContent = 'PLAY'; pb.classList.remove('rd'); return; }
+    const L = roster(), isHost = n.mode === 'host', cnt = L.filter((p) => rdy[p.pid]).length;
+    box.innerHTML = L.map((p) => '<div class="rw' + (rdy[p.pid] ? ' on' : '') + (p.pid === (n.pid || 0) ? ' me' : '') + '"><i></i><b>' + String(p.name || 'Player').replace(/[<>&]/g, '') + '</b><em>' + (p.pid === 0 ? 'HOST · ' : '') + (rdy[p.pid] ? 'READY' : 'WAITING') + '</em></div>').join('');
+    if (isHost) { pb.textContent = 'START ' + cnt + '/' + L.length; pb.classList.toggle('rd', cnt === L.length && L.length > 1); }
+    else { pb.textContent = myReady ? 'READY \u2713' : 'READY UP'; pb.classList.toggle('rd', myReady); }
+  };
+  window.__rdyUpdate = (s) => { rdy = s || {}; const n = NETG(); myReady = !!(n && rdy[n.mode === 'host' ? 0 : n.pid]); rdyRender(); };
+  h.querySelector('#nbhPlay').addEventListener('click', (e) => {
+    const n = NETG(); if (!n || n.mode === 'solo') return;
+    e.stopImmediatePropagation();
+    if (n.mode === 'client') { myReady = !myReady; window.__rdySet(myReady); rdyRender(); return; }
+    const L = roster(), cnt = L.filter((p) => p.pid === 0 || rdy[p.pid]).length;
+    if (cnt < L.length && L.length > 1 && !confirm((L.length - cnt) + ' player(s) not ready. Start anyway?')) return;
+    window.__rdyReset && window.__rdyReset(); $('play').click();
+  }, true);
+  ['roomCode', 'plist'].forEach((id) => { const e = $(id); if (e) new MutationObserver(rdyRender).observe(e, { childList: true, subtree: true, characterData: true }); });
+  setInterval(rdyRender, 1500);
   const rowsOf = () => ({ m: [...document.querySelectorAll('#modeRow .chip')], a: [...document.querySelectorAll('#mapRow .mapc')], d: [...document.querySelectorAll('#diffRow .chip')] });
   const activeIdx = (arr) => Math.max(0, arr.findIndex((e) => e.classList.contains('on')));
   const txt = (e) => (e.querySelector('b') ? e.querySelector('b').textContent : (e.dataset.mo || e.dataset.d || e.textContent)).trim();
