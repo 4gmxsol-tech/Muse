@@ -1775,9 +1775,79 @@ const _fw = new THREE.Vector3();
 const bolts = []; const boltGeo = new THREE.SphereGeometry(0.14, 8, 6); const boltMat = new THREE.MeshBasicMaterial({ color: 0xff8a3d }); const boltMatB = new THREE.MeshBasicMaterial({ color: 0xff4fd8 }); const boltMatC = new THREE.MeshBasicMaterial({ color: 0x40e8ff });
 const player = { pos: new THREE.Vector3(0, 1.7, TH.spawnZ || 22), vel: new THREE.Vector3(), yaw: 0, pitch: 0, onGround: true, bob: 0, stepT: 0, shake: 0, kick: 0, lookDX: 0, lookDY: 0 };
 camera.position.copy(player.pos);
-// ---------- v12e151: third-person camera, rigged human soldier (settings.cam: fp/near/far, set by camview.js) ----------
-const TPC = { av: null, mixer: null, acts: null, spine: null, handR: null, last: 0, proc: null }; window.__tpc = TPC;
+// ---------- v12e153: character roster + face-movement third-person camera ----------
+const TPC = { av: null, mixer: null, acts: null, spine: null, rig: null, last: 0, proc: null, face: undefined }; window.__tpc = TPC;
 const _tpcRay = new THREE.Raycaster(); const _tpcV = new THREE.Vector3(); const _tpcD = new THREE.Vector3();
+const NB_CHARS = [
+  { id: 'soldier', name: 'Vanguard', url: 'assets/soldier.glb', h: 1.78, yaw: 0, anims: { idle: ['idle'], walk: ['walk'], run: ['run'] }, rifle: true },
+  { id: 'knight', name: 'Knight', url: 'assets/kay_knight.glb', h: 1.85, yaw: 0, anims: { idle: ['idle'], walk: ['walking_a'], run: ['running_a'] } },
+  { id: 'rogue', name: 'Rogue', url: 'assets/kay_rogue.glb', h: 1.85, yaw: Math.PI, anims: { idle: ['idle'], walk: ['walking_a'], run: ['running_a'] } },
+  { id: 'mage', name: 'Mage', url: 'assets/kay_mage.glb', h: 1.85, yaw: Math.PI, anims: { idle: ['idle'], walk: ['walking_a'], run: ['running_a'] } },
+  { id: 'barbarian', name: 'Barbarian', url: 'assets/kay_barbarian.glb', h: 1.9, yaw: 0, anims: { idle: ['idle'], walk: ['walking_a'], run: ['running_a'] } },
+  { id: 'robot', name: 'Bolt', url: 'models/RobotExpressive.glb', h: 1.7, yaw: Math.PI, anims: { idle: ['idle'], walk: ['walking'], run: ['running'] } }
+];
+const _charCache = {};
+function nbCharDef(id) { return NB_CHARS.find(c => c.id === id) || NB_CHARS[0]; }
+function nbCharId() { try { return JSON.parse(localStorage.getItem('nb10char') || '"soldier"'); } catch (e) { return 'soldier'; } }
+function nbSkinHex() { try { return JSON.parse(localStorage.getItem('nb10skin') || 'null'); } catch (e) { return null; } }
+function loadChar(id) {
+  const def = nbCharDef(id);
+  if (!_charCache[def.id]) {
+    _charCache[def.id] = new Promise((resolve) => {
+      new GLTFLoader().load(def.url, (gt) => {
+        const bb = new THREE.Box3().setFromObject(gt.scene);
+        resolve({ def, gt, nativeH: Math.max(0.3, bb.max.y - bb.min.y), minY: bb.min.y });
+      }, undefined, () => resolve(null));
+    });
+  }
+  return _charCache[def.id];
+}
+function nbTintGroup(root, hex) {
+  root.traverse(o => {
+    if ((!o.isMesh && !o.isSkinnedMesh) || o.userData.noTint) return;
+    (Array.isArray(o.material) ? o.material : [o.material]).forEach(mat => {
+      if (!mat || !mat.color) return;
+      if (mat.userData.nbOrig === undefined) mat.userData.nbOrig = mat.color.getHex();
+      if (hex == null) mat.color.setHex(mat.userData.nbOrig);
+      else mat.color.setHex(mat.userData.nbOrig).multiply(new THREE.Color(hex));
+    });
+  });
+}
+function buildRig(inst) {
+  const rig = SkeletonUtils.clone(inst.gt.scene);
+  rig.traverse(o => { if (o.isMesh || o.isSkinnedMesh) o.frustumCulled = false; });
+  const sc = inst.def.h / inst.nativeH;
+  rig.scale.setScalar(sc);
+  rig.position.y = -inst.minY * sc;
+  const wrap = new THREE.Group();
+  wrap.add(rig);
+  const mixer = new THREE.AnimationMixer(rig);
+  const all = {};
+  inst.gt.animations.forEach(c => { all[c.name.toLowerCase()] = mixer.clipAction(c); });
+  const pick = (keys) => { for (let i = 0; i < keys.length; i++) { if (all[keys[i]]) return all[keys[i]]; } return null; };
+  const acts = { idle: pick(inst.def.anims.idle), walk: pick(inst.def.anims.walk), run: pick(inst.def.anims.run) };
+  ['idle', 'walk', 'run'].forEach(n => { if (acts[n]) { acts[n].play(); acts[n].setEffectiveWeight(n === 'idle' ? 1 : 0); } });
+  let spine = null;
+  rig.traverse(o => { if (o.isBone && !spine && /spine1|spine_1|^spine$/.test(o.name.toLowerCase())) spine = o; });
+  return { wrap, rig, mixer, acts, spine };
+}
+function attachRifle(rig) {
+  let hand = null;
+  rig.traverse(o => {
+    if (o.isBone && !hand) {
+      const n = o.name.toLowerCase();
+      if (n.indexOf('righthand') >= 0 && n.indexOf('index') < 0 && n.indexOf('thumb') < 0) hand = o;
+    }
+  });
+  if (!hand) return;
+  const rp = makeRifleProp();
+  rp.traverse(o => { o.userData.noTint = true; });
+  const ws = new THREE.Vector3(); hand.getWorldScale(ws);
+  rp.scale.setScalar(1 / Math.max(1e-6, ws.x));
+  rp.rotation.set(-Math.PI / 2, 0, 0);
+  rp.position.set(9, 3, 0);
+  hand.add(rp);
+}
 function makeProcAvatar() {
   const acc = new THREE.Color(colHex(settings.col));
   const cloth = new THREE.MeshStandardMaterial({ color: 0x6b7a52, roughness: 0.92, metalness: 0.03, emissive: 0x141a0e, emissiveIntensity: 0.9 });
@@ -1832,42 +1902,72 @@ function makeRifleProp() {
   add(new THREE.BoxGeometry(0.045, 0.06, 0.18), 0, -0.01, 0.26);
   return r;
 }
+function nbMountChar(g, inst) {
+  if (!inst) { const pa = makeProcAvatar(); g.add(pa); TPC.proc = pa.userData; return; }
+  const b = buildRig(inst);
+  b.rig.rotation.y = inst.def.yaw || 0;
+  g.add(b.wrap);
+  TPC.mixer = b.mixer; TPC.acts = b.acts; TPC.spine = b.spine; TPC.rig = b.rig;
+  if (inst.def.rifle) attachRifle(b.rig);
+  nbTintGroup(b.wrap, nbSkinHex());
+}
 function makeTpcAvatar() {
   const g = new THREE.Group();
   const fill = new THREE.PointLight(0xffe0b8, 0.5, 3.5, 1.6); fill.position.set(0.3, 2.1, 1.1); g.add(fill);
-  new GLTFLoader().load('assets/soldier.glb', (gt) => {
-    const rig = gt.scene;
-    rig.traverse(o => { if (o.isMesh || o.isSkinnedMesh) o.frustumCulled = false; });
-    const bb = new THREE.Box3().setFromObject(rig); const h = Math.max(0.5, bb.max.y - bb.min.y);
-    rig.scale.setScalar(1.78 / h);
-    // model natively faces -Z, same as player forward; no extra rotation
-    g.add(rig);
-    TPC.mixer = new THREE.AnimationMixer(rig);
-    TPC.acts = {};
-    gt.animations.forEach(c => {
-      const a = TPC.mixer.clipAction(c); TPC.acts[c.name.toLowerCase()] = a;
-      if (/^(idle|walk|run)$/.test(c.name.toLowerCase())) { a.play(); a.setEffectiveWeight(c.name.toLowerCase() === 'idle' ? 1 : 0); }
-    });
-    rig.traverse(o => {
-      if (o.isBone) {
-        const n = o.name.toLowerCase();
-        if (!TPC.spine && n.indexOf('spine1') >= 0) TPC.spine = o;
-        if (!TPC.handR && n.indexOf('righthand') >= 0 && n.indexOf('index') < 0 && n.indexOf('thumb') < 0) TPC.handR = o;
-      }
-    });
-    if (TPC.handR) {
-      const rp = makeRifleProp();
-      const ws = new THREE.Vector3(); TPC.handR.getWorldScale(ws);
-      rp.scale.setScalar(1 / Math.max(1e-6, ws.x));
-      rp.rotation.set(-Math.PI / 2, 0, 0);
-      rp.position.set(9, 3, 0);
-      TPC.handR.add(rp);
-    }
-  }, undefined, () => {
-    const pa = makeProcAvatar(); g.add(pa); TPC.proc = pa.userData;
-  });
+  TPC.face = player.yaw;
+  loadChar(nbCharId()).then(inst => nbMountChar(g, inst));
   return g;
 }
+window.__nbChars = NB_CHARS.map(c => ({ id: c.id, name: c.name }));
+window.__nbSetChar = (id) => {
+  try { localStorage.setItem('nb10char', JSON.stringify(id)); } catch (e) {}
+  if (!TPC.av) return;
+  TPC.av.children.slice().forEach(c => { if (!c.isLight) TPC.av.remove(c); });
+  TPC.mixer = null; TPC.acts = null; TPC.spine = null; TPC.rig = null; TPC.proc = null;
+  loadChar(id).then(inst => nbMountChar(TPC.av, inst));
+};
+window.__nbSetSkin = (hex) => {
+  try { localStorage.setItem('nb10skin', JSON.stringify(hex)); } catch (e) {}
+  if (TPC.rig) nbTintGroup(TPC.av, hex);
+};
+window.__nbPreview = (() => {
+  let renderer = null, pscene = null, pcam = null, holder = null, pmix = null, raf = 0, last = 0;
+  const tick = (t) => {
+    raf = requestAnimationFrame(tick);
+    const dt = Math.min(0.05, ((t - last) / 1000) || 0.016); last = t;
+    if (pmix) pmix.update(dt);
+    if (holder) holder.rotation.y += dt * 0.7;
+    if (renderer && pscene && pcam) renderer.render(pscene, pcam);
+  };
+  return {
+    mount(canvas) {
+      if (!renderer) {
+        renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: true });
+        pscene = new THREE.Scene();
+        pscene.add(new THREE.HemisphereLight(0xcfd8ff, 0x30283a, 1.4));
+        const dl = new THREE.DirectionalLight(0xfff0dd, 1.6); dl.position.set(2, 4, -3); pscene.add(dl);
+        pcam = new THREE.PerspectiveCamera(40, 1, 0.1, 50);
+        pcam.position.set(0, 1.12, -4.3); pcam.lookAt(0, 0.82, 0);
+      }
+      const w = canvas.clientWidth || 300, h = canvas.clientHeight || 300;
+      renderer.setSize(w, h, false);
+      pcam.aspect = w / h; pcam.updateProjectionMatrix();
+      if (!raf) { last = performance.now(); raf = requestAnimationFrame(tick); }
+    },
+    show(charId, tint) {
+      loadChar(charId).then(inst => {
+        if (!inst || !pscene) return;
+        if (holder) pscene.remove(holder);
+        const b = buildRig(inst);
+        b.rig.rotation.y = inst.def.yaw || 0;
+        holder = new THREE.Group(); holder.add(b.wrap); pscene.add(holder);
+        pmix = b.mixer;
+        nbTintGroup(b.wrap, tint);
+      });
+    },
+    unmount() { if (raf) cancelAnimationFrame(raf); raf = 0; }
+  };
+})();
 function thirdCam(mode) {
   if (!TPC.av) { TPC.av = makeTpcAvatar(); scene.add(TPC.av); }
   const tp = mode !== 'fp';
@@ -1888,10 +1988,15 @@ function thirdCam(mode) {
   if (rr > mR) { camera.position.x *= mR / rr; camera.position.z *= mR / rr; }
   camera.position.y = Math.max(0.5, Math.min(26, camera.position.y));
   TPC.av.position.set(px, player.pos.y - 1.7, pz);
-  TPC.av.rotation.y = player.yaw;
+  const now = performance.now(); const dt = Math.min(0.05, ((now - TPC.last) / 1000) || 0.016); TPC.last = now;
   const sp = Math.hypot(player.vel.x, player.vel.z);
+  let targetYaw = player.yaw;
+  if (sp > 0.8) targetYaw = Math.atan2(-player.vel.x, -player.vel.z);
+  let dyaw = targetYaw - (TPC.face === undefined ? player.yaw : TPC.face);
+  while (dyaw > Math.PI) dyaw -= 2 * Math.PI; while (dyaw < -Math.PI) dyaw += 2 * Math.PI;
+  TPC.face = (TPC.face === undefined ? player.yaw : TPC.face) + dyaw * Math.min(1, dt * 9);
+  TPC.av.rotation.y = TPC.face;
   if (TPC.mixer && TPC.acts) {
-    const now = performance.now(); const dt = Math.min(0.05, ((now - TPC.last) / 1000) || 0.016); TPC.last = now;
     TPC.mixer.update(dt);
     const rw = THREE.MathUtils.smoothstep(sp, 3.5, 6), ww = THREE.MathUtils.smoothstep(sp, 0.4, 2.5) * (1 - rw), iw = Math.max(0, 1 - ww - rw);
     if (TPC.acts.idle) TPC.acts.idle.setEffectiveWeight(iw);
