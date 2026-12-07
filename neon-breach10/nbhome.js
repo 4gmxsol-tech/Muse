@@ -46,6 +46,7 @@ body.nbnet #nbRdy{display:flex}
 #nbBack{position:fixed;right:max(70px,env(safe-area-inset-right));top:max(12px,env(safe-area-inset-top));z-index:10;display:none;font:800 13px system-ui,sans-serif;letter-spacing:.12em;color:#fff;background:rgba(18,14,32,.92);border:1px solid rgba(255,138,61,.6);border-radius:12px;padding:0 16px;min-height:44px;cursor:pointer}
 body.menuopen:not(.nbh).nbleg #nbBack{display:block}
 @media (max-width:760px),(max-aspect-ratio:1/1){#nbHome{grid-template-columns:1fr;grid-template-rows:auto auto 1fr auto;overflow:auto;gap:12px}#nbHome .hero,#nbHome .sel{padding-top:60px;gap:10px}#nbHome .sel{padding-top:0}#nbHome .ttl{font-size:clamp(36px,13vw,64px)}}
+@media (max-height:700px){#nbHome .sel{gap:8px}#nbHome .sc{padding:7px 12px}#nbHome .sc .th,#nbHome .sc .ic,#nbhXh .pv{width:46px!important;height:46px!important}#nbHome .sc button{width:40px;height:40px}}
 @media (max-height:480px) and (min-aspect-ratio:1/1){#nbHome{gap:8px 24px}#nbHome .hero,#nbHome .sel{padding-top:34px;gap:8px}#nbHome .ttl{font-size:clamp(30px,8vh,48px)}#nbHome .sub,#nbHome .stats{display:none}#nbHome .play{padding:10px 36px;min-height:48px;font-size:18px}#nbHome .party{min-height:48px}#nbHome .sc{padding:6px 10px}#nbHome .sc .th,#nbHome .sc .ic{width:46px;height:36px}#nbHome .dock button{min-height:44px;padding:4px}#nbHome .dock .sv{font-size:16px}}
 `;
   document.head.appendChild(css);
