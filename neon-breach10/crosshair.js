@@ -30,7 +30,7 @@
       const bar = (w, h, x, y) => '<i style="width:' + w * z + 'px;height:' + h * z + 'px;margin:' + (-h * z / 2 + y) + 'px 0 0 ' + (-w * z / 2 + x) + 'px;background:' + col + '"></i>';
       pv.innerHTML = sty === 'dot' ? '<i style="width:' + 6 * z + 'px;height:' + 6 * z + 'px;margin:' + (-3 * z) + 'px 0 0 ' + (-3 * z) + 'px;border-radius:50%;background:' + col + '"></i>' : (sty === 'gap' ? bar(8, 2, -9 * z, 0) + bar(8, 2, 9 * z, 0) + bar(2, 8, 0, -9 * z) + bar(2, 8, 0, 9 * z) : bar(26, 2, 0, 0) + bar(2, 26, 0, 0));
       c.querySelector('b').textContent = STY[s.y][0] + ' \u00b7 ' + COL[s.c][0];
-      c.querySelector('em').textContent = SZ[s.z][0].toUpperCase() + ' \u00b7 TAP BUTTONS TO CHANGE';
+      c.querySelector('em').textContent = SZ[s.z][0].toUpperCase() + ' SIZE';
     };
     c.addEventListener('click', (e) => { const b = e.target.closest('button[data-k]'); if (!b) return; const k = b.dataset.k; s[k] = (s[k] + 1) % (k === 'c' ? COL.length : k === 'z' ? SZ.length : STY.length); apply(); draw(); });
     draw();
