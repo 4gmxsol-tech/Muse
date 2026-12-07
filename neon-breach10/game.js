@@ -1840,7 +1840,7 @@ function makeTpcAvatar() {
     rig.traverse(o => { if (o.isMesh || o.isSkinnedMesh) o.frustumCulled = false; });
     const bb = new THREE.Box3().setFromObject(rig); const h = Math.max(0.5, bb.max.y - bb.min.y);
     rig.scale.setScalar(1.78 / h);
-    rig.rotation.y = Math.PI;
+    // model natively faces -Z, same as player forward; no extra rotation
     g.add(rig);
     TPC.mixer = new THREE.AnimationMixer(rig);
     TPC.acts = {};
