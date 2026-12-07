@@ -4037,16 +4037,21 @@ function tryRelayJoin(code, timeoutMs) {
   });
 }
 async function joinChain(code, silent) {
-  const stages = [{ id: 'direct', cfg: ICE }];
+  let stages = [{ id: 'direct', cfg: ICE }];
   for (const t of TURNS) stages.push({ id: t.id, cfg: { iceServers: ICE.iceServers.concat(t.ice) } });
+  let lastVia = ''; try { lastVia = sessionStorage.getItem('nbvia:' + code) || ''; } catch (e) {}
+  if (lastVia === 'relay') {
+    if (!silent) mpStatus('Reconnecting through the relay... (room ' + code + ')'); netUi();
+    const rc0 = await tryRelayJoin(code, 8000); if (rc0) { NET.via = 'relay'; return rc0; }
+  } else if (lastVia) { const i = stages.findIndex((x) => x.id === lastVia); if (i > 0) stages = [stages[i]].concat(stages.slice(0, i), stages.slice(i + 1)); }
   for (const s of stages) {
     if (!silent) mpStatus('Trying ' + s.id + '... (room ' + code + ')'); netUi();
-    try { const c = await tryPeerJoin(code, s.cfg, 8000); NET.via = s.id; return c; }
+    try { const c = await tryPeerJoin(code, s.cfg, 5000); NET.via = s.id; try { sessionStorage.setItem('nbvia:' + code, s.id); } catch (e) {} return c; }
     catch (e) { const d = s.id + ': ' + e; if (NET.diag[NET.diag.length - 1] !== d) NET.diag.push(d); }
   }
   if (!silent) mpStatus('Trying relay servers... (room ' + code + ')');
   const rc = await tryRelayJoin(code, 10000);
-  if (rc) { NET.via = 'relay'; return rc; }
+  if (rc) { NET.via = 'relay'; try { sessionStorage.setItem('nbvia:' + code, 'relay'); } catch (e) {} return rc; }
   if (NET.diag[NET.diag.length - 1] !== 'relay: unreachable') NET.diag.push('relay: unreachable');
   return null;
 }
