@@ -27,6 +27,7 @@
     sel(d) { doJoin(d.k, d.t, d.l); },
     board() { page('FRIENDS LEADERBOARD', '<div style="max-height:56vh;overflow:auto">' + (window.__nbBoardHtml ? window.__nbBoardHtml() : '') + '</div>', true); },
     share() { const v = $('roomLink') && $('roomLink').value; if (!v) return; if (navigator.share) navigator.share({ text: 'Join my Neon Breach game: ' + v }).catch(() => {}); else { try { navigator.clipboard.writeText(v); say('Link copied'); } catch (e) {} } },
+    qr() { const v = $('roomLink') && $('roomLink').value; if (!v) { say('Room link not ready yet, wait a moment'); return; } page('SCAN TO JOIN', '<div style="display:grid;place-items:center;padding:12px;background:#fff;border-radius:16px;width:fit-content;margin:4px auto"><canvas id="nbQrCv"></canvas></div><div style="text-align:center;font:800 20px system-ui;letter-spacing:.2em;color:#ffd23f">' + (($('roomCode') || {}).textContent || '') + '</div>', true); say('Friend scans this with their phone camera'); (async () => { try { if (!window.qrcode) await new Promise((res, rej) => { const s = document.createElement('script'); s.src = 'lib/qrgen.js'; s.onload = res; s.onerror = rej; document.head.appendChild(s); }); const q = window.qrcode(0, 'L'); q.addData(v); q.make(); const n = q.getModuleCount(), cv = el.querySelector('#nbQrCv'); if (!cv) return; const px = Math.max(2, Math.floor(300 / (n + 8))), sz = (n + 8) * px; cv.width = cv.height = sz; const x = cv.getContext('2d'); x.fillStyle = '#fff'; x.fillRect(0, 0, sz, sz); x.fillStyle = '#140a24'; for (let r = 0; r < n; r++) for (let c = 0; c < n; c++) if (q.isDark(r, c)) x.fillRect((c + 4) * px, (r + 4) * px, px, px); cv.style.width = 'min(240px,60vw)'; cv.style.height = cv.style.width; cv.style.imageRendering = 'pixelated'; } catch (e) { say('QR unavailable, use Share link'); } })(); },
     pairs() { NB().btSettings(); },
     go(d) { const v = el.querySelector('input').value.trim(); if (d.k === 'net') { $('roomIn').value = v.toUpperCase(); const n = $('nick'); if (n && !n.value.trim()) n.value = 'Player' + Math.floor(Math.random() * 90 + 10); say('Joining...'); $('mpJoin').click(); watchJoin(); } else doJoin('wifi', v || info().gw, 'WIFI'); }
   };
@@ -43,7 +44,7 @@
     if (window.__pendingMap) { try { sessionStorage.setItem('nbfrhost', k); } catch (e) {} location.href = location.pathname; return; }
     needNick(); ensureFriendsMode();
     if (k === 'net') {
-      page('INTERNET HOST', '<div class="big" id="nbFrCode">...</div><div class="g"><button class="b" data-a="share">Share link</button></div>', true);
+      page('INTERNET HOST', '<div class="big" id="nbFrCode">...</div><div class="g"><button class="b" data-a="share">Share link</button><button class="b" data-a="qr">Show QR</button></div>', true);
       say('Making room...'); if (!(N().NET.mode === 'host')) $('mpHost').click();
       tick = setInterval(() => { const n = N().NET; const c = el.querySelector('#nbFrCode'); if (c && n.mode === 'host' && n.room) { c.textContent = n.room; say('Players: ' + roster() + '. Press CLOSE, then PLAY to start.'); } }, 600); return;
     }
