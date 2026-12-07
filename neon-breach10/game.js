@@ -319,7 +319,17 @@ const MAPS = {
     bags: [], lamps: [[-34, -34], [34, -34], [-34, 34], [34, 34]], barrels: [[-18, 18], [18, -18]], pits: [] },
 };
 const MAP = (() => { const q = new URLSearchParams(location.search).get('map'); if (q && MAPS[q]) return q; return MAPS[save.map] ? save.map : 'depot'; })();
+const KIT = (() => { try { const k = localStorage.getItem('nb10kit'); return ['open', 'cover', 'maze'].indexOf(k) >= 0 ? k : 'std'; } catch (e) { return 'std'; } })();
 const TH = MAPS[MAP];
+// arena kit: same seeded layout on every phone. open = no crates, cover = extra crates, maze = extra crates and short walls
+if (KIT !== 'std' && !TH.__kit) {
+  TH.__kit = KIT; let sd = 0; for (const ch of MAP + KIT) sd = (sd * 31 + ch.charCodeAt(0)) | 0;
+  const rr = () => { sd = (sd + 0x6D2B79F5) | 0; let t = Math.imul(sd ^ (sd >>> 15), 1 | sd); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
+  const Rk = TH.R || 30, sz = TH.spawnZ || 22, hit = (x, z, w) => { const all = (TH.crates || []).map((c) => [c[0], c[1], c[2]]).concat((TH.walls || []).map((c) => [c[0], c[1], Math.max(c[2], c[3])]), (TH.barrels || []).map((c) => [c[0], c[1], 1.4])); return all.some((c) => Math.abs(c[0] - x) < (c[2] + w) / 2 + 1.5 && Math.abs(c[1] - z) < (c[2] + w) / 2 + 1.5) || Math.hypot(x, z - sz) < 7 || Math.hypot(x, z) < 3; };
+  if (KIT === 'open') TH.crates = [];
+  else { const n = KIT === 'cover' ? 12 : 8; for (let i = 0, g = 0; i < n && g < 400; g++) { const a = rr() * 6.283, r = 6 + rr() * (Rk - 12), x = Math.cos(a) * r, z = Math.sin(a) * r, w = 1.6 + rr() * 1.2; if (!hit(x, z, w)) { (TH.crates = TH.crates || []).push([x, z, w]); i++; } }
+    if (KIT === 'maze') for (let i = 0, g = 0; i < 6 && g < 400; g++) { const a = rr() * 6.283, r = 7 + rr() * (Rk - 14), x = Math.cos(a) * r, z = Math.sin(a) * r, h = rr() < 0.5, w = h ? 6 : 0.8, d = h ? 0.8 : 6; if (!hit(x, z, 6)) { (TH.walls = TH.walls || []).push([x, z, w, d, 2.6]); i++; } } }
+}
 
 // ---------- renderer / scene ----------
 const renderer = new THREE.WebGLRenderer({ antialias: !IS_TOUCH, powerPreference: 'high-performance' });
@@ -3833,7 +3843,7 @@ function hostAccept(c) {
           if (old && old !== c) { try { old.close(); } catch (e) {} }
           pl0.gone = 0; if (pl0.goneAlive) { pl0.alive = true; pl0.goneAlive = 0; }
           pl0.name = String(m.name || pl0.name).replace(/[<>&]/g, '').slice(0, 12);
-          c.send({ t: 'wel', map: MAP, pid, host: NET.name, players: [...NET.players.values()].map((p) => ({ pid: p.pid, name: p.name })), running: NET.started });
+          c.send({ t: 'wel', map: MAP, kit: KIT, pid, host: NET.name, players: [...NET.players.values()].map((p) => ({ pid: p.pid, name: p.name })), running: NET.started });
           netBroadcast({ t: 'join', pid, name: pl0.name });
           if (NET.started) { c.send({ t: 'start', e: isEndless() ? 1 : 0, gm: gameMode() }); if (state.waveBreak) c.send({ t: 'brk' }); c.send(hostSnapshot()); }
           refreshLobby(); if (NET.started) say(pl0.name + ' reconnected', 2);
@@ -3844,7 +3854,7 @@ function hostAccept(c) {
       if (!free) { c.send({ t: 'full' }); setTimeout(() => c.close(), 500); return; }
       pid = free; NET.conns.set(pid, c); const name = String(m.name || 'Player').replace(/[<>&]/g, '').slice(0, 12);
       NET.players.set(pid, { col: (+m.col > 0 && +m.col <= 0xffffff) ? (+m.col | 0) : 0, cls: String(m.cls || 'assault').replace(/[^a-z]/g, '').slice(0, 8), pid, name, pos: new THREE.Vector3(((pid % 8) - 3.5) * 3, 1.7, spawnZ(pid)), yaw: 0, pitch: 0, hp: 100, alive: true, mv: 0, cur: 'rifle', av: null });
-      c.send({ t: 'wel', map: MAP, pid, host: NET.name, players: [...NET.players.values()].map((p) => ({ pid: p.pid, name: p.name })), running: NET.started });
+      c.send({ t: 'wel', map: MAP, kit: KIT, pid, host: NET.name, players: [...NET.players.values()].map((p) => ({ pid: p.pid, name: p.name })), running: NET.started });
       netBroadcast({ t: 'join', pid, name }); if (NET.started) { c.send({ t: 'start', e: isEndless() ? 1 : 0, gm: gameMode() }); if (state.waveBreak) c.send({ t: 'brk' }); }
       { const cc = NET.players.get(pid).col; if (cc) netBroadcastExcept(pid, { t: 'col', pid, col: cc }); const hc = colHex(settings.col); if (hc) c.send({ t: 'col', pid: 0, col: hc }); for (const q of NET.players.values()) if (q.pid !== pid && q.col) c.send({ t: 'col', pid: q.pid, col: q.col }); }
       if (tk) NET.tk.set(tk, pid);
@@ -4111,7 +4121,7 @@ function mkPlayer(pid, name) { let p = NET.players.get(pid); if (!p) { p = { pid
 function clientMsg(m) {
   if (!m || typeof m !== 'object') return;
   switch (m.t) {
-    case 'wel': if (m.map && m.map !== MAP) { save.map = m.map; persist(); location.replace(location.pathname + (NET.lan ? '?map=' + m.map : '?room=' + NET.room + '&map=' + m.map)); return; } mpStatus('Connected' + (NET.via ? ' (' + NET.via + ')' : '') + '. Waiting for the host to start...'); NET.pid = m.pid; for (const p of NET.players.values()) if (p.av) { scene.remove(p.av.root); p.av = null; } NET.players.clear(); mkPlayer(0, m.host); for (const p of m.players) if (p.pid !== NET.pid) mkPlayer(p.pid, p.name); lobbyShow(); $('play').style.display = 'none'; $('diffRow').style.display = 'none'; break;
+    case 'wel': if (m.kit && m.kit !== KIT) { try { localStorage.setItem('nb10kit', m.kit); } catch (e) {} location.replace(location.pathname + (NET.lan ? '?map=' + (m.map || MAP) : '?room=' + NET.room + '&map=' + (m.map || MAP))); return; } if (m.map && m.map !== MAP) { save.map = m.map; persist(); location.replace(location.pathname + (NET.lan ? '?map=' + m.map : '?room=' + NET.room + '&map=' + m.map)); return; } mpStatus('Connected' + (NET.via ? ' (' + NET.via + ')' : '') + '. Waiting for the host to start...'); NET.pid = m.pid; for (const p of NET.players.values()) if (p.av) { scene.remove(p.av.root); p.av = null; } NET.players.clear(); mkPlayer(0, m.host); for (const p of m.players) if (p.pid !== NET.pid) mkPlayer(p.pid, p.name); lobbyShow(); $('play').style.display = 'none'; $('diffRow').style.display = 'none'; break;
     case 'full': mpStatus('Room is full (16 players max).'); break;
     case 'vj': voicePeer(m.pid, m.on); break;
     case 'vl': (m.list || []).forEach((p) => voicePeer(p, 1)); break;
@@ -4426,4 +4436,4 @@ fsBtn.addEventListener('click', () => { if (document.fullscreenElement) document
 if (IS_TOUCH) document.getElementById('play').addEventListener('click', goFull);
 if (matchMedia('(display-mode: standalone)').matches) document.body.classList.add('standalone-ok');
 
-window.__nbNet = { NET, RConn, hostAccept, finishOk, clientMsg, onNetClose, lobbyShow, netUi, genCode, myName, audioInit, mpStatus, joinRoom, hostCreate, mkPlayer, colHex, settings };
+window.__nbNet = { KIT, NET, RConn, hostAccept, finishOk, clientMsg, onNetClose, lobbyShow, netUi, genCode, myName, audioInit, mpStatus, joinRoom, hostCreate, mkPlayer, colHex, settings };

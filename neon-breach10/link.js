@@ -39,6 +39,7 @@
   }
   function roster() { const n = N() && N().NET; return n ? 1 + (n.conns ? n.conns.size : 0) : 1; }
   async function hostFlow(k) {
+    if (window.__pendingMap) { try { sessionStorage.setItem('nbfrhost', k); } catch (e) {} location.href = location.pathname; return; }
     needNick(); ensureFriendsMode();
     if (k === 'net') {
       page('INTERNET HOST', '<div class="big" id="nbFrCode">...</div><div class="g"><button class="b" data-a="share">Share link</button></div>', true);
@@ -91,6 +92,7 @@
     const d = document.querySelector('#nbHome .dock'); if (d && !d.__fr) { d.__fr = 1; d.addEventListener('click', (e) => { const b = e.target.closest('button[data-tab="coop"]'); const n = N(); if (b && n && n.NET.mode === 'solo' && !n.NET.joining) { e.stopImmediatePropagation(); e.preventDefault(); root(); } }, true); }
   };
   setInterval(wire, 600);
+  setTimeout(() => { let k = null; try { k = sessionStorage.getItem('nbfrhost'); sessionStorage.removeItem('nbfrhost'); } catch (e) {} if (k && N()) { root(); hostFlow(k); } }, 2400);
   // rejoin after a map-sync reload
   setTimeout(() => { let r = null; try { r = JSON.parse(sessionStorage.getItem('nblinkjoin') || 'null'); sessionStorage.removeItem('nblinkjoin'); } catch (e) {} if (r && NB() && N()) { root(); doJoin(r.k, r.target, r.label); } }, 2200);
 })();
