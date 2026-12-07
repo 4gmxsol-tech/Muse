@@ -20,19 +20,21 @@
     cx.fillStyle = 'rgba(255,178,90,.12)'; cx.beginPath(); cx.arc(px(0), px(0), 3.5 * s, 0, 7); cx.fill();
     for (const c of lay) {
       if (c.t === 'w') { cx.fillStyle = '#8a7ab8'; const w = (c.v ? 0.8 : 6) * s, d = (c.v ? 6 : 0.8) * s; cx.fillRect(px(c.x) - w / 2, px(c.z) - d / 2, w, d); }
+      else if (c.t === 'b') { cx.fillStyle = '#ff5a4a'; cx.beginPath(); cx.arc(px(c.x), px(c.z), 1.2 * s, 0, 7); cx.fill(); }
       else { cx.fillStyle = c.b ? '#ffb25a' : '#c8874a'; const w = (c.b ? 2.6 : 1.6) * s; cx.fillRect(px(c.x) - w / 2, px(c.z) - w / 2, w, w); }
     }
   };
   const open = () => {
     if (!el) {
       el = document.createElement('div'); el.id = 'nbEdit';
-      el.innerHTML = '<div class="ttl">ARENA EDITOR</div><canvas width="640" height="640"></canvas><div class="row"><button data-t="crate">CRATE</button><button data-t="big">BIG CRATE</button><button data-t="wall">WALL</button><button data-t="erase">ERASE</button></div><div class="hint">Tap the grid to place. Tap WALL again before placing to rotate. Blue = spawn, orange = center: keep clear.</div><div class="row"><button data-a="rotate">ROTATE WALL</button><button data-a="clear">CLEAR ALL</button><button data-a="done">SAVE &amp; USE</button><button data-a="cancel">CANCEL</button></div>';
+      el.innerHTML = '<div class="ttl">ARENA EDITOR</div><canvas width="640" height="640"></canvas><div class="row"><button data-t="crate">CRATE</button><button data-t="big">BIG CRATE</button><button data-t="wall">WALL</button><button data-t="barrel">BARREL</button><button data-t="erase">ERASE</button></div><div class="hint">Tap the grid to place. ROTATE WALL flips the next wall. Blue = spawn, orange = center: keep clear. Barrels explode when shot.</div><div class="row"><button data-a="rotate">ROTATE WALL</button><button data-a="undo">UNDO</button><button data-a="clear">CLEAR ALL</button><button data-a="done">SAVE &amp; USE</button><button data-a="cancel">CANCEL</button></div>';
       document.body.appendChild(el); cv = el.querySelector('canvas'); cx = cv.getContext('2d');
       el.addEventListener('click', (e) => {
         const t = e.target.closest('button'); if (!t) return;
         if (t.dataset.t) { tool = t.dataset.t === 'big' ? 'big' : t.dataset.t; sync(); return; }
         const a = t.dataset.a;
         if (a === 'rotate') { wallV = !wallV; sync(); }
+        else if (a === 'undo') { lay.pop(); draw(); }
         else if (a === 'clear') { lay = []; draw(); }
         else if (a === 'done') { save(lay); try { localStorage.setItem('nb10kit', 'custom'); } catch (er) {} close(); try { window.__nbKitSync && window.__nbKitSync(); } catch (er) {} try { const n = window.__nbNet; if (n && n.NET.mode === 'solo') window.__pendingMap = window.__pendingMap || 'kit'; } catch (er) {} }
         else if (a === 'cancel') close();
@@ -43,7 +45,7 @@
         if (Math.abs(x) > R - 1 || Math.abs(z) > R - 1) return;
         if (Math.hypot(x, z - 22) < 7 || Math.hypot(x, z) < 3.5) return;
         if (tool === 'erase') { let best = -1, bd = 3; lay.forEach((c, i) => { const d = Math.hypot(c.x - x, c.z - z); if (d < bd) { bd = d; best = i; } }); if (best >= 0) lay.splice(best, 1); }
-        else if (lay.length < 60) { lay = lay.filter((c) => Math.hypot(c.x - x, c.z - z) > 1.4); lay.push(tool === 'wall' ? { t: 'w', x, z, v: wallV ? 1 : 0 } : { t: 'c', x, z, b: tool === 'big' ? 1 : 0 }); }
+        else if (lay.length < 60) { lay = lay.filter((c) => Math.hypot(c.x - x, c.z - z) > 1.4); lay.push(tool === 'wall' ? { t: 'w', x, z, v: wallV ? 1 : 0 } : tool === 'barrel' ? { t: 'b', x, z } : { t: 'c', x, z, b: tool === 'big' ? 1 : 0 }); }
         draw();
       });
     }

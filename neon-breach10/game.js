@@ -330,8 +330,8 @@ if (KIT !== 'std' && !TH.__kit) {
   if (KIT === 'open') TH.crates = [];
   else if (KIT === 'custom') {
     let lay = []; try { lay = JSON.parse(localStorage.getItem('nb10layout') || '[]') || []; } catch (e) {}
-    TH.crates = [];
-    for (const c of lay) { const x = Math.max(-Rk + 2, Math.min(Rk - 2, +c.x || 0)), z = Math.max(-Rk + 2, Math.min(Rk - 2, +c.z || 0)); if (Math.hypot(x, z - sz) < 7 || Math.hypot(x, z) < 3.5) continue; if (c.t === 'w') (TH.walls = TH.walls || []).push([x, z, c.v ? 0.8 : 6, c.v ? 6 : 0.8, 2.6]); else TH.crates.push([x, z, c.b ? 2.6 : 1.6]); }
+    TH.crates = []; TH.barrels = [];
+    for (const c of lay) { const x = Math.max(-Rk + 2, Math.min(Rk - 2, +c.x || 0)), z = Math.max(-Rk + 2, Math.min(Rk - 2, +c.z || 0)); if (Math.hypot(x, z - sz) < 7 || Math.hypot(x, z) < 3.5) continue; if (c.t === 'w') (TH.walls = TH.walls || []).push([x, z, c.v ? 0.8 : 6, c.v ? 6 : 0.8, 2.6]); else if (c.t === 'b') TH.barrels.push([x, z]); else TH.crates.push([x, z, c.b ? 2.6 : 1.6]); }
   }
   else { const n = KIT === 'cover' ? 12 : 8; for (let i = 0, g = 0; i < n && g < 400; g++) { const a = rr() * 6.283, r = 6 + rr() * (Rk - 12), x = Math.cos(a) * r, z = Math.sin(a) * r, w = 1.6 + rr() * 1.2; if (!hit(x, z, w)) { (TH.crates = TH.crates || []).push([x, z, w]); i++; } }
     if (KIT === 'maze') for (let i = 0, g = 0; i < 6 && g < 400; g++) { const a = rr() * 6.283, r = 7 + rr() * (Rk - 14), x = Math.cos(a) * r, z = Math.sin(a) * r, h = rr() < 0.5, w = h ? 6 : 0.8, d = h ? 0.8 : 6; if (!hit(x, z, 6)) { (TH.walls = TH.walls || []).push([x, z, w, d, 2.6]); i++; } } }
