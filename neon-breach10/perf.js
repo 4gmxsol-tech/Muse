@@ -9,7 +9,7 @@
   let frames = 0, t0 = performance.now(), bad = 0, note = null;
   function raf() { frames++; requestAnimationFrame(raf); } requestAnimationFrame(raf);
   setInterval(() => {
-    const n = performance.now(), dt = n - t0, f = frames * 1000 / dt; frames = 0; t0 = n;
+    const n = performance.now(), dt = n - t0, f = frames * 1000 / dt; frames = 0; t0 = n; window.__nbFps = f;
     const g = window.__game; if (!g || !g.state || g.state.phase !== 'play' || document.hidden || navigator.webdriver) { bad = 0; return; }
     bad = f < 28 ? bad + 1 : 0;
     if (bad >= 3) {
@@ -38,4 +38,22 @@
     d.appendChild(b); apply();
   };
   setInterval(wire, 700); setTimeout(apply, 1500);
+})();
+// v12e145: FPS counter toggle. Shows a small live FPS pill, for checking performance on weak phones.
+(function () {
+  const K = 'nb10fps'; let on = false; try { on = localStorage.getItem(K) === '1'; } catch (e) {}
+  let pill = null;
+  const draw = () => {
+    if (on && !pill) { pill = document.createElement('div'); pill.id = 'nbFpsP'; pill.style.cssText = 'position:fixed;top:64px;left:10px;z-index:40;background:rgba(8,10,20,.8);border:1px solid rgba(124,232,255,.4);color:#7ce8ff;padding:3px 10px;border-radius:10px;font:800 12px system-ui;pointer-events:none'; document.body.appendChild(pill); }
+    if (pill) pill.style.display = on ? 'block' : 'none';
+  };
+  setInterval(() => { if (on && pill) { const f = window.__nbFps || 0; pill.textContent = Math.round(f) + ' FPS'; pill.style.color = f < 28 ? '#ff8a6a' : '#7ce8ff'; } }, 1000);
+  const wire = () => {
+    const d = document.querySelector('#nbHome .dock'); if (!d || document.getElementById('nbFpsT')) return;
+    const b = document.createElement('button'); b.type = 'button'; b.id = 'nbFpsT'; b.innerHTML = '<span>FPS</span>';
+    b.style.borderColor = on ? '#7ce8ff' : '';
+    b.addEventListener('click', () => { on = !on; try { localStorage.setItem(K, on ? '1' : '0'); } catch (e) {} b.style.borderColor = on ? '#7ce8ff' : ''; draw(); });
+    d.appendChild(b); draw();
+  };
+  setInterval(wire, 700); setTimeout(draw, 1200);
 })();
