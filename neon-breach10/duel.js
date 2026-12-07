@@ -14,6 +14,8 @@
       const p = document.getElementById('nbhParty'); if (p) p.click();
     });
     cta.appendChild(b);
+    const pb = document.getElementById('nbhParty');
+    if (pb) pb.addEventListener('click', () => { const on = document.querySelector('#modeRow .chip.on[data-mo], #modeRow .chip.active[data-mo], #modeRow .chip.sel[data-mo]'); const m = on && on.dataset.mo; if (m === 'pvp' || m === 'teams') return; const chip = document.querySelector('#modeRow .chip[data-mo="pvp"]'); if (chip) chip.click(); }, true);
   };
   const me = () => { const g = window.__game, n = g && g.net; if (!n) return ''; if (n.mode === 'host') return String(n.name || '').toUpperCase(); const p = n.players && n.players.get(n.pid); return String((p && p.name) || n.name || '').toUpperCase(); };
   let lastT = '';
