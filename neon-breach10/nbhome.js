@@ -54,7 +54,7 @@ body.nbres #nbHome .ttl,body.nbres #nbHome .sub,body.nbres #nbHome .stats,body.n
 #nbBack{position:fixed;right:max(70px,env(safe-area-inset-right));top:max(12px,env(safe-area-inset-top));z-index:10;display:none;font:800 13px system-ui,sans-serif;letter-spacing:.12em;color:#fff;background:rgba(18,14,32,.92);border:1px solid rgba(255,138,61,.6);border-radius:12px;padding:0 16px;min-height:44px;cursor:pointer}
 body.menuopen:not(.nbh).nbleg #nbBack{display:block}
 @media (max-width:760px),(max-aspect-ratio:1/1){#nbHome{grid-template-columns:1fr;grid-template-rows:auto auto 1fr auto;overflow:auto;gap:12px}#nbHome .hero,#nbHome .sel{padding-top:60px;gap:10px}#nbHome .sel{padding-top:0}#nbHome .ttl{font-size:clamp(36px,13vw,64px)}}
-@media (max-height:700px){#nbHome .sel{gap:8px}#nbHome .sc{padding:7px 12px}#nbHome .sc .th,#nbHome .sc .ic,#nbhXh .pv{width:46px!important;height:46px!important}#nbHome .sc button{width:40px;height:40px}}
+@media (max-height:760px){#nbHome .sel{gap:7px}#nbHome .sc{padding:7px 12px}#nbHome .sc .th,#nbHome .sc .ic,#nbhXh .pv{width:46px!important;height:46px!important}#nbHome .sc button{width:40px;height:40px}}
 @media (max-height:480px) and (min-aspect-ratio:1/1){#nbHome{gap:8px 24px}#nbHome .hero,#nbHome .sel{padding-top:34px;gap:8px}#nbHome .ttl{font-size:clamp(30px,8vh,48px)}#nbHome .sub,#nbHome .stats{display:none}#nbHome .play{padding:10px 36px;min-height:48px;font-size:18px}#nbHome .party{min-height:48px}#nbHome .sc{padding:6px 10px}#nbHome .sc .th,#nbHome .sc .ic{width:46px;height:36px}#nbHome .dock button{min-height:44px;padding:4px}#nbHome .dock .sv{font-size:16px}}
 `;
   document.head.appendChild(css);
@@ -105,7 +105,7 @@ body.menuopen:not(.nbh).nbleg #nbBack{display:block}
     document.body.classList.toggle('nbres', isRes);
     const pl = $('play'), lbl = pl ? pl.textContent.trim() : 'PLAY';
     const net = document.body.classList.contains('nbnet');
-    if (!net && lbl) h.querySelector('#nbhPlay').textContent = lbl.toUpperCase();
+    if (!net && lbl) h.querySelector('#nbhPlay').textContent = /^TAP TO PLAY/i.test(lbl) ? 'PLAY' : lbl.toUpperCase();
     if (!isRes) { box.innerHTML = ''; return; }
     const aw = [], g = window.__game, s = g && g.state;
     if (s) {
@@ -126,7 +126,7 @@ body.menuopen:not(.nbh).nbleg #nbBack{display:block}
   const rowsOf = () => ({ m: [...document.querySelectorAll('#modeRow .chip')], a: [...document.querySelectorAll('#mapRow .mapc')], d: [...document.querySelectorAll('#diffRow .chip')] });
   const activeIdx = (arr) => Math.max(0, arr.findIndex((e) => e.classList.contains('on')));
   const txt = (e) => (e.querySelector('b') ? e.querySelector('b').textContent : (e.dataset.mo || e.dataset.d || e.textContent)).trim();
-  const modeName = (e) => (e.querySelector('.t') ? e.querySelector('.t').textContent : e.textContent).trim();
+  const modeName = (e) => (e.querySelector('.t') ? e.querySelector('.t').textContent : e.textContent).trim().replace(/\s*\(.*\)\s*$/, '');
   window.__nbLvlRefresh = () => { const dq = h.querySelector('#nbDaily'); if (dq && window.__nbDaily) { dq.innerHTML = '<h4>DAILY CHALLENGES ' + window.__nbDaily().c.filter((c) => c.done).length + '/3</h4>' + window.__nbDaily().c.map((c) => '<div class="dq' + (c.done ? ' ok' : '') + '"><i style="width:' + Math.round(c.p / c.n * 100) + '%"></i><span>' + c.t + '</span><span>' + (c.done ? 'DONE' : c.p + '/' + c.n + ' \u00b7 +' + c.r + ' XP') + '</span></div>').join(''); } const el = h.querySelector('#nbLvl'); if (!el || !window.__nbLevel) return; const v = window.__nbLevel(); el.innerHTML = 'LV ' + v.l + '<span class="bar"><i style="width:' + Math.round(v.r / v.n * 100) + '%"></i></span><small>' + v.r + ' / ' + v.n + ' XP</small>'; };
   const refresh = () => { resRender(); window.__nbLvlRefresh();
     const r = rowsOf(); if (!r.m.length) return;

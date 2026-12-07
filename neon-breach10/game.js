@@ -3686,6 +3686,7 @@ function pvpEnd(winnerPid, team) {
   state.over = true; state.alive = false; state.phase = 'over'; state.respawnT = 0; setZoom(false); if (document.exitPointerLock) document.exitPointerLock(); tc.fire = false; mouseDown = false; setMusic(false); sfx('win');
   showMenu(wname, 'PvP arena - first to ' + (NET.pvp ? NET.pvp.target : 10) + ' kills.<br>' + pvpTable(rows), 'BACK TO LOBBY', true);
 }
+window.__sbRows = () => sbRows(); window.__netBc = (m) => netBroadcast(m);
 function sbRows() { const rows = [[NET.name || 'Host', settings.cls, stat(0).k, stat(0).d, stat(0).r]]; for (const p of NET.players.values()) { const x = stat(p.pid); rows.push([p.name, p.cls || 'assault', x.k, x.d, x.r]); } return rows; }
 function sbTable(rows) {
   if (!rows || !rows.length) return ''; const best = Math.max(...rows.map((r) => r[3]));
@@ -4109,6 +4110,7 @@ function clientMsg(m) {
     case 'mev': mevStart(m.k, m.pts, m.len); break;
     case 'kf': { const _m = { n: m.n, w: '', h: m.h, t: m.t, b: m.b }; if (window.__kfShow) window.__kfShow(_m); break; }
     case 'rdys': { if (window.__rdyUpdate) window.__rdyUpdate(m.s || {}); break; }
+    case 'sbl': { if (Array.isArray(m.rows)) window.__sbData = m.rows.slice(0, 20).map((r) => [String(r[0] || '').slice(0, 14), String(r[1] || '').slice(0, 8), +r[2] || 0, +r[3] || 0, +r[4] || 0]); break; }
     case 'emo': { const p = NET.players.get(m.pid); showEmo(m.pid === 0 ? 'Host' : (p ? p.name : ''), String(m.e).slice(0, 4)); break; }
     case 'sw': swStart(+m.x || 0, +m.z || 0); break;
     case 'pulse': healPulse(+m.x || 0, +m.z || 0, 40); break;
