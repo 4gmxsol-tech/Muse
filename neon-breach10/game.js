@@ -73,6 +73,8 @@ let _rs = 0; function rnd() { if (!isDaily()) return Math.random(); _rs = (_rs +
 const ACHX = {};
 const ACH = [
   { id: 'first_blood', n: 'First Blood', d: 'Get a kill', t: () => save.kills + state.kills >= 1 },
+  { id: 'first_head', n: 'Dead Eye', d: 'Land your first headshot', t: () => state.headshots >= 1 || (save.hsTot || 0) >= 1 },
+  { id: 'kills500', n: 'Warlord', d: '500 total kills', t: () => save.kills + state.kills >= 500 },
   { id: 'centurion', n: 'Centurion', d: '100 total kills', t: () => save.kills + state.kills >= 100 },
   { id: 'slayer', n: 'Slayer', d: '1000 total kills', t: () => save.kills + state.kills >= 1000 },
   { id: 'sharpshooter', n: 'Sharpshooter', d: '10 headshots in one run', t: () => state.headshots >= 10 },
@@ -2275,7 +2277,7 @@ function hurt(n, src) {
   if (state.drT > 0) n *= (state.skills && state.skills.tank_pow) ? 0.2 : 0.3;
   state.hurtW = true;
   if (state.armor > 0) { const ab = Math.min(state.armor, n * 0.6); state.armor -= ab; n -= ab; if (state.armor <= 0.01) { state.armor = 0; toast('ARMOR DOWN'); } }
-  state.hp -= n; vigT = 0.5; $('vig').style.opacity = 1; player.shake = Math.max(player.shake, 0.25); sfx('hurt'); showDir(src);
+  window.__hap && window.__hap('hurt'); state.hp -= n; vigT = 0.5; $('vig').style.opacity = 1; player.shake = Math.max(player.shake, 0.25); sfx('hurt'); showDir(src);
   if (state.hp <= 0) { if (isPvp()) pvpDown(); else if (NET.mode === 'solo') endGame(false); else goDown(); } updateHud();
 }
 // radar
@@ -2869,6 +2871,7 @@ function flameTick(origin, muzzle, W) {
 }
 function damageEnemy(e, dmg, head, point, quiet) {
   if (e.dead) return;
+  if (!quiet && window.__hap) window.__hap(head ? 'head' : 'hit');
   if (e.under && dmg < 9000) return;
   if (dmg < 9000 && NET.mode !== 'client' && ((e.type === 'charger' && e.chgS === 'dazed') || (e.type === 'ravager' && e.ravS === 'land'))) dmg *= e.type === 'charger' ? 1.3 : 1.25;
   if (e.type === 'hexer' && head && dmg < 9000 && NET.mode !== 'client' && cancelHex(e)) floatText(e.root.position.clone().setY(2.4), 'HEX BROKEN', 'hx');
@@ -2988,6 +2991,7 @@ function killCredit(pos, boss) {
 const KR = { list: [] };
 function killRing(e, head) { if (settings.fx === false) return; try { const big = (e.type === 'boss' ? 2.2 : e.elite ? 1.4 : 1) * (state.odT > 0 ? 1.5 : 1); const wc = { glaive: 0xc080ff, nova: 0xff8a40, vortex: 0xc060ff, horn: 0xffa040, rico: 0x7ce8ff, minigun: 0xff9a40, magnum: 0xffe060, rail: 0xff3a8a, smg: 0xa0e0ff, bow: 0x40e8ff, arc: 0xb05aff, flame: 0xff6a20 }[state.cur]; const col = head || state.odT > 0 ? 0xffd23f : (wc || 0xffffff); const m = new THREE.Mesh(new THREE.RingGeometry(0.85, 1, 28), new THREE.MeshBasicMaterial({ color: col, transparent: true, opacity: 0.9, side: THREE.DoubleSide, blending: THREE.AdditiveBlending, depthWrite: false, fog: false })); m.position.copy(e.root.position); m.position.y += 0.9; m.lookAt(camera.getWorldPosition(new THREE.Vector3())); scene.add(m); KR.list.push({ m, t: 0, big }); } catch (er) {} }
 function onKill(e, head) {
+  window.__hap && window.__hap('kill');
   killRing(e, head);
   if (e.jline) { scene.remove(e.jline); e.jline = null; }
   if (e.mound) { scene.remove(e.mound); e.mound = null; }
