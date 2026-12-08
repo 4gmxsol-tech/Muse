@@ -92,7 +92,30 @@ body {
 		</style>
 		<link id="-gd-engine-icon" rel="icon" type="image/png" href="index.icon.png" />
 <link rel="apple-touch-icon" href="index.apple-touch-icon.png"/>
-
+<style>
+#status{background:#0a0618 !important}
+#status-splash{display:none !important}
+#nbload{color:#7ce7ff;font-family:'Noto Sans',Arial,sans-serif;text-align:center;padding:24px;margin:auto}
+#nbload h1{font-size:38px;letter-spacing:5px;margin:0 0 10px;color:#5ee0ff}
+#nbload .pct{font-size:52px;color:#fff;margin:16px 0 8px;font-family:monospace}
+#nbload .bar{width:80%;max-width:420px;height:14px;background:#1a1430;border-radius:8px;margin:0 auto;overflow:hidden}
+#nbload .bar>i{display:block;height:100%;width:0;background:linear-gradient(90deg,#2ec7ff,#ff8a3d)}
+#nbload .hint{color:#9a8fc0;font-size:15px;margin-top:18px;line-height:1.8}
+#status-progress{display:none !important}
+#status-notice{font-size:18px !important;margin:2rem !important}
+</style>
+<script>
+document.addEventListener('DOMContentLoaded',function(){
+var st=document.getElementById('status');if(!st)return;
+var d=document.createElement('div');d.id='nbload';
+d.innerHTML='<h1>NEON BREACH</h1><div class="pct" id="nbpct">...</div><div class="bar"><i id="nbfill"></i></div><div class="hint">First load downloads about 45 MB, please wait.<br>أول تحميل بينزّل حوالي ٤٥ ميجا، استنى شوية.<br>On a phone, the APK version plays much better.<br>على الموبايل نسخة الـ APK أحسن بكتير.</div>';
+st.insertBefore(d,st.firstChild);
+var p=document.getElementById('status-progress');
+setInterval(function(){
+if(p&&p.max>0){var pc=Math.round(100*p.value/p.max);var e1=document.getElementById('nbpct');var e2=document.getElementById('nbfill');if(e1)e1.textContent=pc+'%';if(e2)e2.style.width=pc+'%';}
+},300);
+});
+</script>
 	</head>
 	<body>
 		<canvas id="canvas">
@@ -111,7 +134,7 @@ body {
 
 		<script src="index.js"></script>
 		<script>
-const GODOT_CONFIG = {"args":[],"canvasResizePolicy":2,"emscriptenPoolSize":8,"ensureCrossOriginIsolationHeaders":true,"executable":"index","experimentalVK":false,"fileSizes":{"index.pck":5570268,"index.wasm":39514754},"focusCanvas":true,"gdextensionLibs":[],"godotPoolSize":4};
+const GODOT_CONFIG = {"args":[],"canvasResizePolicy":2,"emscriptenPoolSize":8,"ensureCrossOriginIsolationHeaders":true,"executable":"index","experimentalVK":false,"fileSizes":{"index.pck":5575180,"index.wasm":39514754},"focusCanvas":true,"gdextensionLibs":[],"godotPoolSize":4};
 const GODOT_THREADS_ENABLED = false;
 const engine = new Engine(GODOT_CONFIG);
 
