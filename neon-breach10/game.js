@@ -1955,7 +1955,7 @@ window.__nbPreview = (() => {
       if (!raf) { last = performance.now(); raf = requestAnimationFrame(tick); }
     },
     show(charId, tint) {
-      loadChar(charId).then(inst => {
+      return loadChar(charId).then(inst => {
         if (!inst || !pscene) return;
         if (holder) pscene.remove(holder);
         const b = buildRig(inst);
@@ -1987,6 +1987,7 @@ function thirdCam(mode) {
   const rr = Math.hypot(camera.position.x, camera.position.z), mR = R - 0.6;
   if (rr > mR) { camera.position.x *= mR / rr; camera.position.z *= mR / rr; }
   camera.position.y = Math.max(0.5, Math.min(26, camera.position.y));
+  if (Math.hypot(camera.position.x - px, camera.position.y - py, camera.position.z - pz) < 1.1) TPC.av.visible = false;
   TPC.av.position.set(px, player.pos.y - 1.7, pz);
   const now = performance.now(); const dt = Math.min(0.05, ((now - TPC.last) / 1000) || 0.016); TPC.last = now;
   const sp = Math.hypot(player.vel.x, player.vel.z);
