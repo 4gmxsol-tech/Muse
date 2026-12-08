@@ -319,6 +319,7 @@ const MAPS = {
     walls: [[-24, 0, 1.4, 12, 3], [24, 0, 1.4, 12, 3], [0, -24, 12, 1.4, 3], [0, 24, 12, 1.4, 3]], pillars: [[10, 4, 7], [4, 10, 7], [-4, 10, 7], [-10, 4, 7], [-10, -4, 7], [-4, -10, 7], [4, -10, 7], [10, -4, 7]], plats: [[0, 0, 12, 12, 1.2]],
     bags: [], lamps: [[-34, -34], [34, -34], [-34, 34], [34, 34]], barrels: [[-18, 18], [18, -18]], pits: [] },
 };
+MAPS.citadel = Object.assign({}, MAPS.horizon, { name: 'Neon Citadel', desc: 'A walled night citadel with a tiled courtyard, glowing circuit inlays and a raised central dais. Eight crystal obelisks ring the dais, light beams rise from them, banners line the walls and shards orbit above. Cool teal and warm amber lighting. Hold the dais for the high ground.', floorBase: '#1d2a36', floorTint: [1.0, 1.0, 1.05], wallTint: [0.95, 1.0, 1.1], cloudRGB: '14,26,44', cloudLit: '255,170,90', fog: [0x0a1624, 40, 190], sky: [[0, '#02050c'], [0.45, '#0a1a30'], [0.64, '#1d5a78'], [0.74, '#ffb060'], [0.78, '#0a1220'], [1, '#03060c']], sunXY: [520, 330], sunRGB: '255,170,90', hemi: [0x90c8ff, 0x1a1410, 1.0], sunL: [0xffc890, 2.0, [-30, 40, -26]], lamp: 0x40e0ff, neon: [0x40e0ff, 0xffb060, 0x40e0ff, 0xffb060], dustCol: 0xffd8a0, dustSize: 0.07 });
 const MAP = (() => { const q = new URLSearchParams(location.search).get('map'); if (q && MAPS[q]) return q; return MAPS[save.map] ? save.map : 'depot'; })();
 const KIT = (() => { try { const k = localStorage.getItem('nb10kit'); return ['open', 'cover', 'maze', 'custom'].indexOf(k) >= 0 ? k : 'std'; } catch (e) { return 'std'; } })();
 const TH = MAPS[MAP];
@@ -418,7 +419,16 @@ function noiseCanvas(w, h, base, amp) {
 }
 // asphalt floor with cracks, stains and faded paint
 const floorCanvas = noiseCanvas(512, 512, TH.floorBase, 0.10);
-if (MAP === 'dunes') {
+if (MAP === 'citadel') {
+  const g = floorCanvas.getContext('2d');
+  g.strokeStyle = 'rgba(0,0,0,.55)'; g.lineWidth = 3;
+  for (let i = 0; i <= 512; i += 64) { g.beginPath(); g.moveTo(i, 0); g.lineTo(i, 512); g.stroke(); g.beginPath(); g.moveTo(0, i); g.lineTo(512, i); g.stroke(); }
+  for (let x = 0; x < 8; x++) for (let y = 0; y < 8; y++) { g.fillStyle = 'rgba(' + (((x + y) & 1) ? '255,255,255' : '0,0,0') + ',' + (0.03 + Math.random() * 0.05) + ')'; g.fillRect(x * 64 + 3, y * 64 + 3, 58, 58); }
+  g.strokeStyle = 'rgba(64,224,255,.55)'; g.lineWidth = 2;
+  for (let i = 0; i < 8; i++) { const a = 64 + ((i * 3) % 7) * 64, b = ((i * 5) % 7) * 64 + 64; g.beginPath(); g.moveTo(a, 0); g.lineTo(a, b); g.lineTo(a + 64, b); g.lineTo(a + 64, 512); g.stroke(); g.fillStyle = 'rgba(64,224,255,.8)'; g.beginPath(); g.arc(a + 64, b, 4, 0, 7); g.fill(); }
+  g.strokeStyle = 'rgba(255,176,96,.5)'; g.lineWidth = 3; g.beginPath(); g.arc(256, 256, 120, 0, 7); g.stroke(); g.beginPath(); g.arc(256, 256, 90, 0, 7); g.stroke();
+  for (let i = 0; i < 90; i++) { g.fillStyle = 'rgba(0,0,0,' + Math.random() * 0.25 + ')'; g.fillRect(Math.random() * 512, Math.random() * 512, 2 + Math.random() * 14, 1); }
+} else if (MAP === 'dunes') {
   const g = floorCanvas.getContext('2d');
   for (let i = 0; i < 40; i++) { g.strokeStyle = `rgba(${Math.random() < 0.5 ? '120,90,50' : '250,230,190'},0.13)`; g.lineWidth = 2 + Math.random() * 4; g.beginPath(); const y = Math.random() * 512; g.moveTo(0, y); g.bezierCurveTo(150, y + 18, 340, y - 20, 512, y + 6); g.stroke(); }
   for (let i = 0; i < 12; i++) { g.fillStyle = 'rgba(90,70,40,.12)'; g.beginPath(); g.ellipse(Math.random() * 512, Math.random() * 512, 20 + Math.random() * 40, 10 + Math.random() * 18, 0, 0, 7); g.fill(); }
@@ -639,6 +649,46 @@ if (stationMat) [500, 2000, 5000].forEach((ms) => setTimeout(() => stationWalls.
 // pillars
 const marbleMat = new THREE.MeshStandardMaterial({ color: 0xf2e6c8, roughness: 0.35, metalness: 0.05, emissive: 0x3a2a10, emissiveIntensity: 0.5 }), marbleBase = new THREE.MeshStandardMaterial({ color: 0xb8923c, roughness: 0.4, metalness: 0.3, emissive: 0x4a3410, emissiveIntensity: 0.6 });
 TH.pillars.forEach(([x, z, h]) => { if (MAP === 'colonnade') { addBox(x, z, 1.6, 1.6, h, marbleMat); addBox(x, z, 2.3, 2.3, 0.7, marbleBase); addBox(x, z, 2.3, 2.3, 0.5, marbleBase).position.y += h - 0.5; } else addBox(x, z, 1.6, 1.6, h, metalMat); });
+// ---- Neon Citadel detail ----
+if (MAP === 'citadel') {
+  const low = settings.quality === 'low';
+  const cyan = new THREE.MeshBasicMaterial({ color: 0x40e0ff }), amber = new THREE.MeshBasicMaterial({ color: 0xffb060 });
+  const stone = new THREE.MeshStandardMaterial({ color: 0x4a5a6a, roughness: 0.6, metalness: 0.25 });
+  const crystalMat = new THREE.MeshStandardMaterial({ color: 0x40e0ff, emissive: 0x20b0e0, emissiveIntensity: 1.6, roughness: 0.2, metalness: 0.1, transparent: true, opacity: 0.92 });
+  const beamMat = new THREE.MeshBasicMaterial({ color: 0x40e0ff, transparent: true, opacity: 0.16, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide, fog: false });
+  const decor = []; const add = (m) => { scene.add(m); return m; };
+  TH.pillars.forEach(([x, z, h]) => {
+    const base = add(new THREE.Mesh(new THREE.CylinderGeometry(1.35, 1.6, 0.7, 8), stone)); base.position.set(x, 0.35, z); base.receiveShadow = true;
+    const cap = add(new THREE.Mesh(new THREE.CylinderGeometry(1.1, 0.9, 0.5, 8), stone)); cap.position.set(x, h + 0.25, z);
+    const ring = add(new THREE.Mesh(new THREE.BoxGeometry(1.75, 0.12, 1.75), cyan)); ring.position.set(x, h * 0.55, z);
+    const cr = add(new THREE.Mesh(new THREE.OctahedronGeometry(0.62, 0), crystalMat)); cr.position.set(x, h + 1.35, z); cr.scale.y = 1.7; decor.push(cr);
+    const bm = add(new THREE.Mesh(new THREE.CylinderGeometry(0.16, 0.5, 18, 10, 1, true), beamMat)); bm.position.set(x, h + 10, z);
+    const rs = add(new THREE.Mesh(new THREE.RingGeometry(1.7, 2.1, 32), new THREE.MeshBasicMaterial({ color: 0x40e0ff, transparent: true, opacity: 0.5, side: THREE.DoubleSide, blending: THREE.AdditiveBlending, depthWrite: false }))); rs.rotation.x = -Math.PI / 2; rs.position.set(x, 0.05, z);
+  });
+  if (!low) [[10, 10], [-10, 10], [-10, -10], [10, -10]].forEach(([x, z], i) => { const l = new THREE.PointLight(i % 2 ? 0xffb060 : 0x40e0ff, 28, 26, 1.6); l.position.set(x, 6.5, z); scene.add(l); });
+  // dais: glowing edge trim and inner ring
+  [[0, -6.05, 12.2, 0.25], [0, 6.05, 12.2, 0.25], [-6.05, 0, 0.25, 12.2], [6.05, 0, 0.25, 12.2]].forEach(([x, z, w, d]) => { const t = add(new THREE.Mesh(new THREE.BoxGeometry(w, 0.1, d), amber)); t.position.set(x, 1.22, z); });
+  const emb = add(new THREE.Mesh(new THREE.RingGeometry(2.2, 2.6, 48), new THREE.MeshBasicMaterial({ color: 0xffb060, transparent: true, opacity: 0.8, side: THREE.DoubleSide }))); emb.rotation.x = -Math.PI / 2; emb.position.y = 1.26;
+  // orbiting shards over the dais
+  const shards = []; for (let i = 0; i < 7; i++) { const m = add(new THREE.Mesh(new THREE.OctahedronGeometry(0.4, 0), crystalMat)); m.scale.y = 1.8; shards.push(m); }
+  // perimeter: wall panels, banners, buttress columns
+  const panelMat = new THREE.MeshStandardMaterial({ color: 0x0a1a24, emissive: 0x2090b0, emissiveIntensity: 0.9, roughness: 0.4, metalness: 0.5 });
+  const bannerMat = new THREE.MeshStandardMaterial({ color: 0xd06a18, emissive: 0x802c08, emissiveIntensity: 0.7, roughness: 0.9, side: THREE.DoubleSide });
+  const Rr = R - 0.2;
+  for (let i = -4; i <= 4; i++) {
+    const p = i * ((R * 2 - 8) / 8);
+    [[p, -Rr, 0], [p, Rr, Math.PI], [-Rr, p, Math.PI / 2], [Rr, p, -Math.PI / 2]].forEach(([x, z, ry], k) => {
+      const g = new THREE.Group(); g.position.set(x, 0, z); g.rotation.y = ry;
+      const col = new THREE.Mesh(new THREE.BoxGeometry(1.4, wallH, 1.0), stone); col.position.set(0, wallH / 2, 0.5); col.castShadow = true; g.add(col);
+      const tr = new THREE.Mesh(new THREE.BoxGeometry(1.5, 0.3, 1.1), cyan); tr.position.set(0, 5.4, 0.5); g.add(tr);
+      if ((i + k) % 2 === 0) { const bn = new THREE.Mesh(new THREE.PlaneGeometry(1.0, 3.4), bannerMat); bn.position.set(0, 3.4, 1.03); g.add(bn); const em = new THREE.Mesh(new THREE.CircleGeometry(0.28, 6), amber); em.position.set(0, 3.6, 1.05); g.add(em); }
+      else { const pn = new THREE.Mesh(new THREE.PlaneGeometry(1.0, 3.4), panelMat); pn.position.set(0, 3.4, 1.03); g.add(pn); }
+      scene.add(g);
+    });
+  }
+  const t0 = performance.now(); (function anim() { const t = (performance.now() - t0) / 1000; decor.forEach((c, i) => { c.rotation.y = t * 0.8 + i; c.position.y += Math.sin(t * 2 + i) * 0.002; }); shards.forEach((m, i) => { const a = t * 0.6 + i * 6.283 / 7; m.position.set(Math.cos(a) * 3.6, 4 + Math.sin(t * 1.5 + i) * 0.4, Math.sin(a) * 3.6); m.rotation.y = t * 1.5; }); requestAnimationFrame(anim); })();
+  renderer.toneMappingExposure = 1.05;
+}
 // sandbag lines
 function sandbags(x, z, n, rot) {
   for (let i = 0; i < n; i++) for (let r = 0; r < 2; r++) {
