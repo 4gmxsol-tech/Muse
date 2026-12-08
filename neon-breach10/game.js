@@ -1779,11 +1779,11 @@ camera.position.copy(player.pos);
 const TPC = { av: null, mixer: null, acts: null, spine: null, rig: null, last: 0, proc: null, face: undefined }; window.__tpc = TPC;
 const _tpcRay = new THREE.Raycaster(); const _tpcV = new THREE.Vector3(); const _tpcD = new THREE.Vector3();
 const NB_CHARS = [
-  { id: 'soldier', name: 'Vanguard', url: 'assets/soldier.glb', h: 1.78, yaw: 0, anims: { idle: ['idle'], walk: ['walk'], run: ['run'] }, rifle: true },
-  { id: 'knight', name: 'Knight', url: 'assets/kay_knight.glb', h: 1.85, yaw: 0, anims: { idle: ['idle'], walk: ['walking_a'], run: ['running_a'] } },
-  { id: 'rogue', name: 'Rogue', url: 'assets/kay_rogue.glb', h: 1.85, yaw: Math.PI, anims: { idle: ['idle'], walk: ['walking_a'], run: ['running_a'] } },
-  { id: 'mage', name: 'Mage', url: 'assets/kay_mage.glb', h: 1.85, yaw: Math.PI, anims: { idle: ['idle'], walk: ['walking_a'], run: ['running_a'] } },
-  { id: 'barbarian', name: 'Barbarian', url: 'assets/kay_barbarian.glb', h: 1.9, yaw: 0, anims: { idle: ['idle'], walk: ['walking_a'], run: ['running_a'] } },
+  { id: 'soldier', name: 'Vanguard', url: 'assets/kay_knight.glb', h: 1.62, yaw: Math.PI, anims: { idle: ['idle'], walk: ['walking_a'], run: ['running_a'] }, rifle: true },
+  { id: 'knight', name: 'Knight', url: 'assets/kay_knight.glb', h: 1.62, yaw: Math.PI, anims: { idle: ['idle'], walk: ['walking_a'], run: ['running_a'] } },
+  { id: 'rogue', name: 'Rogue', url: 'assets/kay_rogue.glb', h: 1.58, yaw: Math.PI, anims: { idle: ['idle'], walk: ['walking_a'], run: ['running_a'] } },
+  { id: 'mage', name: 'Mage', url: 'assets/kay_mage.glb', h: 1.58, yaw: Math.PI, anims: { idle: ['idle'], walk: ['walking_a'], run: ['running_a'] } },
+  { id: 'barbarian', name: 'Barbarian', url: 'assets/kay_barbarian.glb', h: 1.7, yaw: Math.PI, anims: { idle: ['idle'], walk: ['walking_a'], run: ['running_a'] } },
   { id: 'robot', name: 'Bolt', url: 'models/RobotExpressive.glb', h: 1.7, yaw: Math.PI, anims: { idle: ['idle'], walk: ['walking'], run: ['running'] } }
 ];
 const _charCache = {};
@@ -1834,10 +1834,10 @@ function buildRig(inst) {
 function attachRifle(rig) {
   let hand = null;
   rig.traverse(o => {
-    if (o.isBone && !hand) {
-      const n = o.name.toLowerCase();
-      if (n.indexOf('righthand') >= 0 && n.indexOf('index') < 0 && n.indexOf('thumb') < 0) hand = o;
-    }
+    if (hand) return;
+    const n = (o.name || '').toLowerCase();
+    if (n === 'handslot.r') hand = o;
+    else if (o.isBone && n.indexOf('righthand') >= 0 && n.indexOf('index') < 0 && n.indexOf('thumb') < 0) hand = o;
   });
   if (!hand) return;
   const rp = makeRifleProp();
@@ -1990,11 +1990,12 @@ function thirdCam(mode) {
   TPC.av.position.set(px, player.pos.y - 1.7, pz);
   const now = performance.now(); const dt = Math.min(0.05, ((now - TPC.last) / 1000) || 0.016); TPC.last = now;
   const sp = Math.hypot(player.vel.x, player.vel.z);
-  let targetYaw = player.yaw;
+  let targetYaw = Math.atan2(-_tpcD.x, -_tpcD.z);
   if (sp > 0.8) targetYaw = Math.atan2(-player.vel.x, -player.vel.z);
-  let dyaw = targetYaw - (TPC.face === undefined ? player.yaw : TPC.face);
+  const curFace = (TPC.face === undefined ? targetYaw : TPC.face);
+  let dyaw = targetYaw - curFace;
   while (dyaw > Math.PI) dyaw -= 2 * Math.PI; while (dyaw < -Math.PI) dyaw += 2 * Math.PI;
-  TPC.face = (TPC.face === undefined ? player.yaw : TPC.face) + dyaw * Math.min(1, dt * 9);
+  TPC.face = curFace + dyaw * Math.min(1, dt * 9);
   TPC.av.rotation.y = TPC.face;
   if (TPC.mixer && TPC.acts) {
     TPC.mixer.update(dt);
