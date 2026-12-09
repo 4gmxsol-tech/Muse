@@ -1875,8 +1875,9 @@ function buildRig(inst) {
   const all = {};
   inst.gt.animations.forEach(c => { all[c.name.toLowerCase()] = mixer.clipAction(c); });
   const pick = (keys) => { for (let i = 0; i < keys.length; i++) { if (all[keys[i]]) return all[keys[i]]; } return null; };
-  const acts = { idle: pick(inst.def.anims.idle), walk: pick(inst.def.anims.walk), run: pick(inst.def.anims.run) };
-  ['idle', 'walk', 'run'].forEach(n => { if (acts[n]) { acts[n].play(); acts[n].setEffectiveWeight(n === 'idle' ? 1 : 0); } });
+  const acts = { idle: pick(inst.def.anims.idle), walk: pick(inst.def.anims.walk), run: pick(inst.def.anims.run), air: pick(inst.def.anims.air || ['jump_idle', 'walkjump', 'jump']), land: pick(inst.def.anims.land || ['jump_land']) };
+  ['idle', 'walk', 'run', 'air', 'land'].forEach(n => { if (acts[n]) { acts[n].play(); acts[n].setEffectiveWeight(n === 'idle' ? 1 : 0); } });
+  if (acts.land) { acts.land.setLoop(THREE.LoopOnce, 1); acts.land.clampWhenFinished = true; }
   let spine = null;
   rig.traverse(o => { if (o.isBone && !spine && /spine1|spine_1|^spine$/.test(o.name.toLowerCase())) spine = o; });
   return { wrap, rig, mixer, acts, spine };
@@ -2050,10 +2051,22 @@ function thirdCam(mode) {
   TPC.av.rotation.y = TPC.face;
   if (TPC.mixer && TPC.acts) {
     TPC.mixer.update(dt);
+    const A = TPC.acts;
     const rw = THREE.MathUtils.smoothstep(sp, 3.5, 6), ww = THREE.MathUtils.smoothstep(sp, 0.4, 2.5) * (1 - rw), iw = Math.max(0, 1 - ww - rw);
-    if (TPC.acts.idle) TPC.acts.idle.setEffectiveWeight(iw);
-    if (TPC.acts.walk) TPC.acts.walk.setEffectiveWeight(ww);
-    if (TPC.acts.run) TPC.acts.run.setEffectiveWeight(rw);
+    const air = !player.onGround, gw = air ? 0.12 : 1;
+    if (A.walk) A.walk.timeScale = Math.min(1.75, Math.max(0.55, sp / 2.3));
+    if (A.run) A.run.timeScale = Math.min(1.6, Math.max(0.6, sp / 5.4));
+    if (A.idle) A.idle.setEffectiveWeight(iw * gw);
+    if (A.walk) A.walk.setEffectiveWeight(ww * gw);
+    if (A.run) A.run.setEffectiveWeight(rw * gw);
+    if (A.air) A.air.setEffectiveWeight(air ? 1 : 0);
+    if (TPC.wasGround === undefined) TPC.wasGround = player.onGround;
+    if (player.onGround && !TPC.wasGround) { TPC.landT = 0.26; if (A.land) { A.land.reset(); A.land.play(); } }
+    TPC.wasGround = player.onGround;
+    if (TPC.landT > 0) { TPC.landT = Math.max(0, TPC.landT - dt); const lk = Math.sin((TPC.landT / 0.26) * Math.PI); TPC.av.position.y -= lk * 0.15; if (A.land) A.land.setEffectiveWeight(lk); } else if (A.land) A.land.setEffectiveWeight(0);
+    const bankT = THREE.MathUtils.clamp(-(dyaw / Math.max(dt, 0.001)) * 0.055, -0.22, 0.22) * Math.min(1, sp / 3);
+    TPC.bank = (TPC.bank || 0) + (bankT - (TPC.bank || 0)) * Math.min(1, dt * 7);
+    TPC.av.rotation.z = TPC.bank;
     if (TPC.spine) TPC.spine.rotation.x += (player.pitch + player.kick) * 0.35;
   } else if (TPC.proc) {
     const sw = Math.min(1, sp / 6);
