@@ -294,14 +294,14 @@ html body #tut .st b{display:block;letter-spacing:1px;text-transform:uppercase;f
 html body #tut .tx{grid-column:1/-1;justify-self:center;margin-top:14px;padding:12px 26px;border:1.5px solid #ffb25a;border-radius:999px;color:#ffd48a;font-weight:800;letter-spacing:2px;text-transform:uppercase;box-shadow:0 0 16px rgba(255,160,60,.45)}
 
 /* ---- weapon dock: scrollable strip of owned weapons (v12e172) ---- */
-#wl{left:0!important;right:0!important;transform:none!important;width:auto!important;max-width:none!important;bottom:calc(2px + env(safe-area-inset-bottom))!important;display:flex!important;flex-wrap:nowrap!important;justify-content:flex-start!important;align-items:center;gap:6px;overflow-x:auto;overflow-y:hidden;padding:0 12px;opacity:1;scroll-snap-type:x proximity;scrollbar-width:none;-webkit-overflow-scrolling:touch;touch-action:pan-x;pointer-events:auto}
+#wl{left:0!important;right:0!important;transform:none!important;width:auto!important;max-width:none!important;bottom:calc(0px + env(safe-area-inset-bottom))!important;height:40px;box-sizing:border-box;display:flex!important;flex-wrap:nowrap!important;justify-content:flex-start!important;align-items:center;gap:6px;overflow-x:auto;overflow-y:hidden;padding:0 12px;opacity:1;scroll-snap-type:x proximity;scrollbar-width:none;-webkit-overflow-scrolling:touch;touch-action:pan-x;pointer-events:auto}
 #wl::-webkit-scrollbar{display:none;height:0}
-#wl span{flex:0 0 auto!important;display:inline-flex!important;align-items:center;gap:5px;min-height:36px;scroll-snap-align:center;pointer-events:auto;background:rgba(10,10,16,.72)!important;border:1px solid rgba(255,255,255,.18)!important}
+#wl span{flex:0 0 auto!important;display:inline-flex!important;align-items:center;gap:5px;min-height:32px;padding:2px 9px;scroll-snap-align:center;pointer-events:auto;background:rgba(10,10,16,.72)!important;border:1px solid rgba(255,255,255,.18)!important}
 #wl span.lock{display:none!important}
 #wl span.on{color:#fff;background:rgba(255,138,61,.3)!important;border-color:var(--accent,#ff8a3d)!important;transform:translateY(-2px)}
 #wl span.on small.t{opacity:1;font-weight:700}
 #wl kbd{opacity:.55;font-size:10px}
-body.touch #wl{bottom:calc(2px + env(safe-area-inset-bottom))!important;display:flex!important}
+body.touch #wl{bottom:calc(0px + env(safe-area-inset-bottom))!important;display:flex!important}
 @media (min-width:700px){#wl{left:292px!important;right:180px!important;bottom:calc(6px + env(safe-area-inset-bottom))!important;border-radius:12px}}
 
 </style>
@@ -358,7 +358,7 @@ body.touch #wl{bottom:calc(2px + env(safe-area-inset-bottom))!important;display:
 </div></div>
 <button id="abBtn" type="button"><span class="ak">Q</span><span><b id="abName">ABILITY</b><small id="abCd">READY</small></span></button>
 <div id="revP"><b>Hold E to revive</b><div class="rbar"><i></i></div></div><button id="revBtn" type="button">HOLD TO REVIVE</button>
-<div id="toast"></div><div id="snapFlash"></div><img id="snapThumb" alt=""><button id="camBtn" type="button" aria-label="Photo (P)">&#128247;</button><button id="swapBtn" type="button" aria-label="Swap weapon (X)">&#8644;</button><button id="hudGear" type="button"><span data-i="move"></span><span class="lf">Move &amp; resize</span><span class="ls">Layout</span></button><button id="hudSet" type="button"><span data-i="gear"></span><span class="lf">Settings</span><span class="ls">Settings</span></button><div id="musInd"><i></i><i></i><i></i></div><div id="mutPill"></div><div id="verTag">NB10 v12e174</div><div id="netChip"></div><div id="buffChip"></div><div id="emoFeed"></div><div id="emoBar"></div><button id="fsBtn" type="button" aria-label="Fullscreen"><span data-i="full"></span></button><button id="pwaBtn" type="button" class="chip" style="display:none;position:fixed;left:10px;bottom:10px;z-index:70">Install app</button>
+<div id="toast"></div><div id="snapFlash"></div><img id="snapThumb" alt=""><button id="camBtn" type="button" aria-label="Photo (P)">&#128247;</button><button id="swapBtn" type="button" aria-label="Swap weapon (X)">&#8644;</button><button id="hudGear" type="button"><span data-i="move"></span><span class="lf">Move &amp; resize</span><span class="ls">Layout</span></button><button id="hudSet" type="button"><span data-i="gear"></span><span class="lf">Settings</span><span class="ls">Settings</span></button><div id="musInd"><i></i><i></i><i></i></div><div id="mutPill"></div><div id="verTag">NB10 v12e175</div><div id="netChip"></div><div id="buffChip"></div><div id="emoFeed"></div><div id="emoBar"></div><button id="fsBtn" type="button" aria-label="Fullscreen"><span data-i="full"></span></button><button id="pwaBtn" type="button" class="chip" style="display:none;position:fixed;left:10px;bottom:10px;z-index:70">Install app</button>
 <div id="micWrap"><button id="micBtn" type="button"><span class="mi">MIC</span><span><b id="micTxt">VOICE</b><small id="micN"></small></span></button><button id="micMode" type="button" title="Switch between open mic and push-to-talk (hold V)">OPEN</button></div>
 <script defer src="lib/peerjs.min.js"></script>
 <script type="module" src="game.js"></script>
