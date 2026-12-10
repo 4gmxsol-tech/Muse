@@ -2607,7 +2607,7 @@ function updateHud() {
   { const hv = document.getElementById('hotv'); if (hv) hv.style.opacity = Math.min(1, Math.max(0, (state.combo - 4) / 10)); }
   { const aa = state.ammo[state.cur]; const mg = WEAPONS[state.cur] ? effMag(state.cur) : 0; document.body.classList.toggle('lowammo', !!(aa && mg > 1 && aa.mag <= Math.max(1, Math.floor(mg * 0.25)) && state.reloadT <= 0)); }
   const a = state.ammo[state.cur]; $('pw').innerHTML = (state.rageT > 0 ? '<b class="r">' + I('rage') + ' ' + Math.ceil(state.rageT) + '</b>' : '') + (state.hasteT > 0 ? '<b class="h">' + I('bolt') + ' ' + Math.ceil(state.hasteT) + '</b>' : '') + (state.magT > 0 ? '<b class="h" style="color:#c060ff">' + I('target') + ' ' + Math.ceil(state.magT) + '</b>' : '') + (state.surgeT > 0 ? '<b class="h" style="color:#ffee40">' + I('star') + ' ' + Math.ceil(state.surgeT) + '</b>' : ''); $('ammo').textContent = a.mag; $('res').textContent = a.res; { const _mm = effMag(state.cur) || 30, _lowM = a.mag <= Math.max(1, Math.floor(_mm * 0.25)), _rb = document.getElementById('btnRel'); if (_rb) { _rb.classList.toggle('lowmag', _lowM && a.res > 0 && a.mag > 0); _rb.classList.toggle('nomag', a.mag <= 0 && a.res > 0); } $('ammo').style.color = a.mag <= 0 ? '#ff4d4d' : a.mag <= Math.max(1, Math.floor(_mm * 0.25)) ? '#ffb04a' : ''; $('res').style.color = a.res <= 0 ? '#ff4d4d' : ''; } $('wname').innerHTML = I(WICON[state.cur] || 'gun') + '<span class="t">' + (SHORT[state.cur] || '') + '</span>' + (state.reloadT > 0 ? ' ' + I('reload') : '');
-  $('wl').innerHTML = ORDER.map((k, i) => { const on = k === state.cur, wc = WCOL[k]; return `<span data-k="${k}" class="${on ? 'on' : ''} ${state.unlocked[k] ? '' : 'lock'}"${on && wc ? ` style="border-color:${wc};box-shadow:0 0 12px ${wc}66"` : ''}><kbd>${i + 1}</kbd>${I(WICON[k])}<small class="t">${SHORT[k]}</small></span>`; }).join('');
+  renderDock();
   { const cb = $('corebar'); if (cb) { const on = isDefense(); cb.style.display = on ? 'block' : 'none'; if (on) { cb.querySelector('.bar i').style.width = Math.max(0, state.coreHp / state.coreMax * 100) + '%'; cb.querySelector('.sm').textContent = 'CORE ' + Math.max(0, Math.ceil(state.coreHp)) + ' / ' + state.coreMax; } } }
   $('hpbar').classList.toggle('low', state.hp < state.maxHp * 0.35); document.body.classList.toggle('lowhp', state.hp > 0 && state.hp < state.maxHp * 0.3 && state.phase === 'play');
 }
@@ -3657,8 +3657,33 @@ function waveLogic(dt) {
   }
   if (state.waveClear && state.betweenT > 0) { state.betweenT -= dt; if (state.betweenT <= 0) { state.betweenT = 0; if (state.wave >= maxWave()) endGame(true); else if (NET.mode === 'host') hostBreak(); else openShop(); } }
 }
-const _wlTap = (e) => { const sp = e.target.closest && e.target.closest('span[data-k]'); if (!sp || !state.alive) return; e.preventDefault(); e.stopPropagation(); switchTo(sp.dataset.k); updateHud(); };
-$('wl').addEventListener('touchstart', _wlTap, { passive: false }); $('wl').addEventListener('mousedown', _wlTap);
+// ---- weapon dock: scrollable strip of owned weapons, one tap to equip ----
+let _dockSig = '';
+function dockScroll() {
+  const el = $('wl'); if (!el) return; const on = el.querySelector('span.on'); if (!on) return;
+  const target = on.offsetLeft - (el.clientWidth - on.offsetWidth) / 2;
+  if (el.scrollTo) el.scrollTo({ left: Math.max(0, target), behavior: 'smooth' }); else el.scrollLeft = Math.max(0, target);
+}
+function renderDock() {
+  const el = $('wl'); if (!el) return;
+  const keys = ORDER.filter((k) => state.unlocked[k] || k === 'pistol');
+  const sig = state.cur + '|' + keys.join(',');
+  if (sig === _dockSig) return;
+  _dockSig = sig;
+  el.innerHTML = keys.map((k) => {
+    const on = k === state.cur, wc = WCOL[k], i = ORDER.indexOf(k);
+    const dg = i < 12 ? (i === 9 ? '0' : i === 10 ? '-' : i === 11 ? '=' : String(i + 1)) : '';
+    return `<span data-k="${k}" class="${on ? 'on' : ''}"${on && wc ? ` style="border-color:${wc};box-shadow:0 0 12px ${wc}66"` : ''}>${dg ? `<kbd>${dg}</kbd>` : ''}${I(WICON[k])}<small class="t">${SHORT[k]}</small></span>`;
+  }).join('');
+  dockScroll();
+}
+{ const _wl = $('wl'); let _wx = 0, _wy = 0, _wMoved = false;
+  const equip = (sp) => { if (!sp || !state.alive) return; switchTo(sp.dataset.k); updateHud(); };
+  _wl.addEventListener('touchstart', (e) => { _wx = e.touches[0].clientX; _wy = e.touches[0].clientY; _wMoved = false; e.stopPropagation(); }, { passive: true });
+  _wl.addEventListener('touchmove', (e) => { if (Math.abs(e.touches[0].clientX - _wx) > 8 || Math.abs(e.touches[0].clientY - _wy) > 8) _wMoved = true; e.stopPropagation(); }, { passive: true });
+  _wl.addEventListener('touchend', (e) => { if (_wMoved) return; const sp = e.target.closest && e.target.closest('span[data-k]'); if (!sp) return; e.preventDefault(); e.stopPropagation(); equip(sp); }, { passive: false });
+  _wl.addEventListener('mousedown', (e) => { const sp = e.target.closest && e.target.closest('span[data-k]'); if (!sp) return; e.preventDefault(); e.stopPropagation(); equip(sp); });
+}
 // ---------- input (keyboard / mouse) ----------
 const keys = {}; let mouseDown = false, locked = false, mouseLatch = false;
 const DEFAULT_BINDS = { fwd: 'KeyW', back: 'KeyS', left: 'KeyA', right: 'KeyD', jump: 'Space', sprint: 'ShiftLeft', reload: 'KeyR', ability: 'KeyQ', ping: 'KeyG', revive: 'KeyE', light: 'KeyF' };
