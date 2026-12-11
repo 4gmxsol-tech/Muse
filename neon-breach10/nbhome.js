@@ -62,6 +62,44 @@ body.menuopen:not(.nbh).nbleg #nbBack{display:block}
 @media (max-height:480px) and (min-aspect-ratio:1/1){#nbHome{gap:8px 24px}#nbHome .hero,#nbHome .sel{padding-top:10px;gap:8px}#nbHome .hero{justify-content:flex-start}#nbHome .ttl{font-size:clamp(30px,8vh,48px)}#nbHome .sub,#nbHome .stats{display:none}#nbHome .play{padding:10px 36px;min-height:48px;font-size:18px}#nbHome .party{min-height:48px}#nbHome .sc{padding:6px 10px}#nbHome .sc .th,#nbHome .sc .ic{width:46px;height:36px}#nbHome .dock button{min-height:42px;padding:4px}#nbHome .dock .sv{font-size:16px}#nbHome .dock{flex-wrap:nowrap;overflow-x:auto;overflow-y:hidden;gap:6px;-webkit-overflow-scrolling:touch}#nbHome .dock button{flex:0 0 auto;min-width:78px}body.nbh #nbHome{padding-bottom:calc(74px + env(safe-area-inset-bottom))}}
 `;
   document.head.appendChild(css);
+  const more = document.createElement('style');
+  more.textContent = `
+#nbMore{position:fixed;inset:0;z-index:12;display:none;flex-direction:column;gap:10px;padding:max(12px,env(safe-area-inset-top)) max(16px,env(safe-area-inset-right)) max(12px,env(safe-area-inset-bottom)) max(16px,env(safe-area-inset-left));background:linear-gradient(180deg,rgba(8,5,16,.97),rgba(12,8,22,.99));overflow-y:auto;-webkit-overflow-scrolling:touch;box-sizing:border-box}
+body.nbmore #nbMore{display:flex}
+#nbMore .hd{display:flex;align-items:center;gap:12px;position:sticky;top:0;background:linear-gradient(180deg,rgba(8,5,16,.99),rgba(8,5,16,.86));padding-bottom:8px;z-index:2}
+#nbMore .hd h2{margin:0;font:900 clamp(16px,2.4vw,22px) system-ui,sans-serif;letter-spacing:.16em;color:#ffb25a;flex:1}
+#nbMore .hd button{font:800 12px system-ui,sans-serif;letter-spacing:.1em;color:#fff;background:rgba(18,14,32,.92);border:1px solid rgba(255,138,61,.6);border-radius:12px;padding:0 14px;min-height:40px;cursor:pointer}
+#nbMore .bd{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:10px;align-content:start}
+#nbMore .bd .sc{background:linear-gradient(180deg,rgba(40,30,62,.82),rgba(18,14,32,.86))}
+#nbHome .sel{overflow:hidden!important}
+@media (max-width:560px){#nbHome .dock{grid-template-columns:repeat(4,minmax(0,1fr))!important}body.nbh #nbHome{padding-bottom:calc(96px + env(safe-area-inset-bottom))!important}}
+@media (max-height:620px){body.nbh #nbHome{grid-template-columns:minmax(0,1fr)!important;grid-template-rows:auto minmax(0,1fr) auto!important;gap:5px!important}#nbHome .hero{padding-top:0!important;min-width:0!important;overflow:visible!important;justify-content:flex-start!important;gap:4px!important}#nbHome .ttl{font-size:clamp(18px,3.6vh,26px)!important;line-height:.9!important}#nbHome .cta{flex-wrap:nowrap!important;gap:5px!important}#nbHome .play,#nbHome .party{min-height:32px!important;font-size:11px!important;padding:3px 10px!important;letter-spacing:.08em!important;box-shadow:none!important}#nbHome .sel{justify-content:flex-start!important;min-width:0!important;gap:4px!important}#nbHome .sc{padding:4px 8px!important}#nbHome .sc .tx b{font-size:12px!important}}
+#nbHome .sel > *{flex:0 0 auto!important}
+@media (max-width:760px),(max-aspect-ratio:1/1){body.nbh #nbHome{display:grid!important;flex-direction:row!important;grid-template-columns:minmax(0,1fr)!important;grid-template-rows:auto minmax(0,1fr) auto!important;gap:6px!important;overflow:hidden!important;padding-bottom:calc(96px + env(safe-area-inset-bottom))!important}#nbHome .dock button{min-height:40px!important;font-size:9px!important}#nbHome .ttl{font-size:clamp(24px,7vw,34px)!important}#nbHome .stats,#nbLvl{display:none!important}#nbHome .cta{flex-wrap:nowrap!important;gap:6px!important}#nbHome .play{min-height:46px!important;font-size:15px!important;padding:6px 14px!important}#nbHome .party{min-height:46px!important;font-size:9px!important;padding:0 8px!important}#nbHome .hero{padding-top:44px!important;gap:8px!important;justify-content:flex-start!important;min-height:0!important}#nbHome .ttl{font-size:clamp(26px,8vw,40px)!important}#nbDaily{display:none!important}#nbHome .sel{padding-top:0!important;min-height:0!important}}
+`;
+  document.head.appendChild(more);
+  const fit2 = document.createElement('style');
+  fit2.textContent = [
+    '@media (max-height:620px){',
+    'body.nbh #nbHome{grid-template-columns:minmax(0,1fr)!important;grid-template-rows:auto minmax(0,1fr) auto!important;gap:5px!important;overflow:hidden!important;padding-bottom:calc(58px + env(safe-area-inset-bottom))!important}',
+    '#nbHome .hero{padding-top:0!important;min-width:0!important;justify-content:flex-start!important;gap:4px!important}',
+    '#nbHome .ttl{font-size:clamp(18px,3.6vh,26px)!important;line-height:.9!important}',
+    '#nbHome .sub,#nbHome .stats,#nbDaily,#nbLvl{display:none!important}',
+    '#nbHome .cta{flex-wrap:nowrap!important;gap:5px!important;flex:0 0 auto!important}',
+    '#nbHome .cta>*{height:34px!important;min-height:34px!important;max-height:34px!important;font-size:11px!important;line-height:1!important;padding:0 10px!important;border-radius:10px!important;letter-spacing:.06em!important;box-shadow:none!important}',
+    '#nbHome .sel{display:flex!important;flex-direction:column!important;justify-content:flex-start!important;gap:4px!important;min-width:0!important;padding-top:2px!important}',
+    '#nbHome .sel>*{height:34px!important;min-height:34px!important;max-height:34px!important;padding:0 8px!important;border-radius:10px!important;overflow:hidden!important;box-shadow:none!important}',
+    '#nbHome .sel [class*=th],#nbHome .sel [class*=ic]{width:24px!important;height:24px!important;font-size:11px!important;border-radius:7px!important}',
+    '#nbHome .sel button{width:20px!important;height:20px!important;min-width:20px!important;font-size:10px!important}',
+    '#nbHome .sel b{font-size:12px!important;line-height:1.15!important}',
+    '#nbHome .sel small,#nbHome .sel em,#nbHome .sel i{font-size:7.5px!important;line-height:1!important}',
+    '#nbHome .dock{display:grid!important;grid-template-columns:repeat(7,minmax(0,1fr))!important;gap:4px!important;padding:4px max(8px,env(safe-area-inset-right)) calc(4px + env(safe-area-inset-bottom)) max(8px,env(safe-area-inset-left))!important}',
+    '#nbHome .dock button{min-height:34px!important;padding:2px 1px!important;font-size:8px!important;letter-spacing:.02em!important}',
+    '#nbHome .dock .sv{font-size:14px!important}',
+    '}',
+    '@media (max-width:560px){#nbHome .dock{grid-template-columns:repeat(4,minmax(0,1fr))!important}body.nbh #nbHome{padding-bottom:calc(96px + env(safe-area-inset-bottom))!important}}'
+  ].join('\n');
+  document.head.appendChild(fit2);
   const SV = (p) => '<svg class="sv" viewBox="0 0 24 24" width="1em" height="1em" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">' + p + '</svg>';
   const I = {
     load: SV('<path d="M12 3l2.7 5.6 6.1.9-4.4 4.3 1 6.1L12 17l-5.4 2.9 1-6.1L3.2 9.5l6.1-.9z"/>'),
@@ -76,6 +114,13 @@ body.menuopen:not(.nbh).nbleg #nbBack{display:block}
     '<div class="sc" id="nbhDiff"><div class="ic">' + SV('<path d="M12 3c3 4 5 6 5 10a5 5 0 0 1-10 0c0-2 1-3 2-4 0 2 1 3 2 3 0-3-1-5 1-9z"/>') + '</div><div class="tx"><small>Difficulty</small><b></b></div><button type="button" data-d="-1">&#8249;</button><button type="button" data-d="1">&#8250;</button></div></div>' +
     '<div class="dock">' + [['load', 'Loadout'], ['coop', 'Co-op'], ['guide', 'Guide'], ['set', 'Settings']].map((t) => '<button type="button" data-tab="' + t[0] + '">' + I[t[0]] + '<span>' + t[1] + '</span></button>').join('') + '</div>';
   document.body.appendChild(h);
+  const moreBox = document.createElement('div'); moreBox.id = 'nbMore';
+  moreBox.innerHTML = '<div class="hd"><h2>MORE SETTINGS</h2><button type="button" id="nbMoreClose">CLOSE</button></div><div class="bd" id="nbMoreBody"></div>';
+  document.body.appendChild(moreBox);
+  const moreBtn = document.createElement('button'); moreBtn.type = 'button'; moreBtn.dataset.tab = 'more';
+  moreBtn.innerHTML = SV('<circle cx="6" cy="12" r="2"/><circle cx="12" cy="12" r="2"/><circle cx="18" cy="12" r="2"/>') + '<span>More</span>';
+  h.querySelector('.dock').appendChild(moreBtn);
+  const moveExtras = () => { const body = moreBox.querySelector('#nbMoreBody'); if (!body) return 0; const keep = ['nbhMode', 'nbhMap', 'nbhDiff']; let n = 0; for (const el of [...h.querySelectorAll('.sel > *')]) { if (keep.indexOf(el.id) > -1) continue; body.appendChild(el); n++; } return n; };
   const back = document.createElement('button'); back.id = 'nbBack'; back.type = 'button'; back.textContent = '\u2039 HOME'; document.body.appendChild(back);
 
 
@@ -150,7 +195,10 @@ body.menuopen:not(.nbh).nbleg #nbBack{display:block}
   h.querySelector('#nbhPlay').addEventListener('click', () => $('play').click());
   const openTab = (t) => { document.body.classList.remove('nbh'); document.body.classList.add('nbleg'); if (window.__setTab) window.__setTab(t); };
   h.querySelector('#nbhParty').addEventListener('click', () => { const nk = $('nick'); if (nk && !nk.value.trim()) nk.value = 'Player' + Math.floor(Math.random() * 90 + 10); if (!($('roomCode') && $('roomCode').textContent.trim())) $('mpHost').click(); openTab('coop'); });
-  h.querySelector('.dock').addEventListener('click', (e) => { const b = e.target.closest('button[data-tab]'); if (b) openTab(b.dataset.tab); });
+  h.querySelector('.dock').addEventListener('click', (e) => { const b = e.target.closest('button[data-tab]'); if (!b) return; if (b.dataset.tab === 'more') { document.body.classList.toggle('nbmore'); return; } openTab(b.dataset.tab); });
+  moreBox.querySelector('#nbMoreClose').addEventListener('click', () => document.body.classList.remove('nbmore'));
+  setTimeout(moveExtras, 600); setTimeout(moveExtras, 2500); setTimeout(moveExtras, 5000);
+  document.addEventListener('keydown', (e) => { if (e.key === 'Escape') document.body.classList.remove('nbmore'); });
   back.addEventListener('click', () => { document.body.classList.remove('nbleg'); sync(true); });
   const shown = () => menu.style.display !== 'none' && getComputedStyle(menu).display !== 'none';
   let wasOpen = false;
