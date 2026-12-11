@@ -380,11 +380,18 @@ addEventListener('resize', () => { camera.aspect = innerWidth / innerHeight; cam
   sg.addColorStop(0, 'rgba(255,245,220,1)'); sg.addColorStop(0.12, 'rgba(' + TH.sunRGB + ',.95)'); sg.addColorStop(1, 'rgba(' + TH.sunRGB + ',0)');
   g.fillStyle = sg; g.beginPath(); g.arc(sx, sy, 150, 0, 7); g.fill();
   // clouds: soft dark puffs lit from below
-  for (let i = 0; i < 46; i++) {
-    const cx = Math.random() * 1024, cy = 40 + Math.random() * 240, cw = 60 + Math.random() * 160, ch = 8 + Math.random() * 18;
-    const cg = g.createLinearGradient(0, cy - ch, 0, cy + ch);
-    cg.addColorStop(0, 'rgba(' + (TH.cloudRGB || '30,26,48') + ',.55)'); cg.addColorStop(1, 'rgba(' + (TH.cloudLit || '255,150,90') + ',.28)');
-    g.fillStyle = cg; g.beginPath(); g.ellipse(cx, cy, cw, ch, 0, 0, 7); g.fill();
+  // v12e207: hard-edged ellipse fills read as dark smudges on a small screen. Soft radial puffs,
+  // fewer of them and fainter, so the sky reads as sky instead of blobs.
+  {
+    const nC = IS_TOUCH ? 15 : 26;
+    const rgb = TH.cloudRGB || '30,26,48', lit = TH.cloudLit || '255,150,90';
+    for (let i = 0; i < nC; i++) {
+      const cx = Math.random() * 1024, cy = 40 + Math.random() * 240, cw = 70 + Math.random() * 170, ch = 10 + Math.random() * 20;
+      const rg = g.createRadialGradient(0, 0, 0, 0, 0, cw);
+      rg.addColorStop(0, 'rgba(' + rgb + ',.26)'); rg.addColorStop(0.5, 'rgba(' + lit + ',.12)'); rg.addColorStop(1, 'rgba(' + rgb + ',0)');
+      g.save(); g.translate(cx, cy); g.scale(1, Math.max(0.06, ch / cw));
+      g.fillStyle = rg; g.beginPath(); g.arc(0, 0, cw, 0, 7); g.fill(); g.restore();
+    }
   }
   const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace;
   const sky = new THREE.Mesh(new THREE.SphereGeometry(220, 32, 20), new THREE.MeshBasicMaterial({ map: t, side: THREE.BackSide, fog: false }));
