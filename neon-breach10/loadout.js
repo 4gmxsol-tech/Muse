@@ -16,6 +16,15 @@ const IC = {
   lock: '<rect x="4" y="10" width="16" height="10.5" rx="2.4"/><path d="M8 10V7.2a4 4 0 018 0V10"/>'
 };
 const svg = (n, sz) => `<svg viewBox="0 0 24 24" width="${sz || 18}" height="${sz || 18}" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">${IC[n] || ''}</svg>`;
+// the game already ships a distinct silhouette per weapon in SVGP; use it for the
+// moment before the 3D render lands, tinted with that weapon's own colour
+const KICON = { scav: 'gun', anvil: 'rifle', cascade: 'rifle', pulse: 'smg', carom: 'bolt', harpoon: 'bolt', sunder: 'target', tremor: 'wave', echo: 'bolt', rush: 'gun', flak: 'bomb', grinder: 'smg', sapper: 'bomb', bruiser: 'shotgun', prospector: 'star', shiver: 'bolt', longshot: 'sniper', spotter: 'star', cinder: 'flame', havoc: 'gun', reaper: 'sniper', tempest: 'bolt', breaker: 'gun', siphon: 'star', cryo: 'bolt', lmg: 'smg', asg: 'shotgun', wasp: 'bolt', dmr: 'rifle', shred: 'shotgun', glaive: 'swap', nova: 'star', vortex: 'bomb', horn: 'bolt', rico: 'gun', xbow: 'bow', baton: 'blade', burst: 'rifle', minigun: 'smg', magnum: 'gun', rail: 'sniper', bow: 'bow', blade: 'blade', turret: 'turret', mine: 'mine', pistol: 'gun', smg: 'smg', rifle: 'rifle', shotgun: 'shotgun', sniper: 'sniper', gl: 'bomb', flame: 'flame', arc: 'bow' };
+function glyph(k, sz) {
+  const P = (window.SVGP || {});
+  const own = P[k], named = P[KICON[k] || 'gun'];
+  const path = own || named || '';
+  return '<svg viewBox="0 0 24 24" width="' + (sz || 40) + '" height="' + (sz || 40) + '" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">' + path + '</svg>';
+}
 
 const CSS = `
 #ldRoot{position:fixed;inset:0;z-index:640;display:none;font-family:system-ui,-apple-system,Segoe UI,sans-serif;color:#fff;
@@ -36,7 +45,8 @@ const CSS = `
 .ld-card.on{border-color:var(--c,#7ce8ff);box-shadow:0 0 0 1px var(--c,#7ce8ff) inset,0 6px 22px -8px var(--c,#7ce8ff)}
 .ld-shot{position:relative;height:86px;display:grid;place-items:center;overflow:hidden;background:radial-gradient(85% 75% at 50% 42%,rgba(158,146,200,.20),transparent 72%)}
 .ld-shot:after{content:"";position:absolute;inset:auto 0 0 0;height:46%;background:linear-gradient(to top,rgba(10,8,18,.75),transparent);pointer-events:none}
-.ld-shot img{width:100%;height:100%;object-fit:contain;filter:drop-shadow(0 8px 10px rgba(0,0,0,.55))}
+.ld-shot img,.ld-shot canvas.thumb{width:100%;height:100%;object-fit:contain;filter:drop-shadow(0 8px 10px rgba(0,0,0,.55))}
+.ld-shot .ph svg{filter:drop-shadow(0 0 10px currentColor)}
 .ld-shot .ph{font-size:34px;color:var(--c,#7ce8ff);opacity:.5}
 .ld-meta{display:flex;align-items:center;justify-content:space-between;gap:6px;padding:6px 9px 8px}
 .ld-nm{font:700 11.5px system-ui;color:#e8e0f4;letter-spacing:.03em;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
@@ -142,7 +152,7 @@ function holderFor(kind, yaw, pitch) {
   const ctr = bb.getCenter(new THREE.Vector3());
   m.position.sub(ctr);
   const upright = size.y > size.x * 1.15;
-  holder.rotation.set(pitch || 0, upright ? yaw * 0.28 : yaw, 0);
+  holder.rotation.set(pitch || 0, upright ? -1.5 : yaw, 0);
   return holder;
 }
 const _v = new THREE.Vector3();
@@ -206,9 +216,12 @@ function renderThumb(kind) {
   frameFit(holder, tcam, 1.02, 0);
   tr.setClearColor(0x000000, 0);
   tr.render(tscene, tcam);
-  const url = tr.domElement.toDataURL('image/png');
+  // copy the pixels straight into a 2D canvas: cheaper than a PNG round-trip per gun
+  const c = document.createElement('canvas');
+  c.width = tr.domElement.width; c.height = tr.domElement.height;
+  c.getContext('2d').drawImage(tr.domElement, 0, 0);
   tscene.remove(holder);
-  return url;
+  return c;
 }
 
 function ensureStageR() {
@@ -243,7 +256,7 @@ function showModel(kind) {
   sgroup.rotation.set(0, sYaw, 0);
   if (!sr.domElement.parentNode || sr.domElement.parentNode !== cvBox) cvBox.appendChild(sr.domElement);
   _sw = 0; stageSize();
-  sFit = { h: sgroup, pad: portrait() ? 0.95 : 1.14, roll: portrait() ? -0.34 : -0.05 };
+  sFit = { h: sgroup, pad: portrait() ? 0.78 : 1.14, roll: portrait() ? -0.34 : -0.05 };
   frameFit(sgroup, scam, sFit.pad, sFit.roll);
   if (!sRaf) { const loop = () => { sRaf = requestAnimationFrame(loop); tickStage(); }; sRaf = requestAnimationFrame(loop); }
 }
@@ -365,8 +378,7 @@ function paintGrid() {
     card.dataset.k = k; card.style.setProperty('--c', c);
     card.setAttribute('role', 'button'); card.setAttribute('aria-label', Wd.name);
     card.innerHTML =
-      '<div class="ld-shot"><span class="ph">' + svg('mag', 34) + '</span>' +
-        (thumbs.has(k) ? '<img alt="" src="' + thumbs.get(k) + '">' : '') +
+      '<div class="ld-shot"><span class="ph">' + glyph(k, 40) + '</span>' +
         (k === g.state.cur ? '<div class="ld-eq">' + svg('check', 13) + '</div>' : '') +
       '</div>' +
       '<div class="ld-meta"><span class="ld-nm">' + Wd.name + '</span>' +
@@ -387,17 +399,17 @@ function paintGrid() {
     for (let n = 0; n < 2 && i < todo.length; n++, i++) {
       const k = todo[i];
       try {
-        const url = renderThumb(k);
-        if (!url) continue;
-        thumbs.set(k, url);
+        const cv = renderThumb(k);
+        if (!cv) continue;
+        thumbs.set(k, cv);
         const m = cloneWeapon(k); if (m) accents.set(k, accentOf(m, '#7ce8ff'));
         const card = grid.querySelector('.ld-card[data-k="' + k + '"]');
         const shot = card && card.querySelector('.ld-shot');
         if (shot) {
           if (accents.get(k)) card.style.setProperty('--c', accents.get(k));
           const ph = shot.querySelector('.ph'); if (ph) ph.remove();
-          const im = document.createElement('img'); im.alt = ''; im.src = url;
-          shot.insertBefore(im, shot.firstChild);
+          cv.className = 'thumb'; cv.setAttribute('role', 'img');
+          shot.insertBefore(cv, shot.firstChild);
         }
       } catch (err) { }
     }
@@ -470,7 +482,8 @@ function closeLoadout() {
 build();
 window.__ldCheck = () => new Promise((res) => { const u = [...thumbs.values()][0]; if (!u) return res('nothumbs'); const im = new Image(); im.onload = () => { const c = document.createElement('canvas'); c.width = im.width; c.height = im.height; const x = c.getContext('2d'); x.drawImage(im, 0, 0); const d = x.getImageData(0, 0, c.width, c.height).data; let n = 0, mx = 0; for (let i = 3; i < d.length; i += 4) { if (d[i] > 8) n++; if (d[i] > mx) mx = d[i]; } res(JSON.stringify({ w: im.width, h: im.height, len: u.length, opaque: n, maxA: mx })); }; im.onerror = (e) => res('img err'); im.src = u; });
 window.__ldFit = () => { const b = new THREE.Box3().setFromObject(sgroup); const sz = b.getSize(new THREE.Vector3()); return JSON.stringify({ w: cvBox.clientWidth, h: cvBox.clientHeight, aspect: +scam.aspect.toFixed(3), dist: +scam.position.z.toFixed(2), near: +scam.near.toFixed(2), far: +scam.far.toFixed(2), size: [+sz.x.toFixed(2), +sz.y.toFixed(2), +sz.z.toFixed(2)], kids: sgroup.children.length, canvas: sr.domElement.width + 'x' + sr.domElement.height }); };
-window.__ldInfo = () => ({ open, thumbs: thumbs.size, imgs: document.querySelectorAll('.ld-card img').length, cards: document.querySelectorAll('.ld-card').length });
+window.__ldInfo = () => ({ open, thumbs: thumbs.size, drawn: document.querySelectorAll('.ld-card canvas.thumb').length, cards: document.querySelectorAll('.ld-card').length });
+window.__ldReady = () => { const c = document.querySelectorAll('.ld-card').length, d = document.querySelectorAll('.ld-card canvas.thumb').length; return c > 0 && d === c; };
 window.__ldDiag = (k) => { try { ensureThumb(); const m = cloneWeapon(k); if (!m) return 'nomodel'; tscene.add(m); const r = fit(m, tcam, 0.92); tcam.position.set(tcam.position.z * 0.62, tcam.position.z * 0.30, tcam.position.z * 0.78); tcam.lookAt(0, 0, 0); tr.render(tscene, tcam); const c = document.createElement('canvas'); c.width = 340; c.height = 200; const x = c.getContext('2d'); x.drawImage(tr.domElement, 0, 0); const d = x.getImageData(0, 0, 340, 200).data; let n = 0; for (let i = 3; i < d.length; i += 4) if (d[i] > 8) n++; tscene.remove(m); return JSON.stringify({ pos: tcam.position.toArray().map((v) => +v.toFixed(2)), near: +tcam.near.toFixed(2), far: +tcam.far.toFixed(2), opaque: n }); } catch (e) { return 'ERR:' + e.message; } };
 window.__openLoadout = openLoadout;
 window.__closeLoadout = closeLoadout;
