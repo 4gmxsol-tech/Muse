@@ -104,7 +104,8 @@ body.nbmore #fsBtn{display:none!important}
     '#nbHome .dock button{min-height:34px!important;padding:2px 1px!important;font-size:8px!important;letter-spacing:.02em!important}',
     '#nbHome .dock .sv{font-size:14px!important}',
     '}',
-    '@media (max-width:560px){#nbHome .dock{grid-template-columns:repeat(4,minmax(0,1fr))!important}body.nbh #nbHome{padding-bottom:calc(96px + env(safe-area-inset-bottom))!important}}'
+    '@media (max-width:560px){#nbHome .dock{grid-template-columns:repeat(3,minmax(0,1fr))!important}body.nbh #nbHome{padding-bottom:calc(96px + env(safe-area-inset-bottom))!important}}',
+    '@media (max-width:560px){#nbHome .dock button:last-child{grid-column:1/-1}}'
   ].join('\n');
   document.head.appendChild(fit2);
   const SV = (p) => '<svg class="sv" viewBox="0 0 24 24" width="1em" height="1em" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">' + p + '</svg>';
