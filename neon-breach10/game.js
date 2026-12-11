@@ -1631,6 +1631,8 @@ const weapons = { bow: buildBow(), blade: buildBlade(), turret: buildTurretKit()
   { const g = weapons.rail; const em = new THREE.MeshStandardMaterial({ color: 0xff3a8a, emissive: 0xff3a8a, emissiveIntensity: 1.6 }); for (let i = 0; i < 4; i++) { const r = new THREE.Mesh(new THREE.TorusGeometry(0.05, 0.012, 6, 14), em); r.position.set(0, 0.02, -0.28 - i * 0.12); g.add(r); } }
 })();
 const weaponRoot = new THREE.Group(); camera.add(weaponRoot);
+// v12e210: smoothed viewmodel states. sprint = how far into the run-carry pose, dip = landing lag.
+const VM = { sprint: 0, dip: 0 };
 const vmKey = new THREE.PointLight(0xfff0dc, 5.6, 3, 1.6); vmKey.position.set(0.1, 0.25, 0.2); camera.add(vmKey);
 const vmRim = new THREE.PointLight(0xff8a3d, 3.2, 3, 1.6); vmRim.position.set(-0.4, -0.1, -0.3); camera.add(vmRim);
 const vmEdge = new THREE.PointLight(0x8fd8ff, 2.6, 2.6, 1.7); vmEdge.position.set(0.5, 0.34, -0.5); camera.add(vmEdge);
@@ -2899,6 +2901,9 @@ function fire() { recEv('s', 0, 0);
   if (a.mag <= 0) { sfx('empty'); state.fireT = 0.25; if (a.res > 0) reload(); return; }
   if (!(state.surgeT > 0)) a.mag--; if (W.kind === 'blade') a.mag++; state.shots++; state.fireT = W.rate / ((1 + 0.1 * state.rateLvl) * (state.hasteT > 0 ? ((state.skills && state.skills.assault_pow) ? 1.9 : 1.6) : 1)); const _fl = W.kind === 'flame'; state.flameN = (state.flameN || 0) + 1; const _snd = !_fl || state.flameN % 3 === 1; if (_snd) { sfx(state.cur); if (NET.mode === 'client') netSend({ t: 'fire', cur: state.cur }); else if (NET.mode === 'host') netBroadcast({ t: 'fire', pid: 0, cur: state.cur }); } const _st = state.zoomed ? 0.7 : 1, _rq = W.recoil * _st; const _aimP = player.pitch + player.kick; player.kick += _rq * 1.1; state._rk = -(state._rk || 1); player.yawKick = (player.yawKick || 0) + state._rk * _rq * 0.55; player.fovPunch = Math.min(0.9, (player.fovPunch || 0) + _rq * 11); { const rp = _rq * 0.18; player.pitch += rp; player.rcl = Math.min(0.5, (player.rcl || 0) + rp); } AIMX.bloom = Math.min(1.6, AIMX.bloom + (W.pellets > 1 ? 0.05 : 0.16)); AIMX.last = performance.now(); weaponKick = 1;
   const wp = weapons[state.cur]; flashT = DEMO ? 0.3 : (0.05 + Math.min(0.10, W.recoil * 0.6));
+  // v12e210: the gun never actually kicked before this - weaponKick was read in six places and
+  // never set. Cosmetic only: aim recoil still comes from W.recoil through player.rcl.
+  weaponKick = Math.min(1.5, weaponKick + 0.32 + W.recoil * 5);
   const fl = wp.userData.flash; fl.visible = true; fl.userData.light.intensity = 9 + Math.min(16, W.recoil * 95); 
   fl.userData.light.color.setHex({ scav: 0x7dffb0, anvil: 0xffc8e0, cascade: 0x7a9cff, pulse: 0xffe9a0, carom: 0xe0ff3a, harpoon: 0x7ce8ff, sunder: 0xffd24a, tremor: 0x7affd0, echo: 0x3dffd0, rush: 0xff2a3a, flak: 0xffb02a, grinder: 0xdcd8ff, sapper: 0xb0ff2a, bruiser: 0xff7a2a, prospector: 0xffd23f, shiver: 0x9fe8ff, longshot: 0x40e8ff, spotter: 0xffe040, cinder: 0xff5a1a, havoc: 0xff8a1e, reaper: 0xff3a6a, tempest: 0x8fd8ff, breaker: 0xffb020, siphon: 0x9fff6a, cryo: 0x8fe8ff, glaive: 0xc080ff, nova: 0xff8a40, vortex: 0xc060ff, horn: 0xffa040, rico: 0x7ce8ff, xbow: 0xffb040, bow: 0x40e8ff, arc: 0xb05aff, rail: 0xff3a8a, flame: 0xff7a2a, gl: 0xff7a2a, shotgun: 0xffe060, magnum: 0xffe060, sniper: 0xffffff, minigun: 0xff9a40, smg: 0xa0e0ff }[state.cur] || 0xffb060);
   if (W.kind === 'spin') { const _n2 = performance.now(), _since = _n2 - (state._spinAt || 0); state._spinAt = _n2; state.spin = _since < 380 ? Math.min(1, (state.spin || 0) + 0.17) : Math.max(0, (state.spin || 0) * 0.35); state.fireT = W.rate / (1 + state.spin * 2.4); if (state.spin >= 1 && !state._spinHot) { state._spinHot = 1; toast('SPUN UP'); sfx('powerup', 0.5); } else if (state.spin < 0.25 && state._spinHot) state._spinHot = 0; }
@@ -4150,22 +4155,33 @@ function stepWeapon(dt) {
   if (state.switchT > 0) { state.switchT -= dt; if (state.switchT <= 0.175 && pendingWeapon) { state.cur = pendingWeapon; pendingWeapon = null; showWeapon(); updateHud(); } }
   weaponKick = Math.max(0, weaponKick - dt * 9); player.kick *= Math.pow(0.0004, dt); player.yawKick = (player.yawKick || 0) * Math.pow(0.0008, dt); player.fovPunch = Math.max(0, (player.fovPunch || 0) - dt * 26); player.landDip = Math.max(0, (player.landDip || 0) - dt * 0.85); AIMX.bloom = Math.max(0, AIMX.bloom - dt * 3.2); if (player.rcl > 0) { const dp = Math.min(player.rcl, player.rcl * Math.min(1, dt * (performance.now() - AIMX.last > 90 ? 6 : 1.6)) + 0.0002); player.pitch -= dp; player.rcl -= dp; }
   const W = WEAPONS[state.cur]; const spd = Math.hypot(player.vel.x, player.vel.z);
-  const bobX = Math.sin(player.bob) * 0.022 * Math.min(1, spd / 4), bobY = Math.abs(Math.cos(player.bob)) * 0.02 * Math.min(1, spd / 4);
+  // v12e210: weight. Walk bob with a roll, idle breathing, run-carry and landing lag, all cosmetic.
+  VM.sprint += ((player.sprint ? 1 : 0) - VM.sprint) * Math.min(1, dt * 7);
+  VM.dip += ((player.landDip || 0) - VM.dip) * Math.min(1, dt * 12);
+  const spdK = Math.min(1, spd / 4.6);
+  const bobX = Math.sin(player.bob) * 0.040 * spdK, bobY = Math.abs(Math.cos(player.bob)) * 0.030 * spdK;
+  const bobRoll = Math.sin(player.bob) * 0.055 * spdK;
+  const breathe = Math.sin(t * 1.35) * 0.0075 + Math.sin(t * 0.57) * 0.005;
+  const runK = VM.sprint;
   let rx = 0, ry = 0, rz = 0;
   if (state.reloadT > 0) { const k = 1 - state.reloadT / W.reload, e = Math.sin(k * Math.PI); const RK = { pistol: 0.45, smg: 0.8, rifle: 1, shotgun: 0.4, sniper: 0.7, gl: 0.6, flame: 0.7 }[state.cur] || 1; ry -= 0.26 * e * RK; rx = -0.95 * e * RK + Math.sin(k * Math.PI * 4) * 0.04; rz = 0.5 * e * RK; weaponRoot.rotation.z += (0.55 * e - weaponRoot.rotation.z) * Math.min(1, dt * 14); }
   if (state.switchT > 0) { const k = 1 - state.switchT / 0.35, e = Math.sin(k * Math.PI); ry -= 0.45 * e; rx = -0.8 * e; }
   // sway from look movement
   player.lookDX *= Math.pow(0.001, dt); player.lookDY *= Math.pow(0.001, dt);
-  const swayX = Math.max(-0.02, Math.min(0.02, -player.lookDX * 0.0006)), swayY = Math.max(-0.015, Math.min(0.015, player.lookDY * 0.0006));
+  const swayX = Math.max(-0.028, Math.min(0.028, -player.lookDX * 0.00075)), swayY = Math.max(-0.021, Math.min(0.021, player.lookDY * 0.00075));
   // sprint tilt
   { if (player.dashT > 0 && settings.quality !== 'low') { const gs = new THREE.Sprite(new THREE.SpriteMaterial({ map: GLOWTEX, color: 0x7ff0ff, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, opacity: 0.7, fog: false })); gs.position.set(player.pos.x, player.pos.y - 0.4, player.pos.z); gs.scale.setScalar(0.8); scene.add(gs); fx.push({ m: gs, v: new THREE.Vector3(), life: 0.4, grav: 0, still: true, fadeT: 0.4, s0: 0.8 }); } const di = document.getElementById('dashI'); if (di) di.className = (!player.onGround && !player.dashed) ? 'on' : ''; }
   { player.dashT = Math.max(0, (player.dashT || 0) - dt); const sv = document.getElementById('spd'); if (sv) sv.style.opacity = player.dashT > 0 ? 0.9 : player.sprint ? 0.28 : 0; }
   const tilt = player.sprint ? 0.3 : 0;
   weaponRoot.rotation.z += (tilt - weaponRoot.rotation.z) * Math.min(1, dt * 8);
   const zoomK = state.zoomed ? -0.14 : 0;
-  weaponRoot.position.set(BASE.x + bobX + swayX, BASE.y + bobY + ry + swayY + Math.sin(t * 1.6) * 0.004, BASE.z + weaponKick * 0.1 + rz * 0.1 + zoomK);
-  weaponRoot.rotation.x = rx + weaponKick * 0.14 * (state.cur === 'shotgun' || state.cur === 'sniper' ? 2 : 1);
-  weaponRoot.rotation.y = -0.02 + bobX * 2;
+  weaponRoot.position.set(
+    BASE.x + bobX + swayX + runK * 0.085,
+    BASE.y + bobY + ry + swayY + breathe - runK * 0.15 - VM.dip * 0.10 + weaponKick * 0.018,
+    BASE.z + weaponKick * 0.16 + rz * 0.1 + zoomK + runK * 0.045);
+  weaponRoot.rotation.x = rx + weaponKick * 0.22 * (state.cur === 'shotgun' || state.cur === 'sniper' ? 2 : 1) + runK * 0.40 - VM.dip * 0.35;
+  weaponRoot.rotation.y = -0.02 + bobX * 2.4 + runK * 0.28;
+  weaponRoot.rotation.z += bobRoll + runK * 0.06;
   // part anims
   const wp = weapons[state.cur];
   if (wp.userData.pump) { const since = W.rate - state.fireT; wp.userData.pump.position.z = -0.35 + (state.fireT > 0 && since > 0.2 && since < 0.6 ? Math.sin((since - 0.2) / 0.4 * Math.PI) * 0.16 : 0); }
