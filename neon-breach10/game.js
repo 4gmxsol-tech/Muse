@@ -3770,6 +3770,9 @@ function setZoom(on) {
 // ---------- waves ----------
 let spawnT = 0;
 const isBossWave = (w) => w > 0 && (isRush() || (isStory() ? w % 3 === 0 : w % 5 === 0));
+const GRP = { left: 0, bear: 0, gap: 0, stag: 0 };
+// lull between squads: long enough to reload and breathe, short enough that he does not wander off.
+const lullFor = (w) => Math.max(1.05, 2.4 - w * 0.075);   // wave 1: 2.33s, wave 10: 1.65s, wave 18+: 1.05s
 const waveTotal = (w) => { if (isRush()) return 2 + Math.min(w, 8); const c = Math.min(w, 24); return isBossWave(w) ? 4 + c : 5 + c * 2; };
 const MTIERS = [[500, 'Gold', '#ffd23f'], [200, 'Silver', '#d0d8e4'], [50, 'Bronze', '#d08a4a']];
 function mTier(n) { for (let i = 0; i < MTIERS.length; i++) if (n >= MTIERS[i][0]) return MTIERS[i]; return null; }
@@ -3813,22 +3816,32 @@ function goalKill(head) { const g = state.goal; if (!g || g.done) return; if (g.
 function wavePreview(w) { const p = []; if (w >= 3 && w % 4 === 3 && !isPvp()) p.push('blackout'); if (w >= 3) p.push('laser gates'); if (w >= 5) p.push('lurkers'); if (w >= 6) p.push('elites');  return p.length ? ' \u00b7 Watch for: ' + p.join(', ') : ''; }
 function startWave() {
   if (isPvp()) { state.wave = 1; state.toSpawn = 0; state.bossPending = false; updateHud(); return; }
-  state.broW = false; state.wave++; const w = state.wave; const ev = evFor(w) || {}; WEV.cnt = ev.cnt || 1; WEV.hp = ev.hp || 1; WEV.spd = ev.spd || 1; WEV.name = ev.n || ''; WEV.ambush = ev.ambush || 0; if (isDaily()) { const mu = dailyCfg().mut; WEV.cnt *= mu.cnt || 1; WEV.hp *= mu.hp || 1; WEV.spd *= mu.spd || 1; } state.toSpawn = Math.round(waveTotal(w) * (diff().cnt || 1) * WEV.cnt * (1 + 0.6 * (Math.min(NET.count(), 8) - 1))); state.bossPending = isBossWave(w); state.betweenT = 0; state.waveClear = false;
+  state.broW = false; state.wave++; const w = state.wave; const ev = evFor(w) || {}; WEV.cnt = ev.cnt || 1; WEV.hp = ev.hp || 1; WEV.spd = ev.spd || 1; WEV.name = ev.n || ''; WEV.ambush = ev.ambush || 0; if (isDaily()) { const mu = dailyCfg().mut; WEV.cnt *= mu.cnt || 1; WEV.hp *= mu.hp || 1; WEV.spd *= mu.spd || 1; } state.toSpawn = Math.round(waveTotal(w) * (diff().cnt || 1) * WEV.cnt * (1 + 0.6 * (Math.min(NET.count(), 8) - 1))); state.bossPending = isBossWave(w); state.betweenT = 0; state.waveClear = false; GRP.left = 0; GRP.gap = 0.35; GRP.stag = 0;
   const stg = isStory() ? STAGES[stageOf(w)] : null; const stageStart = isStory() && w % 3 === 1;
   if (stageStart) say(stg.n, 4, stg.story); else say(isBossWave(w) ? 'BOSS WAVE ' + w : 'WAVE ' + w + (ev.n ? ': ' + ev.n : ''), 2.4, isBossWave(w) ? bossSub(w) : (ev.sub || 'Eliminate all drones') + wavePreview(w));
   if (w === 1 && !isPvp()) setTimeout(() => { if (state.phase === 'play') toast('ARENA: ' + (TH.name || MAP).toUpperCase()); }, 4800);
   recEv('w', w, 0); sfx('wave'); updateHud(); spawnT = 0.6; state.nightW = false; state.hurtW = false; goalStart(w); if (NET.mode !== 'client') { if (w >= 4 && !isPvp()) ACID.roll(w); else ACID.set([]); if (w >= 3 && w % 3 === 0 && !isPvp()) { DR.give(3); toast('SHIELD ORBS x3: each absorbs one hit'); } if (w >= 2 && !isPvp()) { ZG.roll(w); toast('LOW GRAVITY zone: jump high, clear laser gates'); } else ZG.set([]); } if (NET.mode !== 'client' && w >= 3 && w % 4 === 3 && !isBossWave(w) && !isPvp()) { state.nightW = true; mevStart('dark', null, 75); if (NET.mode === 'host') netBroadcast({ t: 'mev', k: 'dark', len: 75 }); } netBroadcast({ t: 'wv', w, boss: isBossWave(w), ev: ev.n || '', evs: ev.sub || '', st: stageStart ? stg.n : '', ss: stageStart ? stg.story : '' });
 }
+// v12e215: the splitter band used to sit at q>=0.93, fully shadowed by the jammer/hexer/burrower
+// bands from wave 6 on, so splitters quietly vanished as the run got harder. It now has its own band.
 function pickType(w) {
   if (WEV.ambush && rnd() < 0.5) return 'stalker';
   if (NET.mode === 'solo' && w >= 3 && rnd() < 0.12) return 'drone';
-  { const q = rnd(); if (w >= 4 && q >= 0.235 && q < 0.26) return 'leech'; if (w >= 5 && q >= 0.985) return 'berserk'; if (w >= 5 && q >= 0.88 && q < 0.90) return 'berserk'; if (w >= 6 && q >= 0.86 && q < 0.90) return 'shifter'; if (w >= 5 && q >= 0.90 && q < 0.93) return 'hexer'; if (w >= 4 && q >= 0.93 && q < 0.96) return 'burrower'; if (w >= 6 && q >= 0.96 && q < 0.985) return 'jammer'; if (w >= 3 && q >= 0.93) return 'splitter'; if (w >= 5 && q < 0.07) return 'stalker'; if (w >= 6 && q >= 0.07 && q < 0.14) return 'guardian'; if (w >= 4 && q >= 0.14 && q < 0.26) return 'sentinel'; if (w >= 2 && q < 0.26 + Math.min(0.1 + w * 0.015, 0.22) * 0.8 && q >= 0.26) return 'bomber'; if (w >= 4 && q >= 0.44 && q < 0.52) return 'weaver'; if (w >= 5 && q >= 0.52 && q < 0.6) return 'bulwark'; if (w >= 4 && q >= 0.6 && q < 0.67) return 'mender'; if (w >= 5 && q >= 0.67 && q < 0.74) return 'charger'; if (w >= 5 && q >= 0.74 && q < 0.79) return 'anchor'; if (w >= 6 && q >= 0.79 && q < 0.86) return 'ravager'; }
+  { const q = rnd(); if (w >= 4 && q >= 0.235 && q < 0.26) return 'leech'; if (w >= 5 && q >= 0.985) return 'berserk'; if (w >= 5 && q >= 0.88 && q < 0.90) return 'berserk'; if (w >= 6 && q >= 0.86 && q < 0.90) return 'shifter'; if (w >= 5 && q >= 0.90 && q < 0.93) return 'hexer'; if (w >= 4 && q >= 0.93 && q < 0.96) return 'burrower'; if (w >= 6 && q >= 0.96 && q < 0.985) return 'jammer'; if (w >= 3 && q >= 0.26 && q < 0.275) return 'splitter'; if (w >= 5 && q < 0.07) return 'stalker'; if (w >= 6 && q >= 0.07 && q < 0.14) return 'guardian'; if (w >= 4 && q >= 0.14 && q < 0.26) return 'sentinel'; if (w >= 2 && q < 0.26 + Math.min(0.1 + w * 0.015, 0.22) * 0.8 && q >= 0.26) return 'bomber'; if (w >= 4 && q >= 0.44 && q < 0.52) return 'weaver'; if (w >= 5 && q >= 0.52 && q < 0.6) return 'bulwark'; if (w >= 4 && q >= 0.6 && q < 0.67) return 'mender'; if (w >= 5 && q >= 0.67 && q < 0.74) return 'charger'; if (w >= 5 && q >= 0.74 && q < 0.79) return 'anchor'; if (w >= 6 && q >= 0.79 && q < 0.86) return 'ravager'; }
   const r = rnd(); const heavyP = w >= 3 ? Math.min(0.12 + (w - 3) * 0.025, 0.28) : 0; const scoutP = Math.min(0.28 + w * 0.02, 0.42);
   if (r < heavyP) return 'heavy'; if (r < heavyP + scoutP) return 'scout'; return 'grunt';
 }
-function spawnEnemy(type) {
+function spawnEnemy(type, bearing) {
   let x, z, tries = 0;
-  do { const a = Math.random() * 6.283; const sR = (TH.R || 30) - 5; x = Math.max(-sR - 2, Math.min(sR + 2, Math.cos(a) * sR)); z = Math.max(-sR - 2, Math.min(sR + 2, Math.sin(a) * sR)); tries++; } while (Math.hypot(x - player.pos.x, z - player.pos.z) < 15 && tries < 24);
+  if (bearing !== undefined) {
+    // v12e215: a group shares one bearing, so a squad walks in together from one side instead of
+    // every enemy rolling its own direction. Small spread keeps them from stacking.
+    const sR = (TH.R || 30) - 5; const a = bearing + (Math.random() - 0.5) * 0.75;
+    x = Math.max(-sR - 2, Math.min(sR + 2, Math.cos(a) * sR)); z = Math.max(-sR - 2, Math.min(sR + 2, Math.sin(a) * sR));
+    if (Math.hypot(x - player.pos.x, z - player.pos.z) < 15) { x = -x; z = -z; }
+  } else {
+    do { const a = Math.random() * 6.283; const sR = (TH.R || 30) - 5; x = Math.max(-sR - 2, Math.min(sR + 2, Math.cos(a) * sR)); z = Math.max(-sR - 2, Math.min(sR + 2, Math.sin(a) * sR)); tries++; } while (Math.hypot(x - player.pos.x, z - player.pos.z) < 15 && tries < 24);
+  }
   { const _t = type || pickType(state.wave); if (_t === 'bulwark' && !state._bulwW) { state._bulwW = 1; say('BULWARK', 1.6, 'Front plate eats bullets - flank it or break the plate'); } return makeEnemy(_t, x, z, state.wave); }
 }
 function killCredit(pos, boss) {
@@ -3939,10 +3952,26 @@ function waveLogic(dt) {
   if (isPvp()) return;
   const living = enemies.filter((e) => !e.dead).length; const cap = Math.min(5 + state.wave, 11) + 4 * (Math.min(NET.count(), 8) - 1);
   if (state.toSpawn > 0 || state.bossPending) {
-    spawnT -= dt;
-    if (spawnT <= 0) {
-      if (state.bossPending) { for (let bi = 0, bn = isRush() ? 1 + Math.floor((state.wave - 1) / 3) : 1; bi < bn; bi++) spawnEnemy('boss'); state.bossPending = false; sfx('boss'); spawnT = 1.5; }
-      else if (living < cap) { spawnEnemy(); state.toSpawn--; spawnT = Math.max(0.5, 1.2 - state.wave * 0.05); }
+    if (state.bossPending) {
+      spawnT -= dt;
+      if (spawnT <= 0) { for (let bi = 0, bn = isRush() ? 1 + Math.floor((state.wave - 1) / 3) : 1; bi < bn; bi++) spawnEnemy('boss'); state.bossPending = false; sfx('boss'); spawnT = 1.5; }
+    } else if (living < cap) {
+      // v12e215: enemies arrive in squads of two to four from one bearing, then a lull. The lull is
+      // what makes a wave read as pressure and relief instead of a queue at the spawn point.
+      if (GRP.left > 0) {
+        GRP.stag -= dt;
+        if (GRP.stag <= 0) {
+          spawnEnemy(null, GRP.bear); state.toSpawn--; GRP.left--;
+          GRP.stag = 0.16 + Math.random() * 0.10;
+          if (GRP.left === 0) GRP.gap = lullFor(state.wave);
+        }
+      } else {
+        GRP.gap -= dt;
+        if (GRP.gap <= 0) {
+          const room = Math.min(cap - living, state.toSpawn);
+          if (room > 0) { GRP.left = Math.min(room, 2 + Math.floor(Math.random() * 3)); GRP.bear = Math.random() * 6.283; GRP.stag = 0; }
+        }
+      }
     }
   } else if (living === 0 && !state.waveClear && !state.over) {
     state.waveClear = true; const _fl = !state.hurtW && !isPvp(); if (_fl && state.wave > 0) { state.odCd = 0; state.combo += 5; state.comboT = Math.max(state.comboT, 4); toast('FLAWLESS: Overdrive recharged, +5 combo'); } const bonus = Math.round((30 + state.wave * 10) * (state.nightW ? 1.25 : 1) * (_fl ? 1.5 : 1)); state.nightW = false; if (_fl) { state.flawless = (state.flawless || 0) + 1; sfx('coin', 0.9); } state.coins += bonus; state.score += state.wave * 200; save.bestWave = Math.max(save.bestWave, state.wave); persist();
