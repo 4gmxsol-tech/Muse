@@ -2608,8 +2608,8 @@ function dropLoot(e) {
 }
 
 // ---------- HUD ----------
-let msgT = 0, hitT = 0, vigT = 0, dirT = 0;
-function say(t, sec = 2, sub = '') { const m = $('msg'); m.textContent = t; m.classList.remove('pop'); void m.offsetWidth; m.classList.add('pop'); m.style.opacity = 1; const s = $('sub'); s.textContent = sub; s.style.opacity = sub ? 1 : 0; msgT = sec; }
+let msgT = 0, hitT = 0, vigT = 0, dirT = 0, subOn = false;
+function say(t, sec = 2, sub = '') { const m = $('msg'); m.textContent = t; m.classList.remove('pop'); void m.offsetWidth; m.classList.add('pop'); m.style.opacity = 1; const s = $('sub'); s.textContent = sub; s.style.opacity = sub ? 1 : 0; subOn = !!sub; msgT = sec; }
 function comboMult() { return 1 + Math.min(4, Math.floor(state.combo / 3)); }
 const CLSICON = { assault: 'gun', medic: 'plus', sniper: 'target', tank: 'shield', engineer: 'turret', ghost: 'eye', volt: 'bolt', warden: 'shield', trapper: 'target', pyro: 'flame', ranger: 'bow', cryo: 'frost', warp: 'warp', ronin: 'blade', alch: 'bomb', swarm: 'wave', quake: 'bomb', grav: 'pull', reaper: 'skull' };
 const WICON = { scav: 'gun', anvil: 'rifle', cascade: 'rifle', pulse: 'smg', carom: 'bolt', echo: 'bolt', rush: 'gun', flak: 'bomb', grinder: 'smg', sapper: 'bomb', bruiser: 'shotgun', prospector: 'star', shiver: 'bolt', longshot: 'sniper', spotter: 'star', cinder: 'flame', havoc: 'gun', reaper: 'sniper', tempest: 'bolt', breaker: 'gun', siphon: 'star', cryo: 'bolt', lmg: 'smg', asg: 'shotgun', wasp: 'bolt', dmr: 'rifle', shred: 'shotgun', glaive: 'swap', nova: 'star', vortex: 'bomb', horn: 'bolt', rico: 'gun', xbow: 'bow', baton: 'blade', burst: 'rifle', minigun: 'smg', magnum: 'gun', rail: 'sniper', bow: 'bow', blade: 'blade', turret: 'turret', mine: 'mine', pistol: 'gun', smg: 'smg', rifle: 'rifle', shotgun: 'shotgun', sniper: 'sniper', gl: 'bomb', flame: 'flame', arc: 'bow' };
@@ -2634,10 +2634,32 @@ function updateHud() {
 function hitMarker(head, kill) { const h = $('hit'); h.style.transform = kill ? 'scale(1.7)' : ''; if (kill) { h.style.borderColor = head ? '#ffd23f' : '#ffffff'; h.style.transform = 'scale(1.7) rotate(45deg)'; h.style.borderRadius = '4px'; h.style.opacity = 1; hitT = 0.28; return; } h.style.borderRadius = '50%'; h.style.opacity = 1; h.style.borderColor = head ? '#ffd23f' : ({ glaive: '#c080ff', nova: '#ff8a40', vortex: '#c060ff', horn: '#ffa040', rico: '#7ce8ff', xbow: '#ffb040', bow: '#40e8ff', arc: '#b05aff', rail: '#ff3a8a', flame: '#ff7a2a', shotgun: '#ffe060', magnum: '#ffe060', sniper: '#ffffff', minigun: '#ff9a40', gl: '#ff7a2a' }[state.cur] || '#ff4d4d'); hitT = 0.15; }
 const _v = new THREE.Vector3();
 let FLP = [];
+// HUD bands that own their strip: the banner (#msg word + #sub detail), the notification toast, the kill feed, the boss bar.
+// Float text never draws inside one, so two strings can never land in the same band.
+let _obsC = null, _obsT = -1e9;
+function hudRects() {
+  const _n = performance.now(); if (_obsT > 0 && _n - _obsT < 120) return _obsC;
+  _obsT = _n; const out = [];
+  const _add = (el, px, py) => { if (!el) return; const q = el.getBoundingClientRect(); if (q.width > 1 && q.height > 1) out.push({ t: q.top - py, b: q.bottom + py, l: q.left - px, r: q.right + px }); };
+  const _vis = (el) => { if (!el) return false; if (el.getBoundingClientRect().height < 2) return false; const o = getComputedStyle(el); return o.display !== 'none' && o.visibility !== 'hidden' && parseFloat(o.opacity) > 0.05; };
+  const m = $('msg'), s = $('sub');
+  // the announcement slot and the detail slot are fixed, so they stay reserved even before their text is set
+  if (m) { const q = m.getBoundingClientRect(); const _fs = parseFloat(getComputedStyle(m).fontSize) || 30; out.push({ t: q.top - 14, b: q.top + _fs * 1.34 + 12, l: innerWidth * 0.1, r: innerWidth * 0.9 }); }
+  if (s) { const q = s.getBoundingClientRect(); const _fs = parseFloat(getComputedStyle(s).fontSize) || 16; out.push({ t: q.top - 10, b: q.top + _fs * 1.42 + 12, l: innerWidth * 0.06, r: innerWidth * 0.94 }); }
+  const _t = document.getElementById('toast'); if (_vis(_t)) _add(_t, 16, 12);
+  const _k = document.getElementById('kfeed'); if (_k) { const q = _k.getBoundingClientRect(); out.push({ t: q.top - 12, b: q.top + Math.max(86, q.height) + 12, l: innerWidth - 470, r: innerWidth }); }
+  const _b = document.getElementById('bossbar'); if (_vis(_b)) _add(_b, 12, 10);
+  document.querySelectorAll('.tl,.tr,.bl,.br').forEach((el) => { if (_vis(el)) _add(el, 10, 8); });
+  _obsC = out; window.__hr = out; return out;
+}
 function floatText(point, text, cls = '') {
   const layer = $('fl'); if (layer.childElementCount > 14) return;
   camera.updateMatrixWorld(true); _v.copy(point).project(camera); if (_v.z > 1 || Math.abs(_v.x) > 1.1 || Math.abs(_v.y) > 1.1) return;
-  const s = document.createElement('div'); s.className = 'fl ' + cls; s.textContent = text; { const n = parseFloat(text); if (n > 0 && /^[0-9]+!?$/.test(String(text))) { s.style.fontSize = Math.min(38, 15 + n * 0.2 + (cls === 'h' ? 6 : 0)) + 'px'; if (cls !== 'h') s.style.color = n >= 70 ? '#ff8a3d' : n >= 35 ? '#ffe27a' : '#ffffff'; } } { let _x = (_v.x + 1) / 2 * innerWidth, _y = (1 - _v.y) / 2 * innerHeight; const _w = Math.min(90, String(text).length * 6); _x = Math.max(_w, Math.min(innerWidth - _w, _x)); const _now = performance.now(); FLP = FLP.filter((q) => _now - q.t < 800); for (let _k = 0; _k < 5; _k++) { if (FLP.some((q) => Math.abs(q.x - _x) < 110 && Math.abs(q.y - _y) < 24)) _y -= 26; else break; } FLP.push({ x: _x, y: _y, t: _now }); s.style.left = _x + 'px'; s.style.top = _y + 'px'; } layer.appendChild(s); { const _hw = s.offsetWidth / 2 + 4; const _L = parseFloat(s.style.left); if (_hw > 0) s.style.left = Math.max(_hw, Math.min(innerWidth - _hw, _L)) + 'px'; } setTimeout(() => s.remove(), 820);
+  const s = document.createElement('div'); s.className = 'fl ' + cls; s.textContent = text; { const n = parseFloat(text); if (n > 0 && /^[0-9]+!?$/.test(String(text))) { s.style.fontSize = Math.min(38, 15 + n * 0.2 + (cls === 'h' ? 6 : 0)) + 'px'; if (cls !== 'h') s.style.color = n >= 70 ? '#ff8a3d' : n >= 35 ? '#ffe27a' : '#ffffff'; } } { let _x = (_v.x + 1) / 2 * innerWidth, _y = (1 - _v.y) / 2 * innerHeight; const _w = Math.min(90, String(text).length * 6); _x = Math.max(_w, Math.min(innerWidth - _w, _x)); const _now = performance.now(); FLP = FLP.filter((q) => _now - q.t < 800); const _hw = Math.min(230, 20 + String(text).length * 8);
+    const _ob = hudRects();
+    const _free = (yy) => { for (let _i = 0; _i < _ob.length; _i++) { const _bd = _ob[_i]; if (_x + _w > _bd.l && _x - _w < _bd.r && yy + 13 > _bd.t && yy - 13 < _bd.b) return false; } return !FLP.some((q) => Math.abs(q.x - _x) < (q.w || 60) + _hw && Math.abs(q.y - yy) < 26); };
+    if (!_free(_y)) { const _y0 = _y; let _ok = false; for (let _k = 1; _k <= 16 && !_ok; _k++) { for (let _d = 0; _d < 2 && !_ok; _d++) { const _c = _d ? _y0 - _k * 28 : _y0 + _k * 28; if (_c > 28 && _c < innerHeight - 28 && _free(_c)) { _y = _c; _ok = true; } } } if (!_ok) _y = _y0; }
+    FLP.push({ x: _x, y: _y, w: _hw, t: _now }); s.style.left = _x + 'px'; s.style.top = _y + 'px'; } layer.appendChild(s); { const _hw = s.offsetWidth / 2 + 4; const _L = parseFloat(s.style.left); if (_hw > 0) s.style.left = Math.max(_hw, Math.min(innerWidth - _hw, _L)) + 'px'; } setTimeout(() => s.remove(), 820);
 }
 function showDir(src) {
   if (!src) return; const vx = src.x - player.pos.x, vz = src.z - player.pos.z; const fx_ = -Math.sin(player.yaw), fz_ = -Math.cos(player.yaw), rx = Math.cos(player.yaw), rz = -Math.sin(player.yaw);
@@ -3127,7 +3149,7 @@ function fire() { recEv('s', 0, 0);
       const h = hEV[0], e0 = h.object.userData.enemy, head = !!h.object.userData.head;
       damageEnemy(e0, W.dmg * dmgMul() * (head ? 2 : 1), head, h.point); endV = h.point.clone(); state.hits++;
       spark(endV, 0x7dffb0, 8, 3);
-      if (e0.dead) { a.mag = W.mag; floatText(e0.root.position.clone().setY(2.0 * e0.scale), 'SCAVENGED', 'k'); say('SCAVENGED: mag refilled', 0.9, ''); sfx('coin', 0.5); }
+      if (e0.dead) { a.mag = W.mag; say('SCAVENGED', 0.9, 'mag refilled'); sfx('coin', 0.5); }
     } else if (pvV) { pvpDamage(pvV, W.dmg * dmgMul() * (pvV.head ? 2 : 1)); endV = pvV.point.clone(); state.hits++; }
     tracer(muzzle, endV, 0x7dffb0); tracer(muzzle, endV, 0xffffff);
     updateHud(); if (a.mag === 0 && a.res > 0) setTimeout(() => { if (!state.over && state.alive) reload(); }, 250); return;
@@ -3145,7 +3167,7 @@ function fire() { recEv('s', 0, 0);
       const h = hEA[0], e0 = h.object.userData.enemy, head = !!h.object.userData.head;
       damageEnemy(e0, W.dmg * dmgMul() * stillM * (head ? 2 : 1), head, h.point); endA = h.point.clone(); state.hits++;
       spark(endA, 0xffc8e0, 8, 3);
-      if (stillM > 1) { say('ANCHORED x1.6', 0.9, ''); floatText(e0.root.position.clone().setY(2.2 * e0.scale), 'ANCHORED', 'c'); }
+      if (stillM > 1) { say('ANCHORED', 0.9, 'x1.6 damage'); }
     } else if (pvA) { pvpDamage(pvA, W.dmg * dmgMul() * stillM * (pvA.head ? 2 : 1)); endA = pvA.point.clone(); state.hits++; }
     tracer(muzzle, endA, 0xffc8e0); tracer(muzzle, endA, 0xffffff);
     updateHud(); if (a.mag === 0 && a.res > 0) setTimeout(() => { if (!state.over && state.alive) reload(); }, 250); return;
@@ -3162,7 +3184,7 @@ function fire() { recEv('s', 0, 0);
       const h = hEQ[0], e0 = h.object.userData.enemy, head = !!h.object.userData.head;
       damageEnemy(e0, W.dmg * dmgMul() * comboM * (head ? 2 : 1), head, h.point); endQ = h.point.clone(); state.hits++;
       spark(endQ, 0x7a9cff, 8, 3);
-      if (comboM >= 1.5) { say('CASCADE x' + comboM.toFixed(1), 0.9, ''); floatText(e0.root.position.clone().setY(2.2 * e0.scale), 'CASCADE', 'c'); }
+      if (comboM >= 1.5) { say('CASCADE', 0.9, 'x' + comboM.toFixed(1) + ' damage'); }
     } else if (pvQ) { pvpDamage(pvQ, W.dmg * dmgMul() * comboM * (pvQ.head ? 2 : 1)); endQ = pvQ.point.clone(); state.hits++; }
     tracer(muzzle, endQ, 0x7a9cff); tracer(muzzle, endQ, 0xffffff);
     updateHud(); if (a.mag === 0 && a.res > 0) setTimeout(() => { if (!state.over && state.alive) reload(); }, 250); return;
@@ -3207,7 +3229,7 @@ function fire() { recEv('s', 0, 0);
         damageEnemy(bestM, W.dmg * dmgMul() * mulM, false, p2M);
         seenM.add(bestM); posM = p2M; state.hits++;
       }
-      if (hopM >= 2) say('CAROM x' + (hopM + 1), 0.9, '');
+      if (hopM >= 2) say('CAROM', 0.9, 'x' + (hopM + 1) + ' hits');
     } else if (pvM) { pvpDamage(pvM, W.dmg * dmgMul() * (pvM.head ? 2 : 1)); endM = pvM.point.clone(); state.hits++; }
     tracer(muzzle, endM, 0xe0ff3a); tracer(muzzle, endM, 0xffffff);
     updateHud(); if (a.mag === 0 && a.res > 0) setTimeout(() => { if (!state.over && state.alive) reload(); }, 250); return;
@@ -3241,7 +3263,7 @@ function fire() { recEv('s', 0, 0);
       const h = hER[0], e0 = h.object.userData.enemy, head = !!h.object.userData.head;
       damageEnemy(e0, W.dmg * dmgMul() * rushM * (head ? 2 : 1), head, h.point); endR = h.point.clone(); state.hits++;
       spark(endR, 0xff2a3a, 8, 3);
-      if (rushM >= 1.5) { say('ADRENALINE x' + rushM.toFixed(2), 0.9, ''); floatText(e0.root.position.clone().setY(2.2 * e0.scale), 'ADRENALINE', 'h'); }
+      if (rushM >= 1.5) { say('ADRENALINE', 0.9, 'x' + rushM.toFixed(2) + ' damage'); }
     } else if (pvR) { pvpDamage(pvR, W.dmg * dmgMul() * rushM * (pvR.head ? 2 : 1)); endR = pvR.point.clone(); state.hits++; }
     tracer(muzzle, endR, 0xff2a3a); tracer(muzzle, endR, 0xffffff);
     updateHud(); if (a.mag === 0 && a.res > 0) setTimeout(() => { if (!state.over && state.alive) reload(); }, 250); return;
@@ -3260,7 +3282,7 @@ function fire() { recEv('s', 0, 0);
     for (const o of enemies) { if (o.dead) continue; const dd = Math.hypot(o.root.position.x - bp.x, o.root.position.z - bp.z); if (dd <= 3.5) { damageEnemy(o, W.dmg * dmgMul() * (dd <= 2 ? 1 : 0.6), false, o.root.position.clone().setY(1.0 * o.scale)); nK++; } }
     if (isPvp()) for (const pl of NET.players.values()) { if (pl.pid === NET.pid || !pl.alive) continue; if (Math.hypot(pl.pos.x - bp.x, pl.pos.z - bp.z) <= 3.5) pvpDamage({ pl, head: false, point: pl.pos.clone() }, W.dmg * dmgMul()); }
     state.hits += nK;
-    if (nK >= 2) { say('AIRBURST x' + nK, 0.9, ''); floatText(bp, 'AIRBURST', 'h'); }
+    if (nK >= 2) { say('AIRBURST', 0.9, nK + ' drones hit'); }
     sfx('boom', 0.4);
     updateHud(); if (a.mag === 0 && a.res > 0) setTimeout(() => { if (!state.over && state.alive) reload(); }, 250); return;
   }
@@ -4556,7 +4578,7 @@ function renderMeta() {
 }
 
 let _toastQ = [];
-function toast(t) { const el = document.getElementById('toast'); if (!el) return; _toastQ.push(t); if (el.dataset.busy) return; const nx = () => { const m = _toastQ.shift(); if (!m) { delete el.dataset.busy; el.style.opacity = 0; return; } el.dataset.busy = 1; el.textContent = m; el.style.opacity = 1; setTimeout(() => { el.style.opacity = 0; setTimeout(nx, 350); }, 2600); }; nx(); }
+function toast(t) { const el = document.getElementById('toast'); if (!el) return; _toastQ.push(t); if (el.dataset.busy) return; let _hold = 0; const nx = () => { if (msgT > 0 && _hold < 24) { _hold++; el.dataset.busy = 1; setTimeout(nx, 200); return; } _hold = 0; const m = _toastQ.shift(); if (!m) { delete el.dataset.busy; el.style.opacity = 0; return; } el.dataset.busy = 1; el.textContent = m; el.style.opacity = 1; setTimeout(() => { el.style.opacity = 0; setTimeout(nx, 350); }, 2600); }; nx(); }
 function checkAch() {
   let n = 0; for (const a of ACH) { if (save.meta.ach[a.id]) continue; let ok = false; try { ok = a.t(); } catch (e) {} if (ok) { save.meta.ach[a.id] = Date.now(); n++; toast('\u2605 Achievement: ' + a.n + ' - ' + a.d); sfx('powerup', 0.6); } }
   if (n) { persist(); applySkin(); }
