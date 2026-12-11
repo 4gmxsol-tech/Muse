@@ -250,3 +250,18 @@ body.nbmore #fsBtn{display:none!important}
   });
   document.body.appendChild(b);
 })();
+
+// ---- v12e204: design pass - paused screen spacing, dock balance, stray SCORE chip ----
+(() => {
+  const st = document.createElement('style');
+  st.textContent = [
+    /* the scoreboard chip is a play-time control; it was floating over the arena card while paused */
+    'body.nbh #nbSbBtn{display:none!important}',
+    /* the three rows sat centred in a 1fr row, leaving a big hole under the PAUSED card */
+    'body.nbres #nbHome .sel{justify-content:flex-start!important;padding-top:6px!important}',
+    'body.nbres #nbHome .hero{padding-top:18px!important}',
+    /* 7 dock buttons in 3 columns left FPS alone and narrow: make the last one span the row */
+    '@media (max-width:760px){#nbHome .dock button:last-child{flex:1 1 100%!important;max-width:none!important}}'
+  ].join('\n');
+  document.head.appendChild(st);
+})();
