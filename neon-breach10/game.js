@@ -4179,7 +4179,9 @@ function stepWeapon(dt) {
     BASE.x + bobX + swayX + runK * 0.085,
     BASE.y + bobY + ry + swayY + breathe - runK * 0.15 - VM.dip * 0.10 + weaponKick * 0.018,
     BASE.z + weaponKick * 0.16 + rz * 0.1 + zoomK + runK * 0.045);
-  weaponRoot.rotation.x = rx + weaponKick * 0.22 * (state.cur === 'shotgun' || state.cur === 'sniper' ? 2 : 1) + runK * 0.40 - VM.dip * 0.35;
+  // positive x rotation raises the muzzle in this rig, so the run-carry and the landing dip both
+  // subtract: the weapon points down at the ground while he runs, then settles back up.
+  weaponRoot.rotation.x = rx + weaponKick * 0.22 * (state.cur === 'shotgun' || state.cur === 'sniper' ? 2 : 1) - runK * 0.34 - VM.dip * 0.35;
   weaponRoot.rotation.y = -0.02 + bobX * 2.4 + runK * 0.28;
   weaponRoot.rotation.z += bobRoll + runK * 0.06;
   // part anims
