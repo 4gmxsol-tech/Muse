@@ -402,6 +402,8 @@ sun.position.set(...TH.sunL[2]); sun.castShadow = true;
 sun.shadow.mapSize.set(IS_TOUCH ? 1024 : 2048, IS_TOUCH ? 1024 : 2048);
 { const sr = (TH.R || 30) + 6; Object.assign(sun.shadow.camera, { left: -sr, right: sr, top: sr, bottom: -sr, near: 1, far: 140 }); }
 sun.shadow.bias = -0.0004;
+sun.shadow.normalBias = 0.02;
+sun.shadow.radius = 2.2;
 scene.add(sun);
 const fill = new THREE.DirectionalLight(0x8090c0, 0.35); fill.position.set(20, 30, 25); scene.add(fill);
 
@@ -568,10 +570,22 @@ function stepSheets(dt) {
 // ---------- arena ----------
 const R = TH.R || 30;
 const colliders = []; const solids = [];
+// v12e205: contact shadow under every grounded prop. Cheap (one blended quad), works at every
+// quality level including Low, where the shadow map is switched off entirely.
+const AOBLOB = new THREE.MeshBasicMaterial({ map: GLOWTEX, color: 0x000000, transparent: true, opacity: 0.5, depthWrite: false, blending: THREE.NormalBlending });
+function addContact(x, z, w, d, strength) {
+  if (w > 20 || d > 20) return;                       // perimeter walls: skip, the quad would be huge
+  const g = new THREE.PlaneGeometry(w * 1.5, d * 1.5);
+  const mat = strength === 1 ? AOBLOB : AOBLOB.clone();
+  if (strength !== 1) mat.opacity = 0.5 * strength;
+  const q = new THREE.Mesh(g, mat); q.rotation.x = -Math.PI / 2; q.position.set(x, 0.018, z); q.renderOrder = 2; scene.add(q);
+}
 function addBox(x, z, w, d, h, mat) {
   const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), mat);
   m.position.set(x, h / 2, z); m.castShadow = true; m.receiveShadow = true; scene.add(m);
-  colliders.push({ minX: x - w / 2, maxX: x + w / 2, minZ: z - d / 2, maxZ: z + d / 2, h }); solids.push(m); return m;
+  colliders.push({ minX: x - w / 2, maxX: x + w / 2, minZ: z - d / 2, maxZ: z + d / 2, h }); solids.push(m);
+  addContact(x, z, w, d, 1);
+  return m;
 }
 const floor = new THREE.Mesh(new THREE.PlaneGeometry(R * 2, R * 2), new THREE.MeshStandardMaterial({ map: floorTex, bumpMap: floorBump, bumpScale: 0.6, roughness: 0.92, metalness: 0.04 }));
 floor.material.color.setRGB(...TH.floorTint);
