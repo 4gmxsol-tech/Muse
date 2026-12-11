@@ -4,6 +4,21 @@ import { RenderPass } from './lib/postprocessing/RenderPass.js';
 import { UnrealBloomPass } from './lib/postprocessing/UnrealBloomPass.js';
 import { OutputPass } from './lib/postprocessing/OutputPass.js';
 import { GLTFLoader } from './lib/GLTFLoader.js';
+// v12e208: arena layout must not move between builds. Everything below this point that draws
+// from Math.random during world build (floor texture, props, fog, sky) now draws from a fixed
+// seed instead, so a change to one layer cannot reshuffle the map. Restored to the real
+// Math.random at the end of this module, so in-game randomness is untouched.
+const __nbSeedRestore = (() => {
+  const real = Math.random;
+  let s = 0x1a2b3c4d;
+  Math.random = () => {
+    s = s + 0x6D2B79F5 | 0;
+    let t = Math.imul(s ^ s >>> 15, 1 | s);
+    t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t;
+    return ((t ^ t >>> 14) >>> 0) / 4294967296;
+  };
+  return () => { Math.random = real; };
+})();
 import * as SkeletonUtils from './lib/SkeletonUtils.js';
 import { Mqtt } from './lib/mqttlite.js';
 
@@ -357,7 +372,7 @@ function ensureBloom() {
   BLOOM.composer = c;
 }
 renderer.toneMapping = THREE.ACESFilmicToneMapping;
-renderer.toneMappingExposure = 1.22;
+renderer.toneMappingExposure = 1.26;
 document.body.prepend(renderer.domElement);
 
 const scene = new THREE.Scene();
@@ -407,8 +422,10 @@ const RAYS = (() => { if (settings.quality === 'low') return null; const c = doc
   // an additive quad read as a pale rectangle in the sky. Fade the sides too, so no edge can show.
   g.globalCompositeOperation = 'destination-in'; const gh = g.createLinearGradient(0, 0, 64, 0); gh.addColorStop(0, 'rgba(0,0,0,0)'); gh.addColorStop(0.32, 'rgba(0,0,0,1)'); gh.addColorStop(0.68, 'rgba(0,0,0,1)'); gh.addColorStop(1, 'rgba(0,0,0,0)'); g.fillStyle = gh; g.fillRect(0, 0, 64, 256); g.globalCompositeOperation = 'source-over';
   const t = new THREE.CanvasTexture(c); const sd = new THREE.Vector3(...TH.sunL[2]).normalize(); const grp = new THREE.Group(); const ms = []; for (let i = 0; i < 4; i++) { const m = new THREE.Mesh(new THREE.PlaneGeometry(5 + i * 2.5, 55), new THREE.MeshBasicMaterial({ map: t, color: TH.sunL[0], transparent: true, opacity: 0.09 + i * 0.02, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide, fog: false })); const off = new THREE.Vector3(-sd.z, 0, sd.x).multiplyScalar((i - 1.5) * 7); m.position.copy(sd).multiplyScalar(52).add(off); m.position.y = 24; m.lookAt(0, 6, 0); m.rotateZ(0.5 + i * 0.12); m.renderOrder = 2; grp.add(m); ms.push(m); } scene.add(grp); return { grp, ms }; })();
-const hemiL = new THREE.HemisphereLight(TH.hemi[0], TH.hemi[1], TH.hemi[2]); scene.add(hemiL);
-const sun = new THREE.DirectionalLight(TH.sunL[0], TH.sunL[1]);
+// v12e208: lighting mood. Pull the flat sky fill back, push the key light, and add a cool
+// counter-fill so shadow sides keep their shape instead of going to mud.
+const hemiL = new THREE.HemisphereLight(TH.hemi[0], TH.hemi[1], TH.hemi[2] * 0.88); scene.add(hemiL);
+const sun = new THREE.DirectionalLight(TH.sunL[0], TH.sunL[1] * 1.14);
 sun.position.set(...TH.sunL[2]); sun.castShadow = true;
 sun.shadow.mapSize.set(IS_TOUCH ? 1024 : 2048, IS_TOUCH ? 1024 : 2048);
 { const sr = (TH.R || 30) + 6; Object.assign(sun.shadow.camera, { left: -sr, right: sr, top: sr, bottom: -sr, near: 1, far: 140 }); }
@@ -417,6 +434,7 @@ sun.shadow.normalBias = 0.02;
 sun.shadow.radius = 2.2;
 scene.add(sun);
 const fill = new THREE.DirectionalLight(0x8090c0, 0.35); fill.position.set(20, 30, 25); scene.add(fill);
+const fill2 = new THREE.DirectionalLight(0x5f7fb8, 0.22); fill2.position.set(-24, 14, 26); scene.add(fill2);
 
 // ---------- textures ----------
 function canvasTex(w, h, draw, rep) {
@@ -5329,3 +5347,4 @@ if (IS_TOUCH) document.getElementById('play').addEventListener('click', goFull);
 if (matchMedia('(display-mode: standalone)').matches) document.body.classList.add('standalone-ok');
 
 window.__nbNet = { KIT, NET, RConn, hostAccept, finishOk, clientMsg, onNetClose, lobbyShow, netUi, genCode, myName, audioInit, mpStatus, joinRoom, hostCreate, mkPlayer, colHex, settings };
+__nbSeedRestore();
