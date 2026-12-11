@@ -221,3 +221,32 @@ body.nbmore #fsBtn{display:none!important}
   setTimeout(() => sync(true), 300); setTimeout(() => sync(false), 2200);
   if (new URLSearchParams(location.search).get('room')) setTimeout(() => { document.body.classList.remove('nbh'); document.body.classList.add('nbleg'); }, 400);
 })();
+
+// ---- v12e203: standalone pause button for the touch HUD ----
+// shell.js hides #btnPause on touch, which left the phone HUD with no pause control at all.
+// This is its own fixed button with its own tap target: it calls the game's pauseGame directly
+// and never opens a menu. Sits below the hamburger, out of the HUD cards and the arena banner.
+(() => {
+  if (document.getElementById('nbPauseBtn')) return;
+  const st = document.createElement('style');
+  st.textContent = [
+    '#nbPauseBtn{position:fixed;left:14px;top:158px;width:46px;height:46px;border-radius:14px;display:none;place-items:center;padding:0;margin:0;background:rgba(14,11,24,.62);border:1px solid rgba(255,255,255,.22);color:#fff;font:800 17px/1 system-ui,sans-serif;letter-spacing:1px;z-index:72;backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px);box-shadow:0 4px 14px rgba(0,0,0,.35);cursor:pointer;touch-action:manipulation;-webkit-tap-highlight-color:transparent}',
+    '#nbPauseBtn .pb{display:flex;gap:5px}',
+    '#nbPauseBtn .pb i{display:block;width:5px;height:17px;border-radius:2px;background:#fff}',
+    'body.touch.playing #nbPauseBtn{display:grid}',
+    'body.menuopen #nbPauseBtn,body.nbmore #nbPauseBtn,body.nbh #nbPauseBtn{display:none!important}',
+    '#nbPauseBtn:active{transform:scale(.92);background:rgba(255,138,61,.4)}'
+  ].join('\n');
+  document.head.appendChild(st);
+  const b = document.createElement('button');
+  b.id = 'nbPauseBtn'; b.type = 'button'; b.setAttribute('aria-label', 'Pause');
+  b.innerHTML = '<span class="pb"><i></i><i></i></span>';
+  b.addEventListener('click', (e) => {
+    e.stopPropagation(); e.preventDefault();
+    const G = window.__game;
+    if (G && typeof G.pauseGame === 'function') { G.pauseGame(); return; }
+    const old = document.getElementById('btnPause');
+    if (old) old.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true }));
+  });
+  document.body.appendChild(b);
+})();
