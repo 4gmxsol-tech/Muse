@@ -376,7 +376,9 @@ renderer.toneMappingExposure = 1.26;
 document.body.prepend(renderer.domElement);
 
 const scene = new THREE.Scene();
-scene.fog = new THREE.Fog(TH.fog[0], TH.fog[1], TH.fog[2]);
+// v12e209: fog depth. Haze starts closer in and holds slightly longer, so distance reads as
+// distance instead of a flat wash that only bites at the far wall. Arena fog data untouched.
+scene.fog = new THREE.Fog(TH.fog[0], TH.fog[1] * 0.78, TH.fog[2] * 1.04);
 const camera = new THREE.PerspectiveCamera(75, innerWidth / innerHeight, 0.05, 260);
 camera.rotation.order = 'YXZ';
 scene.add(camera);
