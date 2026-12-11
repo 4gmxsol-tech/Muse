@@ -352,12 +352,12 @@ function ensureBloom() {
   if (BLOOM.composer) return;
   const c = new EffectComposer(renderer);
   c.addPass(new RenderPass(scene, camera));
-  BLOOM.pass = new UnrealBloomPass(new THREE.Vector2(innerWidth, innerHeight), 0.55, 0.5, 0.78);
+  BLOOM.pass = new UnrealBloomPass(new THREE.Vector2(innerWidth, innerHeight), 0.68, 0.55, 0.72);
   c.addPass(BLOOM.pass); c.addPass(new OutputPass());
   BLOOM.composer = c;
 }
 renderer.toneMapping = THREE.ACESFilmicToneMapping;
-renderer.toneMappingExposure = 1.15;
+renderer.toneMappingExposure = 1.22;
 document.body.prepend(renderer.domElement);
 
 const scene = new THREE.Scene();
@@ -1585,8 +1585,10 @@ const weapons = { bow: buildBow(), blade: buildBlade(), turret: buildTurretKit()
   { const g = weapons.rail; const em = new THREE.MeshStandardMaterial({ color: 0xff3a8a, emissive: 0xff3a8a, emissiveIntensity: 1.6 }); for (let i = 0; i < 4; i++) { const r = new THREE.Mesh(new THREE.TorusGeometry(0.05, 0.012, 6, 14), em); r.position.set(0, 0.02, -0.28 - i * 0.12); g.add(r); } }
 })();
 const weaponRoot = new THREE.Group(); camera.add(weaponRoot);
-const vmKey = new THREE.PointLight(0xfff0dc, 5, 3, 1.6); vmKey.position.set(0.1, 0.25, 0.2); camera.add(vmKey);
-const vmRim = new THREE.PointLight(0xff8a3d, 2.5, 3, 1.6); vmRim.position.set(-0.4, -0.1, -0.3); camera.add(vmRim);
+const vmKey = new THREE.PointLight(0xfff0dc, 5.6, 3, 1.6); vmKey.position.set(0.1, 0.25, 0.2); camera.add(vmKey);
+const vmRim = new THREE.PointLight(0xff8a3d, 3.2, 3, 1.6); vmRim.position.set(-0.4, -0.1, -0.3); camera.add(vmRim);
+const vmEdge = new THREE.PointLight(0x8fd8ff, 2.6, 2.6, 1.7); vmEdge.position.set(0.5, 0.34, -0.5); camera.add(vmEdge);
+const vmBounce = new THREE.HemisphereLight(0xbfd4ff, 0x2a2030, 0.55); camera.add(vmBounce);
 const BASE = new THREE.Vector3(0.21, -0.21, -0.45);
 weaponRoot.position.copy(BASE);
 Object.values(weapons).forEach((w) => { w.visible = false; weaponRoot.add(w); });

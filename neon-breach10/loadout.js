@@ -76,7 +76,7 @@ const CSS = `
 .ld-equip{width:100%;height:56px;border-radius:18px;border:1px solid #ffffff2e;background:linear-gradient(180deg,var(--c,#7ce8ff),#ffffff00 240%),rgba(24,20,38,.9);color:#0b0713;font:900 15px system-ui;letter-spacing:.16em;text-transform:uppercase;display:flex;align-items:center;justify-content:center;gap:10px;cursor:pointer}
 .ld-equip svg{stroke-width:3}
 .ld-equip.done{background:rgba(24,20,38,.9);color:var(--c,#7ce8ff);border-color:var(--c,#7ce8ff)}
-#ldBtn{position:absolute;top:5px;right:5px;width:26px;height:26px;border-radius:9px;border:1px solid #ffffff33;background:rgba(20,16,32,.72);color:#e8e0f4;display:grid;place-items:center;padding:0;pointer-events:auto;cursor:pointer;z-index:2;opacity:.85}
+#ldBtn{position:absolute;top:6px;left:6px;width:26px;height:26px;border-radius:9px;border:1px solid #ffffff33;background:rgba(20,16,32,.72);color:#e8e0f4;display:grid;place-items:center;padding:0;pointer-events:auto;cursor:pointer;z-index:2;opacity:.85}
 #ldBtn:active{transform:scale(.92)}
 body.menuopen #ldBtn{display:none}
 @media (min-aspect-ratio:1/1){
