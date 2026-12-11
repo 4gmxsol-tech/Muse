@@ -2235,8 +2235,9 @@ function stepToward(e, tx, tz, spd, dt) {
 }
 function separate(e) {
   const p = e.root.position; let mx = 0, mz = 0;
-  for (const o of enemies) { if (o === e || o.dead) continue; const ox = p.x - o.root.position.x, oz = p.z - o.root.position.z, od = Math.hypot(ox, oz); if (od < 1.4 && od > 0.001) { mx += ox / od; mz += oz / od; } }
-  if (mx || mz) { p.x += mx * 0.03; p.z += mz * 0.03; }
+  // v12e216: 0.03 was a nudge, so a squad stacked into one silhouette. Push scales with overlap.
+  for (const o of enemies) { if (o === e || o.dead) continue; const ox = p.x - o.root.position.x, oz = p.z - o.root.position.z, od = Math.hypot(ox, oz); if (od < 1.9 && od > 0.001) { const k = (1.9 - od) / 1.9; mx += (ox / od) * k; mz += (oz / od) * k; } }
+  if (mx || mz) { const ml = Math.hypot(mx, mz) || 1; p.x += (mx / ml) * 0.075; p.z += (mz / ml) * 0.075; }
 }
 function stepEnemies(dt) {
   let boss = null;
@@ -2549,7 +2550,13 @@ function stepEnemies(dt) {
       if (!e.cover && e.sub !== 'open') { e.cover = findCover(e); if (!e.cover) e.sub = 'open'; }
       if (e.sub === 'open') {
         const want = e.type === 'heavy' ? 12 : e.type === 'guardian' ? 6 : 9; let mx = 0, mz = 0;
-        if (dist > want) { mx = fxn; mz = fzn; } else if (dist < want - 2) { mx = -fxn * 0.6; mz = -fzn * 0.6; }
+        if (dist > want) {
+          mx = fxn; mz = fzn;
+          // v12e216: each squad member holds a lane, so a squad fans out on the way in instead of
+          // walking down the same line. One pair per squad also arcs off to its own side.
+          if (e.lane) { const l = Math.min(1, (dist - want) / 14); mx += -fzn * e.lane * 0.35 * l; mz += fxn * e.lane * 0.35 * l; }
+          if (e.pincer) { const l2 = Math.min(1, (dist - want) / 10); mx += -fzn * e.pincer * 0.5 * l2; mz += fxn * e.pincer * 0.5 * l2; }
+        } else if (dist < want - 2) { mx = -fxn * 0.6; mz = -fzn * 0.6; }
         e.strafeT -= dt; if (e.strafeT < 0) { e.strafe = -e.strafe; e.strafeT = 1.5 + Math.random() * 2; } mx += -fzn * 0.5 * e.strafe; mz += fxn * 0.5 * e.strafe;
         { const sa = (e.id * 2.399) % 6.283, tx = player.pos.x + Math.cos(sa) * want - p.x, tz = player.pos.z + Math.sin(sa) * want - p.z, tl = Math.hypot(tx, tz) || 1; if (tl > 2.5) { mx += (tx / tl) * 0.55; mz += (tz / tl) * 0.55; } }
         const ml = Math.hypot(mx, mz); if (ml > 0.05) { p.x += (mx / ml) * e.speed * dt; p.z += (mz / ml) * e.speed * dt; collide(p, e.radius, 0); moving = true; }
@@ -3770,7 +3777,7 @@ function setZoom(on) {
 // ---------- waves ----------
 let spawnT = 0;
 const isBossWave = (w) => w > 0 && (isRush() || (isStory() ? w % 3 === 0 : w % 5 === 0));
-const GRP = { left: 0, bear: 0, gap: 0, stag: 0 };
+const GRP = { left: 0, bear: 0, gap: 0, stag: 0, n: 0, id: 0 };
 // lull between squads: long enough to reload and breathe, short enough that he does not wander off.
 const lullFor = (w) => Math.max(1.05, 2.4 - w * 0.075);   // wave 1: 2.33s, wave 10: 1.65s, wave 18+: 1.05s
 const waveTotal = (w) => { if (isRush()) return 2 + Math.min(w, 8); const c = Math.min(w, 24); return isBossWave(w) ? 4 + c : 5 + c * 2; };
@@ -3831,7 +3838,7 @@ function pickType(w) {
   const r = rnd(); const heavyP = w >= 3 ? Math.min(0.12 + (w - 3) * 0.025, 0.28) : 0; const scoutP = Math.min(0.28 + w * 0.02, 0.42);
   if (r < heavyP) return 'heavy'; if (r < heavyP + scoutP) return 'scout'; return 'grunt';
 }
-function spawnEnemy(type, bearing) {
+function spawnEnemy(type, bearing, lane, pincer, grp) {
   let x, z, tries = 0;
   if (bearing !== undefined) {
     // v12e215: a group shares one bearing, so a squad walks in together from one side instead of
@@ -3842,7 +3849,10 @@ function spawnEnemy(type, bearing) {
   } else {
     do { const a = Math.random() * 6.283; const sR = (TH.R || 30) - 5; x = Math.max(-sR - 2, Math.min(sR + 2, Math.cos(a) * sR)); z = Math.max(-sR - 2, Math.min(sR + 2, Math.sin(a) * sR)); tries++; } while (Math.hypot(x - player.pos.x, z - player.pos.z) < 15 && tries < 24);
   }
-  { const _t = type || pickType(state.wave); if (_t === 'bulwark' && !state._bulwW) { state._bulwW = 1; say('BULWARK', 1.6, 'Front plate eats bullets - flank it or break the plate'); } return makeEnemy(_t, x, z, state.wave); }
+  { const _t = type || pickType(state.wave); if (_t === 'bulwark' && !state._bulwW) { state._bulwW = 1; say('BULWARK', 1.6, 'Front plate eats bullets - flank it or break the plate'); }
+    const _e = makeEnemy(_t, x, z, state.wave);
+    if (lane) { _e.lane = lane; _e.pincer = pincer || 0; _e.grp = grp || 0; }
+    return _e; }
 }
 function killCredit(pos, boss) {
   state.hp = Math.min(state.maxHp, state.hp + state.maxHp * 0.02); const _a = state.ammo[state.cur]; if (_a) _a.res += 4;
@@ -3961,7 +3971,8 @@ function waveLogic(dt) {
       if (GRP.left > 0) {
         GRP.stag -= dt;
         if (GRP.stag <= 0) {
-          spawnEnemy(null, GRP.bear); state.toSpawn--; GRP.left--;
+          { const gi = GRP.n - GRP.left; const lane = (gi % 2 ? 1 : -1) * (1.2 + Math.floor(gi / 2) * 1.1); const pincer = gi < 2 ? (gi ? 1 : -1) : 0; spawnEnemy(null, GRP.bear, lane, pincer, GRP.id); }
+          state.toSpawn--; GRP.left--;
           GRP.stag = 0.16 + Math.random() * 0.10;
           if (GRP.left === 0) GRP.gap = lullFor(state.wave);
         }
@@ -3969,7 +3980,7 @@ function waveLogic(dt) {
         GRP.gap -= dt;
         if (GRP.gap <= 0) {
           const room = Math.min(cap - living, state.toSpawn);
-          if (room > 0) { GRP.left = Math.min(room, 2 + Math.floor(Math.random() * 3)); GRP.bear = Math.random() * 6.283; GRP.stag = 0; }
+          if (room > 0) { GRP.left = Math.min(room, 2 + Math.floor(Math.random() * 3)); GRP.n = GRP.left; GRP.id = (GRP.id || 0) + 1; GRP.bear = Math.random() * 6.283; GRP.stag = 0; }
         }
       }
     }
