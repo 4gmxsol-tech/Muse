@@ -3779,7 +3779,17 @@ let spawnT = 0;
 const isBossWave = (w) => w > 0 && (isRush() || (isStory() ? w % 3 === 0 : w % 5 === 0));
 const GRP = { left: 0, bear: 0, gap: 0, stag: 0, n: 0, id: 0 };
 // lull between squads: long enough to reload and breathe, short enough that he does not wander off.
-const lullFor = (w) => Math.max(1.05, 2.4 - w * 0.075);   // wave 1: 2.33s, wave 10: 1.65s, wave 18+: 1.05s
+const lullFor = (w) => Math.max(1.05, 2.4 - w * 0.075);
+// v12e217: wave shapes. Composition only - same counts, same health, same types. What changes is how
+// a wave arrives: all at once from one side, a slow relentless trickle with one elite, or from behind.
+const SHAPE_ORDER = ['rush', 'siege', 'ambush'];
+const shapeFor = (w) => (w < 5 || isBossWave(w) || isPvp()) ? null : SHAPE_ORDER[(w - 5) % 3];
+const SHAPE_INFO = {
+  rush: { n: 'RUSH', sub: 'all of them, one side, no pause', gmin: 4, gmax: 6, gap: 0.35, stag: 0.09 },
+  siege: { n: 'SIEGE', sub: 'a trickle that never stops, and an elite', gmin: 2, gmax: 2, gap: 0.85, stag: 0.34 },
+  ambush: { n: 'AMBUSH', sub: 'from behind you', gmin: 2, gmax: 3, gap: 1.2, stag: 0.12 }
+};
+let SHAPE = null, SHAPE_W = -1, SHAPE_BEAR = 0, SHAPE_TOTAL = 0, SHAPE_ELITE = false;   // wave 1: 2.33s, wave 10: 1.65s, wave 18+: 1.05s
 const waveTotal = (w) => { if (isRush()) return 2 + Math.min(w, 8); const c = Math.min(w, 24); return isBossWave(w) ? 4 + c : 5 + c * 2; };
 const MTIERS = [[500, 'Gold', '#ffd23f'], [200, 'Silver', '#d0d8e4'], [50, 'Bronze', '#d08a4a']];
 function mTier(n) { for (let i = 0; i < MTIERS.length; i++) if (n >= MTIERS[i][0]) return MTIERS[i]; return null; }
@@ -3971,16 +3981,26 @@ function waveLogic(dt) {
       if (GRP.left > 0) {
         GRP.stag -= dt;
         if (GRP.stag <= 0) {
-          { const gi = GRP.n - GRP.left; const lane = (gi % 2 ? 1 : -1) * (1.2 + Math.floor(gi / 2) * 1.1); const pincer = gi < 2 ? (gi ? 1 : -1) : 0; spawnEnemy(null, GRP.bear, lane, pincer, GRP.id); }
+          { const gi = GRP.n - GRP.left; const lane = (gi % 2 ? 1 : -1) * (1.2 + Math.floor(gi / 2) * 1.1); const pincer = gi < 2 ? (gi ? 1 : -1) : 0; const _se = spawnEnemy(null, GRP.bear, lane, pincer, GRP.id);
+            // v12e217: a siege wave puts one elite in its back half. Same type, same health; it just blows when it dies.
+            if (SHAPE === 'siege' && !SHAPE_ELITE && _se && !_se.dead && state.toSpawn <= Math.max(1, Math.round(SHAPE_TOTAL * 0.45))) { SHAPE_ELITE = true; _se.elite = 1; say('ELITE', 1.4, 'it blows when it dies'); } }
           state.toSpawn--; GRP.left--;
-          GRP.stag = 0.16 + Math.random() * 0.10;
-          if (GRP.left === 0) GRP.gap = lullFor(state.wave);
+          GRP.stag = (SHAPE ? SHAPE_INFO[SHAPE].stag : 0.16) + Math.random() * 0.08;
+          if (GRP.left === 0) GRP.gap = lullFor(state.wave) * (SHAPE ? SHAPE_INFO[SHAPE].gap : 1);
         }
       } else {
         GRP.gap -= dt;
         if (GRP.gap <= 0) {
           const room = Math.min(cap - living, state.toSpawn);
-          if (room > 0) { GRP.left = Math.min(room, 2 + Math.floor(Math.random() * 3)); GRP.n = GRP.left; GRP.id = (GRP.id || 0) + 1; GRP.bear = Math.random() * 6.283; GRP.stag = 0; }
+          if (room > 0) {
+            // v12e217: pick this wave's shape once, then let it steer squad size, bearing and pacing.
+            if (SHAPE_W !== state.wave) { SHAPE_W = state.wave; SHAPE = shapeFor(state.wave); SHAPE_TOTAL = state.toSpawn; SHAPE_ELITE = false; if (SHAPE) { SHAPE_BEAR = Math.random() * 6.283; const _si = SHAPE_INFO[SHAPE]; setTimeout(() => { if (state.phase === 'play' && state.wave === SHAPE_W) toast(_si.n + ': ' + _si.sub); }, 1400); } }
+            const _si = SHAPE ? SHAPE_INFO[SHAPE] : null;
+            const _gn = _si ? (_si.gmin + Math.floor(Math.random() * (_si.gmax - _si.gmin + 1))) : (2 + Math.floor(Math.random() * 3));
+            GRP.left = Math.min(room, _gn); GRP.n = GRP.left; GRP.id = (GRP.id || 0) + 1;
+            GRP.bear = SHAPE === 'rush' ? SHAPE_BEAR : SHAPE === 'ambush' ? (1.5708 - player.yaw + (Math.random() - 0.5) * 0.7) : Math.random() * 6.283;
+            GRP.stag = 0;
+          }
         }
       }
     }
