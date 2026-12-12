@@ -107,3 +107,17 @@ No console errors in any run.
 - Do not delete the two stale APKs in `neon-breach10/`; they are the user's files.
 - Do not touch the arena picker or the `MAPS` data block from here; those belong to the arena
   work. `arenapick.js` and the `MAPS` block are not part of this harness.
+
+## Which arena am I looking at
+
+`window.__game.TH.name` is the loaded arena's name (Depot, Dunes, Foundry...). Read it rather
+than guessing from the picture.
+
+The default is Depot: `MAP` falls back to `'depot'` when `save.map` is unset, and a fresh
+browser profile has no saved pick. A returning player opens whatever they last chose on the
+arena row, so two screenshots from two machines can legitimately show different arenas.
+
+Vantage matters more than it looks: spawn is at the edge of the yard looking out over open
+ground, while the capture recipes teleport the player within a few metres of a target, which
+puts the camera among crates and barrels. The same arena reads as bright and open from one and
+dark and enclosed from the other.
