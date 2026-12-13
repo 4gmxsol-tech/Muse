@@ -4863,7 +4863,8 @@ function hostAccept(c) {
   // this the host keeps a frozen player in the round forever and the lobby never frees the slot.
   // Any packet revives them, and a healthy player sends 'p' 20 times a second.
   const live = setInterval(() => {
-    if (!pid || NET.conns.get(pid) !== c) { clearInterval(live); return; }
+    if (!pid) { if (!c.open) clearInterval(live); return; }   // connected, not welcomed yet
+    if (NET.conns.get(pid) !== c) { clearInterval(live); return; }
     if (!NET.started || state.over) { c.__seen = performance.now(); return; }
     const pl = NET.players.get(pid);
     if (!pl || pl.gone) return;
