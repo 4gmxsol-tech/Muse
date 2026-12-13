@@ -4448,8 +4448,9 @@ function roomBase() { const o = location, pub = /^https?:$/.test(o.protocol) && 
 function genCode() { const A = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789'; let s = ''; for (let i = 0; i < 5; i++) s += A[Math.floor(Math.random() * A.length)]; return s; }
 function myName() { const n = ($('nick').value || '').trim().slice(0, 12) || 'Player'; try { localStorage.setItem('nb5name', n); } catch (e) {} return n; }
 function refreshLobby() {
-  const names = [NET.name + ' (host)'].concat([...NET.players.values()].map((p) => p.name));
-  if (NET.mode === 'client') { names.length = 0; names.push(...[...NET.players.values()].sort((a, b) => a.pid - b.pid).map((p) => p.name + (p.pid === 0 ? ' (host)' : ''))); names.push(NET.name + ' (you)'); }
+  const nm = (p) => p.name + (p.gone ? ' (reconnecting)' : '');
+  const names = [NET.name + ' (host)'].concat([...NET.players.values()].map(nm));
+  if (NET.mode === 'client') { names.length = 0; names.push(...[...NET.players.values()].sort((a, b) => a.pid - b.pid).map((p) => nm(p) + (p.pid === 0 ? ' (host)' : ''))); names.push(NET.name + ' (you)'); }
   $('plist').innerHTML = 'Players (' + names.length + '/' + MAXP + '): ' + names.map((n) => '<b>' + n.replace(/[<>&]/g, '') + '</b>').join(', ');
   if (NET.mode === 'host') $('play').textContent = 'START CO-OP GAME (' + names.length + ' player' + (names.length > 1 ? 's' : '') + ')';
 }
@@ -4808,8 +4809,11 @@ function hostCreate() {
 }
 function hostAccept(c) {
   let pid = 0;
+  c.__seen = performance.now();
   c.on('data', (m) => {
     if (!m || typeof m !== 'object') return;
+    c.__seen = performance.now();
+    if (pid) { const pv = NET.players.get(pid); if (pv && pv.gone) { pv.gone = 0; if (pv.goneAlive) pv.alive = true; pv.goneAlive = 0; say(pv.name + ' is back', 2); netBroadcast({ t: 'back', pid, name: pv.name }); refreshLobby(); } }
     if (m.t === 'hi') {
       if (pid) return;
       const tk = String(m.tk || '').replace(/[^a-z0-9]/gi, '').slice(0, 24);
@@ -4855,7 +4859,22 @@ function hostAccept(c) {
     else if (m.t === 'sig') { const to = +m.to; if (to === 0) voiceSig(pid, m.d); else if (NET.conns.has(to)) netTo(to, { t: 'sig', from: pid, d: m.d }); }
     else if (m.t === 'fire') { const pl = NET.players.get(pid); if (pl) { avatarFire(pl, m.cur); netBroadcastExcept(pid, { t: 'fire', pid, cur: m.cur }); } }
   });
-  const drop = () => { const pl = NET.players.get(pid); NET.conns.delete(pid); NET.players.delete(pid); NET.ready.delete(pid); if (NET.voice.delete(pid)) { netBroadcast({ t: 'vj', pid, on: 0 }); voicePeer(pid, 0); } if (pl && pl.av) scene.remove(pl.av.root); netBroadcast({ t: 'leave', pid, name: pl ? pl.name : '' }); if (pl && NET.started) say((pl.name) + ' left', 2); refreshLobby(); };
+  // Liveness: a lost phone, a sleeping tab or a dead mobile link never fires 'close', so without
+  // this the host keeps a frozen player in the round forever and the lobby never frees the slot.
+  // Any packet revives them, and a healthy player sends 'p' 20 times a second.
+  const live = setInterval(() => {
+    if (!pid || NET.conns.get(pid) !== c) { clearInterval(live); return; }
+    if (!NET.started || state.over) { c.__seen = performance.now(); return; }
+    const pl = NET.players.get(pid);
+    if (!pl || pl.gone) return;
+    if (performance.now() - c.__seen > 14000) {
+      pl.gone = performance.now(); pl.goneAlive = pl.alive ? 1 : 0; pl.alive = false;
+      say(pl.name + ' disconnected', 2, 'auto-reconnect pending (90 s)');
+      netBroadcast({ t: 'lost', pid, name: pl.name }); refreshLobby();
+      setTimeout(() => { if (NET.conns.get(pid) === c && pl.gone) { clearInterval(live); try { drop(); } catch (e) {} } }, 90000);
+    }
+  }, 3000);
+  const drop = () => { clearInterval(live); const pl = NET.players.get(pid); NET.conns.delete(pid); NET.players.delete(pid); NET.ready.delete(pid); if (NET.voice.delete(pid)) { netBroadcast({ t: 'vj', pid, on: 0 }); voicePeer(pid, 0); } if (pl && pl.av) scene.remove(pl.av.root); netBroadcast({ t: 'leave', pid, name: pl ? pl.name : '' }); if (pl && NET.started) say((pl.name) + ' left', 2); refreshLobby(); };
   const gone = () => {
     if (!pid || NET.conns.get(pid) !== c) return; const pl = NET.players.get(pid), myPid = pid; pid = 0; NET.conns.delete(myPid);
     if (pl && NET.started && !state.over) {
@@ -5138,6 +5157,8 @@ function clientMsg(m) {
     case 'col': { const p = mkPlayer(m.pid); p.col = +m.col || 0; if (p.av) { scene.remove(p.av.root); p.av = null; } break; }
     case 'join': if (m.pid !== NET.pid) mkPlayer(m.pid, m.name); refreshLobby(); if (NET.started) say(m.name + ' joined', 2); break;
     case 'leave': { const p = NET.players.get(m.pid); if (p && p.av) scene.remove(p.av.root); NET.players.delete(m.pid); refreshLobby(); if (NET.started) say((m.name || 'A player') + ' left', 2); break; }
+    case 'lost': { const p = NET.players.get(m.pid); if (p) p.gone = 1; refreshLobby(); if (NET.started) say((m.name || 'A player') + ' disconnected', 2, 'waiting for them to come back'); break; }
+    case 'back': { const p = NET.players.get(m.pid); if (p) { p.gone = 0; p.alive = true; } refreshLobby(); if (NET.started) say((m.name || 'A player') + ' is back', 2); break; }
     case 'start': if (NET.started) break; NET.started = true; NET.endless = !!m.e; NET.gm = m.gm || (m.e ? 'endless' : 'campaign'); NET.pvpEnd = m.pt ? performance.now() + m.pt * 1000 : 0; state.pk = 0; state.lastBy = null; $('menu').style.display = 'none'; resetGame(true); state.alive = true; state.phase = 'play'; setMusic(true); if (!IS_TOUCH && renderer.domElement.requestPointerLock) renderer.domElement.requestPointerLock(); say('CO-OP', 2, 'Click the screen if the mouse is not captured'); break;
     case 'wv': { $('shop').style.display = 'none'; if (!state.down) { state.alive = true; state.phase = 'play'; } if (m.st) say(m.st, 4, m.ss || ''); else say(m.boss ? 'BOSS WAVE ' + m.w : 'WAVE ' + m.w + (m.ev ? ': ' + m.ev : ''), 2.4, m.boss ? bossSub(m.w) : (m.evs || 'Eliminate all drones')); sfx('wave'); break; }
     case 'bonus': { state.coins += m.b; const _ch = (state.alive && !state.down && state.hp < state.maxHp) ? Math.min(8, state.maxHp - state.hp) : 0; if (_ch > 0) state.hp += _ch; say('WAVE CLEARED', 2, '+' + m.b + ' coins' + (_ch > 0 ? ', +' + _ch + ' health' : '')); } sfx('wave', 0.6); updateHud(); break;
