@@ -4647,7 +4647,7 @@ function stepWeapon(dt) {
 let hudT = 0;
 function frame() {
   fpsN++;
-  requestAnimationFrame(frame); if (window.__fpsCap || state.phase !== 'play') { const _n = performance.now(), _c = window.__fpsCap || (IS_TOUCH ? 30 : 60); if (_n - (window.__lastF || 0) < 1000 / _c - 3) return; window.__lastF = _n; } let dt = Math.min(0.05, clock.getDelta()); if (state.slowT > 0 && NET.mode === 'solo') { state.slowT -= dt; dt *= 0.3; } if (state.hitStop > 0) { state.hitStop -= dt; dt *= 0.35; } t += dt;
+  requestAnimationFrame(frame); if (window.__fpsCap || state.phase !== 'play') { const _n = performance.now(), _c = window.__fpsCap || (IS_TOUCH ? 30 : 60); if (_n - (window.__lastF || 0) < 1000 / _c - 3) return; window.__lastF = _n; } const _raw = clock.getDelta(); const _solo = NET.mode === 'solo'; let dt = Math.min(_solo ? 0.05 : 0.1, _raw); const _cut = _solo ? 0 : Math.min(0.2, _raw) - dt; if (state.slowT > 0 && NET.mode === 'solo') { state.slowT -= dt; dt *= 0.3; } if (state.hitStop > 0) { state.hitStop -= dt; dt *= 0.35; } t += dt;
   if (state.alive) {
     state.time += dt; recSample(); stepGhost(dt); classTick(dt); if (((state.time * 1) | 0) !== state._ach) { state._ach = (state.time * 1) | 0; checkAch(); chLive(); } stepPlayer(dt); if (state.rageT > 0) state.rageT -= dt; if (state.hasteT > 0) state.hasteT -= dt; if (state.anchorT > 0) state.anchorT -= dt;
     const firing = mouseDown || tc.fire;
@@ -4663,6 +4663,19 @@ function frame() {
   if (NET.mode === 'solo') { if (state.alive) { stepEnemies(dt); stepBolts(dt); stepPickups(dt); waveLogic(dt); } }
   else if (NET.mode === 'host') { if (NET.started && !state.over) { stepEnemies(dt); stepBolts(dt); stepPickups(dt); waveLogic(dt); hostTick(dt); } }
   else if (NET.started) { clientStep(dt); stepPickups(dt); }
+  // A long frame must not slow the room. The old clamp cut dt to 0.05 s, so a host under 20 fps
+  // ran the whole game in slow motion for everyone. Now the frame keeps its real length (up to
+  // 0.2 s) and any remainder is caught up in simulation-only chunks: no input, no weapons, no
+  // rendering repeat.
+  if (_cut > 0.005) {
+    let left = _cut;
+    while (left > 0.005) {
+      const h = Math.min(0.05, left); left -= h;
+      if (state.alive) { state.time += h; stepPlayer(h); classTick(h); }
+      if (NET.mode === 'solo') { if (state.alive) { stepEnemies(h); stepBolts(h); stepPickups(h); waveLogic(h); } }
+      else if (NET.mode === 'host' && NET.started && !state.over) { stepEnemies(h); stepBolts(h); stepPickups(h); waveLogic(h); hostTick(h); }
+    }
+  }
   if (state.respawnT > 0) { state.respawnT -= dt; if (state.respawnT <= 0) { state.respawnT = 0; pvpRespawn(); } }
   if (isPvp()) { const el = $('left'); const end = NET.mode === 'host' ? (NET.pvp ? NET.pvp.end : 0) : NET.pvpEnd; if (el && end) { const sc = Math.max(0, Math.round((end - performance.now()) / 1000)); let txt;
     if (isTeams()) { let ta = 0, tb = 0; const src = NET.mode === 'host' ? Object.entries(NET.pvp ? NET.pvp.sc : {}).map(([k2, v2]) => [+k2, v2.k]) : (NET.lastRows || []).map((r) => [r[0], r[3]]); for (const [pid, kk] of src) { if (pvpTeam(pid)) tb += kk; else ta += kk; } txt = I('gun') + ' A ' + ta + ' : ' + tb + ' B · '; }
