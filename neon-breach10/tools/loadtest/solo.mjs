@@ -1,0 +1,13 @@
+import puppeteer from 'puppeteer-core';
+const b = await puppeteer.launch({executablePath:'/usr/bin/google-chrome', headless:'new', args:['--no-sandbox','--disable-dev-shm-usage','--use-gl=angle','--use-angle=swiftshader','--enable-unsafe-swiftshader','--window-size=480,270','--mute-audio']});
+const p = await b.newPage(); await p.setViewport({width:480,height:270});
+const errs=[]; p.on('pageerror',e=>errs.push(String(e).slice(0,200)));
+await p.goto('https://4gmxsol-tech.github.io/Muse/neon-breach10/?cb='+Math.random().toString(36).slice(2), {waitUntil:'load'});
+await p.waitForFunction(()=>window.__game, {timeout:60000});
+await new Promise(r=>setTimeout(r,3000));
+await p.evaluate(()=>{[...document.querySelectorAll('button')].filter(x=>/CLAIM/i.test(x.textContent)).forEach(x=>x.click());});
+await p.evaluate(()=>document.getElementById('play').click());
+await new Promise(r=>setTimeout(r,12000));
+const st = await p.evaluate(()=>({phase:__game.state.phase, wave:__game.state.wave, alive:__game.state.alive, mode:__nbNet.NET.mode, enemies:__game.enemies.length, sim:+__game.state.time.toFixed(1), ver:(document.getElementById('verTag')||{}).textContent}));
+console.log(JSON.stringify({st, errs}));
+await b.close();
