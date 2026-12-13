@@ -333,6 +333,14 @@ const MAPS = {
     crates: [[-30, -30, 1.8], [30, -30, 1.8], [-30, 30, 1.8], [30, 30, 1.8]],
     walls: [[-24, 0, 1.4, 12, 3], [24, 0, 1.4, 12, 3], [0, -24, 12, 1.4, 3], [0, 24, 12, 1.4, 3]], pillars: [[10, 4, 7], [4, 10, 7], [-4, 10, 7], [-10, 4, 7], [-10, -4, 7], [-4, -10, 7], [4, -10, 7], [10, -4, 7]], plats: [[0, 0, 12, 12, 1.2]],
     bags: [], lamps: [[-34, -34], [34, -34], [-34, 34], [34, 34]], barrels: [[-18, 18], [18, -18]], pits: [] },
+  voidbloom: { name: 'Void Bloom', desc: 'A shattered garden island adrift in a violet void. A ringed planet hangs over the north wall, broken landmasses drift past beyond the arena, and the floor glows from below with bioluminescent veins. Three stepped terraces hold the high ground; the open middle is a killing floor.', R: 42, high: true, stars: true, floorBase: '#1c1830', floorTint: [0.95, 0.9, 1.25], wallTint: [0.5, 0.42, 0.8], cloudRGB: '24,12,48', cloudLit: '150,255,220', fog: [0x120c24, 30, 145], sky: [[0, '#04030e'], [0.4, '#100a2a'], [0.6, '#2a1460'], [0.72, '#8a5ae0'], [0.78, '#0a0618'], [1, '#04030a']], sunXY: [560, 330], sunRGB: '170,150,255', hemi: [0x9a7aff, 0x100a1e, 1.0], sunL: [0xc0a8ff, 1.9, [-28, 36, -26]], lamp: 0x8a6aff, neon: [0x7affe0, 0xb07aff, 0x7affe0, 0xb07aff], dustCol: 0x8affd8, dustSize: 0.09,
+    crates: [[-20, -18, 2.4], [20, -18, 2.4], [-28, 4, 2.4], [28, 4, 2.4], [-10, -28, 2.2], [10, -28, 2.2], [-30, -14, 2.2], [30, -14, 2.2], [-4, 11, 1.8], [4, 11, 1.8]],
+    walls: [[-15, -7, 10, 1.2, 2.6], [15, -7, 10, 1.2, 2.6]],
+    pillars: [[-34, 6, 9], [34, 6, 9], [-22, -32, 8], [22, -32, 8], [0, 36, 8]],
+    bags: [[-12, 30, 6, 0.1], [12, -34, 6, 0.1]], lamps: [[-36, -36], [36, -36], [-36, 36], [36, 36]],
+    barrels: [[-16, 12], [16, 12], [-24, -20], [24, -20]], pits: [],
+    plats: [[0, 0, 18, 18, 1.0], [0, 0, 12, 12, 2.0], [0, 0, 6.5, 6.5, 3.0], [-32, -6, 7, 7, 1.4], [32, -6, 7, 7, 1.4]],
+    pads: [[0, -22], [22, 0], [-22, 0]] },
 };
 MAPS.citadel = Object.assign({}, MAPS.horizon, { name: 'Neon Citadel', desc: 'A walled night citadel with a tiled courtyard, glowing circuit inlays and a raised central dais. Eight crystal obelisks ring the dais, light beams rise from them, banners line the walls and shards orbit above. Cool teal and warm amber lighting. Hold the dais for the high ground.', floorBase: '#1d2a36', floorTint: [1.0, 1.0, 1.05], wallTint: [0.95, 1.0, 1.1], cloudRGB: '14,26,44', cloudLit: '255,170,90', fog: [0x0a1624, 40, 190], sky: [[0, '#02050c'], [0.45, '#0a1a30'], [0.64, '#1d5a78'], [0.74, '#ffb060'], [0.78, '#0a1220'], [1, '#03060c']], sunXY: [520, 330], sunRGB: '255,170,90', hemi: [0x90c8ff, 0x1a1410, 1.0], sunL: [0xffc890, 2.0, [-30, 40, -26]], lamp: 0x40e0ff, neon: [0x40e0ff, 0xffb060, 0x40e0ff, 0xffb060], dustCol: 0xffd8a0, dustSize: 0.07, crates: [[-20, -20, 2.4], [20, -20, 2.4], [-20, 20, 2.4], [20, 20, 2.4]], walls: [[-16, -28, 20, 1.4, 3], [16, -28, 20, 1.4, 3], [-16, 28, 20, 1.4, 3], [16, 28, 20, 1.4, 3], [-28, -16, 1.4, 20, 3], [-28, 16, 1.4, 20, 3], [28, -16, 1.4, 20, 3], [28, 16, 1.4, 20, 3]], pillars: [[11, 0, 7], [7.8, 7.8, 7], [0, 11, 7], [-7.8, 7.8, 7], [-11, 0, 7], [-7.8, -7.8, 7], [0, -11, 7], [7.8, -7.8, 7]], bags: [[-10, -22, 6, 0.1], [10, 22, 6, 0.1], [-22, -6, 6, 1.5], [22, 6, 6, 1.5]], barrels: [[-18, -6], [18, 6], [-6, -18], [6, 18]], plats: [[0, 0, 12, 12, 1.2], [-29, -29, 6, 6, 1.6], [29, -29, 6, 6, 1.6], [-29, 29, 6, 6, 1.6], [29, 29, 6, 6, 1.6]], pads: [[0, -18], [0, 18], [-18, 0], [18, 0]], lamps: [[-34, -34], [34, -34], [-34, 34], [34, 34]] });
 const MAP = (() => { const q = new URLSearchParams(location.search).get('map'); if (q && MAPS[q]) return q; return MAPS[save.map] ? save.map : 'depot'; })();
@@ -488,6 +496,25 @@ if (MAP === 'citadel') {
   for (let i = 0; i <= 8; i++) { g.beginPath(); g.moveTo(i * 64, 0); g.lineTo(i * 64, 512); g.stroke(); g.beginPath(); g.moveTo(0, i * 64); g.lineTo(512, i * 64); g.stroke(); }
   g.fillStyle = 'rgba(255,110,40,.10)'; for (let i = 0; i < 12; i++) { g.beginPath(); g.ellipse(Math.random() * 512, Math.random() * 512, 18 + Math.random() * 36, 10 + Math.random() * 18, 0, 0, 7); g.fill(); }
   g.fillStyle = 'rgba(190,150,100,.18)'; for (let i = 0; i < 8; i++) g.fillRect(Math.random() * 480, Math.random() * 480, 26, 4);
+} else if (MAP === 'voidbloom') {
+  const g = floorCanvas.getContext('2d');
+  g.fillStyle = 'rgba(8,6,20,.5)'; g.fillRect(0, 0, 512, 512);
+  for (let i = 0; i < 30; i++) {                       // glowing mycelium veins under the stone
+    const teal = Math.random() < 0.6;
+    g.strokeStyle = teal ? 'rgba(90,255,220,' + (0.25 + Math.random() * 0.35) + ')' : 'rgba(160,110,255,' + (0.22 + Math.random() * 0.3) + ')';
+    g.lineWidth = 0.8 + Math.random() * 2.2;
+    g.beginPath(); let x = Math.random() * 512, y = Math.random() * 512; g.moveTo(x, y);
+    for (let k = 0; k < 7; k++) { x += (Math.random() - 0.5) * 95; y += (Math.random() - 0.5) * 95; g.lineTo(x, y); }
+    g.stroke();
+  }
+  for (let i = 0; i < 34; i++) {                       // spore bloom patches
+    g.fillStyle = 'rgba(120,255,210,' + (0.025 + Math.random() * 0.06) + ')';
+    g.beginPath(); g.ellipse(Math.random() * 512, Math.random() * 512, 12 + Math.random() * 44, 8 + Math.random() * 26, Math.random() * 3, 0, 7); g.fill();
+  }
+  g.strokeStyle = 'rgba(4,4,12,.72)'; g.lineWidth = 4;  // shattered plate seams
+  for (let i = 0; i < 16; i++) { const x = Math.random() * 512, y = Math.random() * 512; g.beginPath(); g.moveTo(x, y); g.lineTo(x + (Math.random() - 0.5) * 210, y + (Math.random() - 0.5) * 210); g.stroke(); }
+  g.fillStyle = 'rgba(200,190,255,.16)';               // pale pebbles of alien rock
+  for (let i = 0; i < 70; i++) g.fillRect(Math.random() * 512, Math.random() * 512, 1 + Math.random() * 3, 1 + Math.random() * 2);
 } else {
   const g = floorCanvas.getContext('2d'), w = 512, h = 512;
   for (let i = 0; i < 26; i++) { // stains
@@ -734,6 +761,122 @@ if (MAP === 'citadel') {
   const t0 = performance.now(); (function anim() { const t = (performance.now() - t0) / 1000; decor.forEach((c, i) => { c.rotation.y = t * 0.8 + i; c.position.y += Math.sin(t * 2 + i) * 0.002; }); shards.forEach((m, i) => { const a = t * 0.6 + i * 6.283 / 7; m.position.set(Math.cos(a) * 3.6, 4 + Math.sin(t * 1.5 + i) * 0.4, Math.sin(a) * 3.6); m.rotation.y = t * 1.5; }); requestAnimationFrame(anim); })();
   renderer.toneMappingExposure = 1.05;
 }
+// ---- Void Bloom: a garden island adrift in the void. Every piece below is three.js geometry
+// or a canvas drawn in code: no image assets, nothing downloaded.
+if (MAP === 'voidbloom') {
+  const low = settings.quality === 'low';
+  const root = new THREE.Group(); scene.add(root);
+  const anim = [];
+  // the shared ground-fog planes are a flat grey sheet against this dark arena: tint them to the local haze
+  if (FOGS) FOGS.forEach((m) => { m.material.color.setHex(0x3a2a6a); m.material.opacity = 0.13; });
+  // the planet: a banded sphere drawn in code, hanging over the north wall, with its rings
+  {
+    const cv = document.createElement('canvas'); cv.width = 512; cv.height = 256;
+    const g = cv.getContext('2d');
+    const gr = g.createLinearGradient(0, 0, 0, 256);
+    gr.addColorStop(0, '#160d2c'); gr.addColorStop(0.26, '#43287e'); gr.addColorStop(0.5, '#9a6ae0'); gr.addColorStop(0.74, '#cfaaff'); gr.addColorStop(1, '#20123a');
+    g.fillStyle = gr; g.fillRect(0, 0, 512, 256);
+    for (let i = 0; i < 48; i++) { g.fillStyle = 'rgba(255,255,255,' + (0.015 + Math.random() * 0.05) + ')'; g.fillRect(0, Math.random() * 256, 512, 1 + Math.random() * 6); }
+    for (let i = 0; i < 18; i++) { g.fillStyle = 'rgba(14,5,32,' + (0.06 + Math.random() * 0.12) + ')'; g.beginPath(); g.ellipse(Math.random() * 512, Math.random() * 256, 26 + Math.random() * 90, 5 + Math.random() * 16, 0, 0, 7); g.fill(); }
+    const pt = new THREE.CanvasTexture(cv); pt.colorSpace = THREE.SRGBColorSpace;
+    const planet = new THREE.Mesh(new THREE.SphereGeometry(40, low ? 24 : 48, low ? 16 : 32), new THREE.MeshBasicMaterial({ map: pt, fog: false }));
+    planet.position.set(-72, 58, -126); root.add(planet);
+    for (let i = 0; i < (low ? 4 : 7); i++) {
+      const r0 = 40 * (1.32 + i * 0.11), r1 = r0 + 40 * 0.07 * (0.55 + Math.random() * 0.7);
+      const band = new THREE.Mesh(new THREE.RingGeometry(r0, r1, low ? 40 : 128, 1), new THREE.MeshBasicMaterial({ color: 0xd8c4ff, transparent: true, opacity: 0.07 + Math.random() * 0.2, side: THREE.DoubleSide, blending: THREE.AdditiveBlending, depthWrite: false, fog: false }));
+      band.position.copy(planet.position); band.rotation.set(-1.12, 0.34, 0.2); root.add(band);
+    }
+    const moon = new THREE.Mesh(new THREE.SphereGeometry(6.5, 20, 14), new THREE.MeshBasicMaterial({ color: 0xbfa8ff, fog: false }));
+    moon.position.set(98, 76, -152); root.add(moon);
+  }
+  // broken landmasses adrift past the walls
+  const isleMat = new THREE.MeshStandardMaterial({ color: 0x1b1630, roughness: 0.95, metalness: 0.05, emissive: 0x140a2a, emissiveIntensity: 0.55 });
+  const glowMat = new THREE.MeshBasicMaterial({ color: 0x8affe0, fog: false });
+  for (let i = 0; i < (low ? 6 : 11); i++) {
+    const a = i * 0.571 + 0.35, rr = 56 + Math.random() * 52, y = 5 + Math.random() * 40;
+    const geo = new THREE.IcosahedronGeometry(3 + Math.random() * 6, 1);
+    const pa = geo.attributes.position;
+    for (let k = 0; k < pa.count; k++) {
+      const x = pa.getX(k), yy = pa.getY(k), z = pa.getZ(k), f = yy > 0 ? 0.9 + Math.random() * 0.3 : 1.25 + Math.random() * 0.5;
+      pa.setXYZ(k, x * f, yy * (yy > 0 ? 0.6 : 1.75), z * f);
+    }
+    geo.computeVertexNormals();
+    const isle = new THREE.Mesh(geo, isleMat);
+    isle.position.set(Math.cos(a) * rr, y, Math.sin(a) * rr); isle.rotation.y = Math.random() * 6.283; root.add(isle);
+    const cr = new THREE.Mesh(new THREE.OctahedronGeometry(0.9 + Math.random() * 0.8, 0), glowMat);
+    cr.position.set(isle.position.x, y + 2.4, isle.position.z); cr.scale.y = 2.4; cr.rotation.y = Math.random() * 3; root.add(cr);
+    anim.push({ m: isle, y, ph: Math.random() * 6.283, ry: 0.03 + Math.random() * 0.06 });
+  }
+  // bioluminescent flora: stalks with lit bulbs, swaying
+  const stalkMat = new THREE.MeshStandardMaterial({ color: 0x24413c, roughness: 0.85, emissive: 0x0d3a34, emissiveIntensity: 0.6 });
+  const bulbMat = new THREE.MeshBasicMaterial({ color: 0x4affc0, fog: false });
+  const violetMat = new THREE.MeshBasicMaterial({ color: 0xc59aff, fog: false });
+  for (let i = 0; i < (low ? 10 : 22); i++) {
+    const a = Math.random() * 6.283, rr = 11 + Math.random() * 27;
+    const x = Math.cos(a) * rr, z = Math.sin(a) * rr;
+    if (Math.hypot(x, z) < 10.5) continue;
+    const grp = new THREE.Group(); grp.position.set(x, 0, z); grp.rotation.y = Math.random() * 6.283;
+    const n = 3 + Math.floor(Math.random() * 4);
+    for (let j = 0; j < n; j++) {
+      const h = 1.1 + Math.random() * 2.3, lean = (Math.random() - 0.5) * 0.7, lean2 = (Math.random() - 0.5) * 0.7;
+      const st = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.1, h, 5), stalkMat);
+      st.position.set((Math.random() - 0.5) * 0.9, h / 2, (Math.random() - 0.5) * 0.9); st.rotation.set(lean2, 0, lean);
+      grp.add(st);
+      const bulb = new THREE.Mesh(new THREE.SphereGeometry(0.15 + Math.random() * 0.13, 7, 5), Math.random() < 0.7 ? bulbMat : violetMat);
+      bulb.position.set(st.position.x - Math.sin(lean) * h / 2, h * Math.cos(lean) * 0.97, st.position.z + Math.sin(lean2) * h / 2);
+      grp.add(bulb);
+    }
+    if (!low) { const gs = new THREE.Sprite(new THREE.SpriteMaterial({ map: GLOWTEX, color: 0x6affd0, transparent: true, opacity: 0.22, blending: THREE.AdditiveBlending, depthWrite: false, fog: false })); gs.scale.set(2.2, 2.2, 1); gs.position.y = 1.7; grp.add(gs); }
+    scene.add(grp); anim.push({ g: grp, ph: Math.random() * 6.283 });
+  }
+  // a crystal growing out of every crate: the supplies came from the garden, not a freight yard
+  TH.crates.forEach(([x, z, w], i) => {
+    const pod = new THREE.Mesh(new THREE.OctahedronGeometry(w * 0.17, 0), violetMat);
+    pod.position.set(x, w + w * 0.2, z); pod.scale.y = 2.0; root.add(pod);
+    anim.push({ m: pod, base: w + w * 0.2, ph: i * 1.3, spin: 0.35 });
+  });
+  // crystal crowns on the spires, with light shafts
+  TH.pillars.forEach(([x, z, h], i) => {
+    const cr = new THREE.Mesh(new THREE.OctahedronGeometry(0.72, 0), glowMat);
+    cr.position.set(x, h + 1.6, z); cr.scale.y = 2.6; root.add(cr);
+    anim.push({ m: cr, base: h + 1.6, ph: i * 1.7, spin: 0.5 });
+    const bm = new THREE.Mesh(new THREE.CylinderGeometry(0.12, 0.42, 16, 8, 1, true), new THREE.MeshBasicMaterial({ color: 0x7affe0, transparent: true, opacity: 0.1, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide, fog: false }));
+    bm.position.set(x, h + 9, z); root.add(bm);
+  });
+  // glowing rims on the terraces
+  [[6.3, 6.9, 3.05, 0x8affe0, 0.5], [11.7, 12.4, 2.05, 0xb07aff, 0.45], [17.6, 18.4, 1.05, 0x8affe0, 0.4]].forEach(([r0, r1, y, col, op]) => {
+    const ring = new THREE.Mesh(new THREE.RingGeometry(r0, r1, 64), new THREE.MeshBasicMaterial({ color: col, transparent: true, opacity: op, side: THREE.DoubleSide, blending: THREE.AdditiveBlending, depthWrite: false, fog: false }));
+    ring.rotation.x = -Math.PI / 2; ring.position.y = y; root.add(ring);
+  });
+  // a violet inlay ring on every terrace top (thin, so it reads as a line of light, not a sheet)
+  (TH.plats || []).forEach(([x, z, w, d, h]) => {
+    const rr = Math.min(w, d) * 0.36;
+    const m = new THREE.Mesh(new THREE.RingGeometry(rr * 0.9, rr, 48), new THREE.MeshBasicMaterial({ color: 0xb08aff, transparent: true, opacity: 0.55, side: THREE.DoubleSide, blending: THREE.AdditiveBlending, depthWrite: false, fog: false }));
+    m.rotation.x = -Math.PI / 2; m.position.set(x, h + 0.03, z); root.add(m);
+  });
+  // motes rising off the garden
+  {
+    const n = low ? 90 : 220, pos = new Float32Array(n * 3);
+    for (let i = 0; i < n; i++) pos.set([(Math.random() - 0.5) * 80, Math.random() * 16, (Math.random() - 0.5) * 80], i * 3);
+    const geo = new THREE.BufferGeometry(); geo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+    const motes = new THREE.Points(geo, new THREE.PointsMaterial({ color: 0x8affd8, size: 0.11, transparent: true, opacity: 0.8, depthWrite: false, blending: THREE.AdditiveBlending }));
+    motes.frustumCulled = false; scene.add(motes);
+    anim.push({ p: geo });
+  }
+  const t0 = performance.now();
+  (function tick() {
+    const t = (performance.now() - t0) / 1000;
+    for (let i = 0; i < anim.length; i++) {
+      const a = anim[i];
+      if (a.g) a.g.rotation.z = Math.sin(t * 0.8 + a.ph) * 0.05;
+      else if (a.base != null) { a.m.position.y = a.base + Math.sin(t * 1.2 + a.ph) * 0.25; a.m.rotation.y = t * a.spin; }
+      else if (a.m) { a.m.position.y = a.y + Math.sin(t * 0.4 + a.ph) * 0.9; a.m.rotation.y += a.ry * 0.016; }
+      else if (a.p) { const pa = a.p.attributes.position.array; for (let k = 0; k < pa.length; k += 3) { pa[k + 1] += 0.006; if (pa[k + 1] > 16) pa[k + 1] = 0; } a.p.attributes.position.needsUpdate = true; }
+    }
+    requestAnimationFrame(tick);
+  })();
+}
+
 // sandbag lines
 function sandbags(x, z, n, rot) {
   for (let i = 0; i < n; i++) for (let r = 0; r < 2; r++) {

@@ -41,7 +41,8 @@
     maze: 'Four wall arms make a pinwheel of tight corners.',
     gale: 'Gales shove everyone between warning streaks. A canyon pass splits the map.',
     reactor: 'The core fires a shockwave ring every few seconds: jump it.',
-    grid: 'Charge plates discharge across the floor. Step off before they fire.'
+    grid: 'Charge plates discharge across the floor. Step off before they fire.',
+    voidbloom: 'Alien garden adrift in the void: stepped terraces for high ground, an open middle, broken islands drifting past the walls.'
   };
 
   const CSS = [

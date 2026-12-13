@@ -48,7 +48,7 @@ const shoot = async (page, map) => {
     // scene beats waiting for every model and icon to finish
     await page.goto('http://127.0.0.1:' + PORT + '/index.html?map=' + map, { waitUntil: 'domcontentloaded', timeout: 120000 });
     await page.waitForFunction('window.__game && window.__game.renderer && window.__game.scene && window.__game.TH', { timeout: 120000 });
-    const data = await page.evaluate(() => {
+    const data = await page.evaluate((MID) => {
       const G = window.__game, r = G.renderer, sc = G.scene, cam = G.camera;
       document.querySelectorAll('body > *').forEach((el) => { if (el.tagName !== 'CANVAS') el.style.display = 'none'; });
       cam.children.forEach((ch) => { if (!ch.isLight) ch.visible = false; });   // hide the first-person weapon model
@@ -56,11 +56,13 @@ const shoot = async (page, map) => {
       r.setPixelRatio(1); r.setSize(1280, 720, false);
       cam.aspect = 1280 / 720; cam.fov = 45; cam.near = 0.1; cam.far = 600;   // far past the 220m sky sphere, which the game's 260 far plane would clip from this height
       cam.updateProjectionMatrix();
-      cam.position.set(0.55 * R, 0.60 * R + 4, 1.0 * R);   // three-quarter view: layout, cover and a band of sky
-      cam.lookAt(0, 1, 0);
+      const FRAME = { voidbloom: [0.42 * R, 0.26 * R + 3, 0.92 * R, 0, 5.5, 0] };   // this arena is built around its sky
+      const f = FRAME[MID] || [0.55 * R, 0.60 * R + 4, 1.0 * R, 0, 1, 0];
+      cam.position.set(f[0], f[1], f[2]);   // three-quarter view: layout, cover and a band of sky
+      cam.lookAt(f[3], f[4], f[5]);
       r.render(sc, cam);
       return { url: r.domElement.toDataURL('image/webp', 0.82), name: G.TH.name };
-    });
+    }, map);
     const buf = Buffer.from(data.url.split(',')[1], 'base64');
     writeFileSync(join(OUT, map + '.webp'), buf);
     console.log(map.padEnd(12), (data.name || '').padEnd(18), Math.round(buf.length / 1024) + ' KB');
