@@ -376,7 +376,7 @@ renderer.shadowMap.type = THREE.PCFSoftShadowMap;
 // stop washing out. Anchored on two measured points: a bright sand floor at lum 0.35 wants about
 // 1.05, and Derelict Station at lum 0.17 wants about 1.75 (checked by eye at 1.85 in a still).
 // Arenas already lit by their own strong neon need less of a lift, so they carry an override.
-const EXPOSURE_OVR = { voidbloom: 1.32, neon: 1.5, lava: 1.6, ember: 1.6, horizon: 1.6, citadel: 1.05 };
+const EXPOSURE_OVR = { voidbloom: 1.32, neon: 1.5, lava: 1.6, ember: 1.6, horizon: 1.6, citadel: 1.05, nexus: 2.0, storm: 2.0, reactor: 1.95, slip: 2.0 };
 const EXPOSURE = (() => {
   if (EXPOSURE_OVR[MAP]) return EXPOSURE_OVR[MAP];
   const h = String(TH.floorBase || '#333333').replace('#', '');
