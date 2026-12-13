@@ -4804,6 +4804,14 @@ window.__rdyReset = () => { for (const k of Object.keys(RDY)) delete RDY[k]; if 
 function netSend(m) { if (NET.hostConn && NET.hostConn.open) { try { NET.hostConn.send(m); } catch (e) {} } }
 function netBroadcast(m) { if (NET.mode !== 'host') return; for (const c of NET.conns.values()) if (c.open) { try { c.send(m); } catch (e) {} } }
 function netTo(pid, m) { const c = NET.conns.get(pid); if (c && c.open) { try { c.send(m); } catch (e) {} } }
+// One snapshot, one publish: relay clients all listen on the room broadcast topic, so the host
+// serialises and uploads the frame once instead of once per player.
+function netBroadcastSnap(s) {
+  if (NET.mode !== 'host') return;
+  let relay = null;
+  for (const c of NET.conns.values()) if (c.open) { if (c.relay) { if (!relay) relay = c; } else { try { c.send(s); } catch (e) {} } }
+  if (relay && relay.pubB) { try { relay.pubB(s); } catch (e) {} }
+}
 function spawnX() { return NET.mode === 'solo' ? 0 : ((NET.pid % 8) - 3.5) * 3; }
 function spawnZ(pid) { return (TH.spawnZ || 22) - Math.floor(pid / 8) * 3; }
 function mpStatus(t) { $('mpStatus').textContent = t; }
@@ -5124,7 +5132,8 @@ const BROKERS = ['wss://broker.emqx.io:8084/mqtt', 'wss://test.mosquitto.org:808
 class RConn { constructor(send) { this.open = true; this.h = {}; this._send = send; this.relay = true; } on(e, f) { this.h[e] = f; } emit(e, a) { if (this.h[e]) this.h[e](a); } send(m) { this._send(m); } close() { this.open = false; try { this._send({ t: 'bye' }); } catch (x) {} } }
 const RELAY = { host: null, relayOk: false };
 async function relayConnectAll(code, cid, subTopic, onmsg) {
-  const live = []; await Promise.all(BROKERS.map(async (u) => { try { const m = new Mqtt(u, cid + Math.random().toString(36).slice(2, 6)); await m.connect(7000); m.subscribe(subTopic); m.onmsg = (t, p) => onmsg(m, t, p); live.push(m); } catch (e) {} }));
+  const subs = Array.isArray(subTopic) ? subTopic : [subTopic];
+  const live = []; await Promise.all(BROKERS.map(async (u) => { try { const m = new Mqtt(u, cid + Math.random().toString(36).slice(2, 6)); await m.connect(7000); for (const sb of subs) m.subscribe(sb); m.onmsg = (t, p) => onmsg(m, t, p); live.push(m); } catch (e) {} }));
   return live;
 }
 async function relayMaintain(url, code, subTopic, onmsg, attempt) {
@@ -5138,7 +5147,7 @@ async function relayHostStart(code) {
     let d; try { d = JSON.parse(p); } catch (e) { return; } if (!d || !d.c || !d.m || typeof d.m !== 'object') return;
     const cid = String(d.c).slice(0, 12); let rc = RELAY.host.conns.get(cid);
     if (d.m.t === 'ping') { if (rc) { rc.last = performance.now(); rc.broker = m; } m.publish('nb7/' + code + '/c/' + cid, JSON.stringify({ t: 'pong' })); if (!rc) return; return; }
-    if (!rc) { if (d.m.t !== 'hi') return; rc = new RConn((msg) => { const b = (RELAY.host && RELAY.host.live.find((x) => x.ready)) || rc.broker; if (b) b.publish('nb7/' + code + '/c/' + cid, JSON.stringify(msg)); }); rc.broker = m; rc.cid = cid; RELAY.host.conns.set(cid, rc); hostAccept(rc); }
+    if (!rc) { if (d.m.t !== 'hi') return; rc = new RConn((msg) => { const b = (RELAY.host && RELAY.host.live.find((x) => x.ready)) || rc.broker; if (b) b.publish('nb7/' + code + '/c/' + cid, JSON.stringify(msg)); }); rc.pubB = (msg) => { const b = (RELAY.host && RELAY.host.live.find((x) => x.ready)) || rc.broker; if (b) b.publish('nb7/' + code + '/b', JSON.stringify(msg)); }; rc.broker = m; rc.cid = cid; RELAY.host.conns.set(cid, rc); hostAccept(rc); }
     rc.last = performance.now(); rc.broker = m;
     if (d.m.t === 'bye') { rc.emit('close'); RELAY.host.conns.delete(cid); return; }
     rc.emit('data', d.m);
@@ -5299,20 +5308,21 @@ function pickTarget(ref) {
 }
 function hurtT(n, src) { if (!CUR.t || CUR.t.local) hurt(n, src); else if (CUR.t.core) hurtCore(n, src); else if (CUR.t.bot) hurtBot(CUR.t.bot, n); else netTo(CUR.t.pid, { t: 'hurt', n, x: src.x, z: src.z }); }
 function tgtEye() { return (CUR.t && !CUR.t.local) ? CUR.t.pos.clone() : camera.position.clone(); }
+function r1(v) { return Math.round(v * 10) / 10; }
 function hostSnapshot() {
-  const en = enemies.filter((e) => e.id != null).map((e) => [e.id, TYPE_NAMES.indexOf(e.type), r2(e.root.position.x), r2(e.root.position.z), r2(e.root.rotation.y), e.anim ? Math.max(0, ANIMS.indexOf(e.anim.cur)) : 0, Math.max(0, r2(e.hp / e.maxHp)), e.dead ? 1 : 0, (e.flash > 0 ? 1 : 0) | (e.anim && e.anim.flashT > 0 ? 2 : 0) | (e.shield > 0 && !(e.empSup > 0) ? 4 : 0) | (e.aiming ? 8 : 0) | (e.cloaked ? 16 : 0) | (e.elite ? 32 : 0) | (e.lurker ? 64 : 0) | (e.bro ? 128 : 0) | (e.bigBro ? 256 : 0) | (e.plate > 0 && !(e.empSup > 0) ? 512 : 0) | (e.stunT > 0 ? 1024 : 0) | (e.type === 'berserk' && e.enr ? 2048 : 0) | ((e.type === 'charger' && e.chgS === 'dazed') || (e.type === 'ravager' && e.ravS === 'land') ? 4096 : 0) | (e.sig === 5 && e.type === 'boss' ? 16384 : 0) | (e.gpT > 0 ? 8192 : 0), r2(e.root.position.y)]);
-  const bo = bolts.map((b) => [b.id, r2(b.m.position.x), r2(b.m.position.y), r2(b.m.position.z), r2(b.v.x), r2(b.v.y), r2(b.v.z), b.k || 0]);
-  const pk = pickups.map((p) => [p.id, KINDS.indexOf(p.kind), r2(p.m.position.x), r2(p.m.position.z), Math.round(p.life), p.val]);
+  const en = enemies.filter((e) => e.id != null).map((e) => [e.id, TYPE_NAMES.indexOf(e.type), r1(e.root.position.x), r1(e.root.position.z), r1(e.root.rotation.y), e.anim ? Math.max(0, ANIMS.indexOf(e.anim.cur)) : 0, Math.max(0, r2(e.hp / e.maxHp)), e.dead ? 1 : 0, (e.flash > 0 ? 1 : 0) | (e.anim && e.anim.flashT > 0 ? 2 : 0) | (e.shield > 0 && !(e.empSup > 0) ? 4 : 0) | (e.aiming ? 8 : 0) | (e.cloaked ? 16 : 0) | (e.elite ? 32 : 0) | (e.lurker ? 64 : 0) | (e.bro ? 128 : 0) | (e.bigBro ? 256 : 0) | (e.plate > 0 && !(e.empSup > 0) ? 512 : 0) | (e.stunT > 0 ? 1024 : 0) | (e.type === 'berserk' && e.enr ? 2048 : 0) | ((e.type === 'charger' && e.chgS === 'dazed') || (e.type === 'ravager' && e.ravS === 'land') ? 4096 : 0) | (e.sig === 5 && e.type === 'boss' ? 16384 : 0) | (e.gpT > 0 ? 8192 : 0), r1(e.root.position.y)]);
+  const bo = bolts.map((b) => [b.id, r1(b.m.position.x), r1(b.m.position.y), r1(b.m.position.z), r1(b.v.x), r1(b.v.y), r1(b.v.z), b.k || 0]);
+  const pk = pickups.map((p) => [p.id, KINDS.indexOf(p.kind), r1(p.m.position.x), r1(p.m.position.z), Math.round(p.life), p.val]);
   const mv = Math.hypot(player.vel.x, player.vel.z) > 0.5 ? 1 : 0;
-  const pl = [[0, r2(player.pos.x), r2(player.pos.y), r2(player.pos.z), r2(player.yaw), r2(player.pitch), Math.round(state.hp), state.down ? 0 : 1, mv, state.cur]];
-  for (const p of NET.players.values()) pl.push([p.pid, r2(p.pos.x), r2(p.pos.y), r2(p.pos.z), r2(p.yaw), r2(p.pitch), Math.round(p.hp), p.alive ? 1 : 0, p.mv, p.cur]);
-  const dp = deployables.map((d) => [d.id, { mine: 0, turret: 1, wall: 2, spikes: 3, slow: 4 }[d.kind] || 0, r2(d.x), r2(d.z), Math.round(d.life)]);
-  const bt = BOTS.map((b) => [r2(b.grp.position.x), r2(b.grp.position.z), r2(b.grp.rotation.y), Math.max(0, Math.round(b.hp / b.maxHp * 100))]);
+  const pl = [[0, r1(player.pos.x), r1(player.pos.y), r1(player.pos.z), r1(player.yaw), r1(player.pitch), Math.round(state.hp), state.down ? 0 : 1, mv, state.cur]];
+  for (const p of NET.players.values()) pl.push([p.pid, r1(p.pos.x), r1(p.pos.y), r1(p.pos.z), r1(p.yaw), r1(p.pitch), Math.round(p.hp), p.alive ? 1 : 0, p.mv, p.cur]);
+  const dp = deployables.map((d) => [d.id, { mine: 0, turret: 1, wall: 2, spikes: 3, slow: 4 }[d.kind] || 0, r1(d.x), r1(d.z), Math.round(d.life)]);
+  const bt = BOTS.map((b) => [r1(b.grp.position.x), r1(b.grp.position.z), r1(b.grp.rotation.y), Math.max(0, Math.round(b.hp / b.maxHp * 100))]);
   return { t: 's', qk: TH.quake ? [+QUAKE.t.toFixed(2), +QUAKE.r.toFixed(2), +QUAKE.warn.toFixed(2)] : 0, mt: TH.meteor ? MET.list.filter((m) => m.t > 0).map((m) => [Math.round(m.x * 10) / 10, Math.round(m.z * 10) / 10, +m.t.toFixed(2)]) : 0, sw: TH.sweep ? [+SWP.a.toFixed(2), +SWP.spd.toFixed(2)] : 0, dv: TH.cyclone ? DVL.list.map((d) => [Math.round(d.x * 10) / 10, Math.round(d.z * 10) / 10]) : 0, ep: TH.nexus ? [+EMP.t.toFixed(2), +EMP.warn.toFixed(2), +EMP.down.toFixed(2)] : 0, sk: STRIKE.list.filter((q) => !q.beam).map((q) => [Math.round(q.x * 10) / 10, Math.round(q.z * 10) / 10, +q.t.toFixed(2)]), mp: [LAVA.ph, +LAVA.t.toFixed(2), WELL.sign, +WELL.t.toFixed(2), +BELT.t.toFixed(2), BELT.list.length ? BELT.list[0].dir : 1], w: state.wave, sc: state.score, ts: state.toSpawn + (state.bossPending ? 1 : 0), brk: state.waveBreak ? 1 : 0, ch: isDefense() ? Math.round(state.coreHp) : -1, en, bo, pk, pl, dp, bt, lg: [+LG.cyc.toFixed(2), +LG.ph.toFixed(2)], ac: ACID.pools.map((p) => [p.x, p.z]), rf: RIFT.pools.map((p) => [p.x, p.z]), zg: ZG.zones.map((p) => [p.x, p.z]), gl: state.goal ? [state.goal.n, state.goal.v, state.goal.t, state.goal.done ? 1 : 0] : 0 };
 }
 function hostTick(dt) {
   if (NET.pvp && NET.started && !state.over && performance.now() > NET.pvp.end) { const L = pvpLeader(); if (L.team != null) pvpEnd(null, L.team); else pvpEnd(L.pid); }
-  NET.snapT -= dt; if (NET.snapT <= 0 && NET.conns.size) { NET.snapT = 1 / (NET.conns.size > 8 ? 7 : NET.conns.size > 4 ? 10 : 15); netBroadcast(hostSnapshot()); }
+  { const _ns = performance.now(); if (NET.conns.size && _ns - (NET.snapLast || 0) >= 66) { NET.snapLast = _ns; netBroadcastSnap(hostSnapshot()); } }
   if (state.waveBreak) {
     NET.breakT -= dt; const all = NET.hostReady && [...NET.players.keys()].every((k) => NET.ready.has(k));
     if (NET.breakT <= 0 || all) { state.waveBreak = false; $('shop').style.display = 'none'; if (!state.down) { state.alive = true; state.phase = 'play'; if (!IS_TOUCH && renderer.domElement.requestPointerLock) renderer.domElement.requestPointerLock(); } startWave(); }
@@ -5344,7 +5354,7 @@ function tryRelayJoin(code, timeoutMs, abort) {
     const c = new RConn((m) => { if (mq) mq.publish('nb7/' + code + '/h', JSON.stringify({ c: cid, m })); });
     c.on('close', onNetClose);
     const fin = (v) => { if (done) return; done = true; clearTimeout(to); clearInterval(hiv); if (!v) { c.open = false; try { for (const o of live) o.close(); } catch (e) {} } resolve(v); };
-    const live = await relayConnectAll(code, 'nbc', 'nb7/' + code + '/c/' + cid, (m, t, p) => { let d; try { d = JSON.parse(p); } catch (e) { return; } last = performance.now(); if (d.t === 'pong') { if (got && NET.started) { const rtt = performance.now() - _pingT; nbReconShow(rtt > 2000, rtt > 2000 ? 'Weak connection - the game may lag' : undefined); } return; } if (c.open) { if (d.t === 'wel') { got = true; if (abort && abort.aborted) { fin(null); return; } fin(c); } clientMsg(d); } });
+    const live = await relayConnectAll(code, 'nbc', ['nb7/' + code + '/c/' + cid, 'nb7/' + code + '/b'], (m, t, p) => { let d; try { d = JSON.parse(p); } catch (e) { return; } last = performance.now(); if (d.t === 'pong') { if (got && NET.started) { const rtt = performance.now() - _pingT; nbReconShow(rtt > 2000, rtt > 2000 ? 'Weak connection - the game may lag' : undefined); } return; } if (c.open) { if (d.t === 'wel') { got = true; if (abort && abort.aborted) { fin(null); return; } fin(c); } clientMsg(d); } });
     if (done) return;
     if (!live.length) return fin(null);
     mq = live[0];
