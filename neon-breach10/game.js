@@ -854,6 +854,36 @@ if (MAP === 'voidbloom') {
     const m = new THREE.Mesh(new THREE.RingGeometry(rr * 0.9, rr, 48), new THREE.MeshBasicMaterial({ color: 0xb08aff, transparent: true, opacity: 0.55, side: THREE.DoubleSide, blending: THREE.AdditiveBlending, depthWrite: false, fog: false }));
     m.rotation.x = -Math.PI / 2; m.position.set(x, h + 0.03, z); root.add(m);
   });
+  // the bloom itself: a giant alien flower on the top terrace, opening and closing
+  {
+    const petalMat = new THREE.MeshStandardMaterial({ color: 0x3a1a5e, emissive: 0x8a4aff, emissiveIntensity: 0.95, roughness: 0.45, metalness: 0.2, side: THREE.DoubleSide });
+    const coreMat = new THREE.MeshBasicMaterial({ color: 0xd8b0ff, fog: false });
+    const flower = new THREE.Group(); flower.position.set(0, 3.05, 0); root.add(flower);
+    const stem = new THREE.Mesh(new THREE.CylinderGeometry(0.16, 0.34, 2.2, 8), stalkMat); stem.position.y = 1.1; flower.add(stem);
+    const petalGeo = (() => {
+      const g = new THREE.PlaneGeometry(1.1, 2.6, 3, 6), pa = g.attributes.position;
+      for (let i = 0; i < pa.count; i++) {
+        const x = pa.getX(i), y = pa.getY(i), tt = (y + 1.3) / 2.6;
+        pa.setX(i, x * (0.35 + Math.sin(tt * Math.PI) * 0.95));
+        pa.setZ(i, Math.sin(tt * Math.PI * 0.9) * 0.55 - tt * tt * 0.5);
+      }
+      g.computeVertexNormals(); return g;
+    })();
+    const petals = [];
+    for (let i = 0; i < 8; i++) {
+      const piv = new THREE.Group(); piv.position.y = 2.05; piv.rotation.y = i * Math.PI / 4; flower.add(piv);
+      const pt = new THREE.Mesh(petalGeo, petalMat); pt.position.set(0, 1.25, 0.16); piv.add(pt);
+      petals.push({ piv, pt, i });
+    }
+    const core = new THREE.Mesh(new THREE.IcosahedronGeometry(0.62, 1), coreMat); core.position.y = 2.15; flower.add(core);
+    const cg = new THREE.Sprite(new THREE.SpriteMaterial({ map: GLOWTEX, color: 0xc59aff, transparent: true, opacity: 0.6, blending: THREE.AdditiveBlending, depthWrite: false, fog: false })); cg.scale.set(4.5, 4.5, 1); cg.position.y = 2.15; flower.add(cg);
+    const cl = new THREE.PointLight(0xb07aff, 26, 24, 1.7); cl.position.y = 2.4; flower.add(cl);
+    const pn = 70, pp = new Float32Array(pn * 3);
+    for (let i = 0; i < pn; i++) { const a = Math.random() * 6.283, rr = 0.6 + Math.random() * 2.6, yy = 2.2 + Math.random() * 2.6; pp.set([Math.cos(a) * rr, yy, Math.sin(a) * rr], i * 3); }
+    const pg = new THREE.BufferGeometry(); pg.setAttribute('position', new THREE.BufferAttribute(pp, 3));
+    const pollen = new THREE.Points(pg, new THREE.PointsMaterial({ color: 0xd8b0ff, size: 0.1, transparent: true, opacity: 0.85, depthWrite: false, blending: THREE.AdditiveBlending })); pollen.frustumCulled = false; flower.add(pollen);
+    anim.push({ petals, core, pollen: pg });
+  }
   // motes rising off the garden
   {
     const n = low ? 90 : 220, pos = new Float32Array(n * 3);
@@ -868,7 +898,14 @@ if (MAP === 'voidbloom') {
     const t = (performance.now() - t0) / 1000;
     for (let i = 0; i < anim.length; i++) {
       const a = anim[i];
-      if (a.g) a.g.rotation.z = Math.sin(t * 0.8 + a.ph) * 0.05;
+      if (a.petals) {
+        const k = 0.32 + 0.42 * (0.5 + 0.5 * Math.sin(t * 0.55));
+        for (let j = 0; j < a.petals.length; j++) { const pt = a.petals[j]; pt.piv.rotation.x = -k; pt.pt.rotation.z = Math.sin(t * 0.9 + pt.i) * 0.05; }
+        a.core.rotation.y = t * 0.5; a.core.scale.setScalar(1 + Math.sin(t * 1.6) * 0.06);
+        const pa = a.pollen.attributes.position.array;
+        for (let j = 0; j < pa.length; j += 3) { const ang = t * 0.25 + j; const rr = Math.hypot(pa[j], pa[j + 2]); pa[j] = Math.cos(ang) * rr; pa[j + 2] = Math.sin(ang) * rr; pa[j + 1] += 0.004; if (pa[j + 1] > 5.2) pa[j + 1] = 2.2; }
+        a.pollen.attributes.position.needsUpdate = true;
+      } else if (a.g) a.g.rotation.z = Math.sin(t * 0.8 + a.ph) * 0.05;
       else if (a.base != null) { a.m.position.y = a.base + Math.sin(t * 1.2 + a.ph) * 0.25; a.m.rotation.y = t * a.spin; }
       else if (a.m) { a.m.position.y = a.y + Math.sin(t * 0.4 + a.ph) * 0.9; a.m.rotation.y += a.ry * 0.016; }
       else if (a.p) { const pa = a.p.attributes.position.array; for (let k = 0; k < pa.length; k += 3) { pa[k + 1] += 0.006; if (pa[k + 1] > 16) pa[k + 1] = 0; } a.p.attributes.position.needsUpdate = true; }
