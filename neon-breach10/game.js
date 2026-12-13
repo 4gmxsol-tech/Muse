@@ -5232,6 +5232,7 @@ function hostAccept(c) {
     else if (m.t === 'pulse') { healPulse(+m.x || 0, +m.z || 0, 40); netBroadcastExcept(pid, { t: 'pulse', x: m.x, z: m.z }); }
     else if (m.t === 'vj') { if (m.on) { if (!NET.voice.has(pid) && NET.voice.size >= VOICE_MAX) { netTo(pid, { t: 'vfull' }); return; } NET.voice.add(pid); netTo(pid, { t: 'vl', list: [...NET.voice].filter((x) => x !== pid) }); } else NET.voice.delete(pid); netBroadcastExcept(pid, { t: 'vj', pid, on: m.on ? 1 : 0 }); voicePeer(pid, m.on ? 1 : 0); }
     else if (m.t === 'sig') { const to = +m.to; if (to === 0) voiceSig(pid, m.d); else if (NET.conns.has(to)) netTo(to, { t: 'sig', from: pid, d: m.d }); }
+    else if (m.t === 'pi') { try { c.send({ t: 'po' }); } catch (e) {} }
     else if (m.t === 'fire') { const pl = NET.players.get(pid); if (pl) { avatarFire(pl, m.cur); netBroadcastExcept(pid, { t: 'fire', pid, cur: m.cur }); } }
   });
   // Liveness: a lost phone, a sleeping tab or a dead mobile link never fires 'close', so without
