@@ -370,22 +370,26 @@ renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
 renderer.setSize(innerWidth, innerHeight);
 renderer.shadowMap.enabled = true;
 renderer.shadowMap.type = THREE.PCFSoftShadowMap;
-// How dark an arena is, read off its own floor colour, so the exposure and the bloom strength can be
-// raised for the night arenas (orbit, storm, nexus, station) and left alone for the bright ones
-// (dunes, plains, glacier). One number per arena, no hand-tuned table to fall out of date.
-const DARKF = (() => {
+// Per-arena exposure, read off the arena's own floor colour so every arena gets its own number
+// instead of one flat value: the night arenas (station, orbit, storm, foundry) lift until their
+// floor and wall panels are readable, the bright ones (dunes, plains, glacier) sit at 1.0 so they
+// stop washing out. Anchored on two measured points: a bright sand floor at lum 0.35 wants about
+// 1.05, and Derelict Station at lum 0.17 wants about 1.75 (checked by eye at 1.85 in a still).
+// Arenas already lit by their own strong neon need less of a lift, so they carry an override.
+const EXPOSURE_OVR = { voidbloom: 1.32, neon: 1.5, lava: 1.6, ember: 1.6, horizon: 1.6, citadel: 1.05 };
+const EXPOSURE = (() => {
+  if (EXPOSURE_OVR[MAP]) return EXPOSURE_OVR[MAP];
   const h = String(TH.floorBase || '#333333').replace('#', '');
   const r = parseInt(h.slice(0, 2), 16) / 255, g = parseInt(h.slice(2, 4), 16) / 255, b = parseInt(h.slice(4, 6), 16) / 255;
-  const lum = 0.2126 * r + 0.7152 * g + 0.0722 * b;
-  return Math.max(0.6, Math.min(3, 0.16 / Math.max(0.045, lum)));
+  const lum = Math.max(0.08, 0.2126 * r + 0.7152 * g + 0.0722 * b);
+  return Math.max(1.0, Math.min(1.8, 0.506 / Math.pow(lum, 0.7)));
 })();
-const EXPOSURE = Math.max(1.0, Math.min(1.42, 1.26 * Math.pow(DARKF, 0.3)));
 const BLOOM = { on: false, composer: null, pass: null };
 function ensureBloom() {
   if (BLOOM.composer) return;
   const c = new EffectComposer(renderer);
   c.addPass(new RenderPass(scene, camera));
-  BLOOM.pass = new UnrealBloomPass(new THREE.Vector2(innerWidth, innerHeight), Math.max(0.62, Math.min(0.92, 0.68 * Math.pow(DARKF, 0.25))), 0.55, 0.72);
+  BLOOM.pass = new UnrealBloomPass(new THREE.Vector2(innerWidth, innerHeight), Math.max(0.62, Math.min(0.95, 0.68 * Math.pow(EXPOSURE / 1.26, 0.5))), 0.55, 0.72);
   c.addPass(BLOOM.pass); c.addPass(new OutputPass());
   BLOOM.composer = c;
 }
