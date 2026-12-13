@@ -4808,8 +4808,11 @@ function netTo(pid, m) { const c = NET.conns.get(pid); if (c && c.open) { try { 
 // serialises and uploads the frame once instead of once per player.
 function netBroadcastSnap(s) {
   if (NET.mode !== 'host') return;
-  let relay = null;
-  for (const c of NET.conns.values()) if (c.open) { if (c.relay) { if (!relay) relay = c; } else { try { c.send(s); } catch (e) {} } }
+  let txt = null, relay = null;
+  for (const c of NET.conns.values()) if (c.open) {
+    if (c.relay) { if (!relay) relay = c; }
+    else { if (txt === null) { try { txt = JSON.stringify(s); } catch (e) { return; } } try { c.send(txt); } catch (e) {} }
+  }
   if (relay && relay.pubB) { try { relay.pubB(s); } catch (e) {} }
 }
 function spawnX() { return NET.mode === 'solo' ? 0 : ((NET.pid % 8) - 3.5) * 3; }
@@ -5342,9 +5345,9 @@ function tryPeerJoin(code, cfg, timeoutMs) {
     try { peer = new Peer({ config: cfg }); } catch (e) { return fin(false, 'webrtc unavailable'); }
     peer.on('error', (err) => fin(false, err.type === 'peer-unavailable' ? 'room not found' : String(err.type || 'error')));
     peer.on('open', () => {
-      const c = peer.connect('nbr7-' + code, { reliable: true, serialization: 'json' });
+      const c = peer.connect('nbr7-' + code, { reliable: true, serialization: 'binary' });
       c.on('open', () => { c._peer = peer; c.send({ t: 'hi', name: NET.name, cls: settings.cls, col: colHex(settings.col), tk: NET.token }); });
-      c.on('data', (d) => { if (d && d.t === 'wel' && !done) fin(true, c); clientMsg(d); });
+      c.on('data', (d) => { if (typeof d === 'string') { try { d = JSON.parse(d); } catch (e) { return; } } if (d && d.t === 'wel' && !done) fin(true, c); clientMsg(d); });
       c.on('close', onNetClose); c.on('error', () => fin(false, 'connect failed'));
     });
   });
