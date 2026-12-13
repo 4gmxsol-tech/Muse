@@ -5146,9 +5146,9 @@ async function relayMaintain(url, code, subTopic, onmsg, attempt) {
 async function relayHostStart(code) {
   const onmsg = (m, t, p) => {
     let d; try { d = JSON.parse(p); } catch (e) { return; } if (!d || !d.c || !d.m || typeof d.m !== 'object') return;
-    const cid = String(d.c).slice(0, 12); let rc = RELAY.host.conns.get(cid);
+    const cid = String(d.c).slice(0, 12); let rc = RELAY.host ? RELAY.host.conns.get(cid) : null;
     if (d.m.t === 'ping') { if (rc) { rc.last = performance.now(); rc.broker = m; } m.publish('nb7/' + code + '/c/' + cid, JSON.stringify({ t: 'pong' })); if (!rc) return; return; }
-    if (!rc) { if (d.m.t !== 'hi') return; rc = new RConn((msg) => { const b = (RELAY.host && RELAY.host.live.find((x) => x.ready)) || rc.broker; if (b) b.publish('nb7/' + code + '/c/' + cid, JSON.stringify(msg)); }); rc.pubB = (msg) => { const b = (RELAY.host && RELAY.host.live.find((x) => x.ready)) || rc.broker; if (b) b.publish('nb7/' + code + '/b', JSON.stringify(msg)); }; rc.broker = m; rc.cid = cid; RELAY.host.conns.set(cid, rc); hostAccept(rc); }
+    if (!rc) { if (d.m.t !== 'hi' || !RELAY.host) return; rc = new RConn((msg) => { const b = (RELAY.host && RELAY.host.live.find((x) => x.ready)) || rc.broker; if (b) b.publish('nb7/' + code + '/c/' + cid, JSON.stringify(msg)); }); rc.pubB = (msg) => { const b = (RELAY.host && RELAY.host.live.find((x) => x.ready)) || rc.broker; if (b) b.publish('nb7/' + code + '/b', JSON.stringify(msg)); }; rc.broker = m; rc.cid = cid; RELAY.host.conns.set(cid, rc); hostAccept(rc); }
     rc.last = performance.now(); rc.broker = m;
     if (d.m.t === 'bye') { rc.emit('close'); RELAY.host.conns.delete(cid); return; }
     rc.emit('data', d.m);
