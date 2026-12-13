@@ -4852,6 +4852,7 @@ function netUi() {
 }
 function diagStr() { return NET.diag.slice(-5).join(' | '); }
 setInterval(netUi, 2000);
+setInterval(() => { if (NET.mode === 'host' && NET.started && !state.over && NET.conns.size) { try { netBroadcastSnap(hostSnapshot()); } catch (e) {} } }, 66);
 function voiceUi() {
   const b = $('micBtn'); if (!b) return; b.style.display = NET.mode === 'solo' ? 'none' : 'flex'; $('micMode').style.display = NET.mode === 'solo' || !VC.on ? 'none' : 'flex';
   const live = VC.on && !VC.muted; b.classList.toggle('live', live); b.classList.toggle('muted', VC.on && VC.muted);
@@ -5322,7 +5323,7 @@ function hostSnapshot() {
 }
 function hostTick(dt) {
   if (NET.pvp && NET.started && !state.over && performance.now() > NET.pvp.end) { const L = pvpLeader(); if (L.team != null) pvpEnd(null, L.team); else pvpEnd(L.pid); }
-  { const _ns = performance.now(); if (NET.conns.size && _ns - (NET.snapLast || 0) >= 66) { NET.snapLast = _ns; netBroadcastSnap(hostSnapshot()); } }
+  // Snapshot tick on wall clock, not on the frame loop: the rate a phone sees must not fall when the host's frames do.
   if (state.waveBreak) {
     NET.breakT -= dt; const all = NET.hostReady && [...NET.players.keys()].every((k) => NET.ready.has(k));
     if (NET.breakT <= 0 || all) { state.waveBreak = false; $('shop').style.display = 'none'; if (!state.down) { state.alive = true; state.phase = 'play'; if (!IS_TOUCH && renderer.domElement.requestPointerLock) renderer.domElement.requestPointerLock(); } startWave(); }
