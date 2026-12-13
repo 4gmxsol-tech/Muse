@@ -928,6 +928,61 @@ if (MAP === 'voidbloom') {
   })();
 }
 
+// ---- Depot: the yard's own landmark, a gantry crane working over the north wall ----
+// Nothing here touches the layout: every piece stands outside the perimeter or hangs above the
+// wall line, and none of it is added to colliders, so the map plays exactly as it did.
+if (MAP === 'depot') {
+  const low = settings.quality === 'low';
+  const rig = new THREE.Group(); scene.add(rig);
+  const steel = new THREE.MeshBasicMaterial({ color: 0x6a5a48 });
+  const dark = new THREE.MeshBasicMaterial({ color: 0x241f1a });
+  const put = (w, h, d, x, y, z, mat) => { const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), mat || steel); m.position.set(x, y, z); rig.add(m); return m; };
+  const Z0 = -(R + 7), H = 19;
+  // two lattice legs behind the north wall
+  [-10.5, 10.5].forEach((x) => {
+    [-2.4, 2.4].forEach((dz) => put(0.55, H, 0.55, x, H / 2, Z0 + dz));
+    for (let y = 2.4; y < H - 1; y += 3.2) { put(0.3, 0.3, 5.2, x, y, Z0); put(2.6, 0.24, 0.24, x, y + 1.4, Z0 - 2.4); put(2.6, 0.24, 0.24, x, y + 1.4, Z0 + 2.4); }
+  });
+  // cross girder, then the jib reaching out over the yard
+  put(24, 1.2, 1.5, 0, H, Z0);
+  put(1.5, 1.2, 22, 0, H, Z0 + 11);
+  put(1.3, 1.0, 1.3, 0, H - 1.3, Z0 + 15, dark);                 // trolley
+  // the load: a container on a cable, swinging a little
+  const swing = new THREE.Group(); swing.position.set(0, H - 1.8, Z0 + 15); rig.add(swing);
+  const cable = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.06, 5.6, 5), dark); cable.position.y = -2.8; swing.add(cable);
+  const load = new THREE.Mesh(new THREE.BoxGeometry(2.6, 2.6, 6.2), new THREE.MeshBasicMaterial({ color: 0x7a4022 }));
+  load.position.y = -6.4; swing.add(load);
+  // warning beacons on the girder
+  const beacons = [];
+  [-11, 11].forEach((x) => { const b = new THREE.Mesh(new THREE.SphereGeometry(0.26, 8, 6), new THREE.MeshBasicMaterial({ color: 0xff3a20, fog: false })); b.position.set(x, H + 0.9, Z0); rig.add(b); beacons.push(b); });
+  // work floods on the jib, throwing warm light into the yard
+  const beams = [];
+  [-4.5, 4.5].forEach((x, i) => {
+    const glow = new THREE.Sprite(new THREE.SpriteMaterial({ map: GLOWTEX, color: 0xffc890, transparent: true, opacity: 0.9, blending: THREE.AdditiveBlending, depthWrite: false, fog: false }));
+    glow.scale.set(2.8, 2.8, 1); glow.position.set(x, H - 0.4, Z0 + 18); rig.add(glow);
+    const pool = new THREE.Sprite(new THREE.SpriteMaterial({ map: GLOWTEX, color: 0xffb878, transparent: true, opacity: 0.28, blending: THREE.AdditiveBlending, depthWrite: false, fog: false }));
+    pool.scale.set(13, 13, 1); pool.position.set(x * 1.5, 0.35, Z0 + 30); rig.add(pool);
+    if (!low) {
+      const cone = new THREE.Mesh(new THREE.CylinderGeometry(0.35, 3.4, 19, 12, 1, true), new THREE.MeshBasicMaterial({ color: 0xffb878, transparent: true, opacity: 0.045, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide, fog: false }));
+      cone.position.set(x * 1.15, H - 9.0, Z0 + 21.5); cone.rotation.x = -0.20; rig.add(cone); beams.push(cone);
+    }
+  });
+  // stacked containers beyond the south wall, so the yard reads as part of a bigger site
+  [[-14, 40, 3.2], [12, 44, 2.6], [26, 38, 2.2], [-30, 46, 2.8]].forEach(([x, z, h], i) => {
+    for (let k = 0; k < 2 + (i % 2); k++) put(7, 2.6, 2.6, x, h + k * 2.7, z, new THREE.MeshBasicMaterial({ color: [0x2e475a, 0x5e2f22, 0x3a3a42][(i + k) % 3] }));
+  });
+  const t0 = performance.now();
+  (function tick() {
+    const t = (performance.now() - t0) / 1000;
+    swing.rotation.z = Math.sin(t * 0.55) * 0.05;
+    swing.rotation.x = Math.cos(t * 0.4) * 0.03;
+    const blink = 0.35 + 0.65 * Math.max(0, Math.sin(t * 2.2));
+    for (let i = 0; i < beacons.length; i++) beacons[i].material.opacity = blink;
+    for (let i = 0; i < beams.length; i++) beams[i].material.opacity = 0.04 + 0.012 * Math.sin(t * 1.3 + i);
+    requestAnimationFrame(tick);
+  })();
+}
+
 // sandbag lines
 function sandbags(x, z, n, rot) {
   for (let i = 0; i < n; i++) for (let r = 0; r < 2; r++) {
