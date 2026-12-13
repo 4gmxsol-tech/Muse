@@ -928,6 +928,76 @@ if (MAP === 'voidbloom') {
   })();
 }
 
+// ---- Dust Bowl: the buried colossus, and the fire on its crown that lights the sand ----
+// Every piece stands outside the north-west wall and none of it is added to colliders, so the
+// map plays exactly as it did: same ground, same cover, same spawns.
+if (MAP === 'dunes') {
+  const low = settings.quality === 'low';
+  const mon = new THREE.Group(); scene.add(mon);
+  const stone = new THREE.MeshBasicMaterial({ color: 0x6b4f2e });
+  const stoneDk = new THREE.MeshBasicMaterial({ color: 0x46341d });
+  const put = (w, h, d, x, y, z, mat) => { const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), mat || stone); m.position.set(x, y, z); mon.add(m); return m; };
+  const X0 = -15, Z0 = -(R + 6);
+  // skull: jaw block half-buried in the sand, then the upper skull and the headdress
+  put(13.0, 6.0, 10.0, X0, 4.0, Z0);
+  put(12.0, 5.2, 9.4, X0, 9.6, Z0 - 0.4);
+  put(14.6, 2.2, 11.4, X0, 13.2, Z0, stoneDk);
+  put(15.6, 1.4, 12.4, X0, 15.0, Z0, stone);
+  put(3.2, 2.6, 2.2, X0, 8.6, Z0 + 5.2, stoneDk);
+  [-3.4, 3.4].forEach((dx) => put(3.0, 1.4, 1.2, X0 + dx, 10.6, Z0 + 5.0, stoneDk));
+  [-3.2, 3.2].forEach((dx) => put(3.4, 2.4, 0.6, X0 + dx, 9.0, Z0 + 4.8, new THREE.MeshBasicMaterial({ color: 0x1a1410 })));
+  [-7.2, 7.2].forEach((dx) => put(2.2, 4.4, 4.0, X0 + dx, 8.0, Z0, stoneDk));
+  // a broken forearm rising out of the sand to the east of the head
+  put(3.2, 11.0, 3.2, X0 - 13, 5.5, Z0 + 4, stoneDk);
+  put(2.8, 5.4, 2.8, X0 - 13, 12.8, Z0 + 5.6, stone);
+  // brazier on the crown, with the fire that lights this arena
+  const bowl = new THREE.Mesh(new THREE.CylinderGeometry(2.6, 1.7, 1.3, 12), stoneDk); bowl.position.set(X0, 16.2, Z0); mon.add(bowl);
+  const flame = new THREE.Mesh(new THREE.ConeGeometry(1.3, 3.4, 10, 1, true), new THREE.MeshBasicMaterial({ color: 0xffa63a, transparent: true, opacity: 0.55, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide, fog: false }));
+  flame.position.set(X0, 18.9, Z0); mon.add(flame);
+  const core = new THREE.Sprite(new THREE.SpriteMaterial({ map: GLOWTEX, color: 0xffe0a0, transparent: true, opacity: 0.95, depthWrite: false, fog: false }));
+  core.scale.set(4.6, 6.4, 1); core.position.set(X0, 18.7, Z0); mon.add(core);
+  const halo = new THREE.Sprite(new THREE.SpriteMaterial({ map: GLOWTEX, color: 0xffb040, transparent: true, opacity: 0.95, blending: THREE.AdditiveBlending, depthWrite: false, fog: false }));
+  halo.scale.set(12, 12, 1); halo.position.set(X0, 18.4, Z0); mon.add(halo);
+  const wash = new THREE.Sprite(new THREE.SpriteMaterial({ map: GLOWTEX, color: 0xff9a40, transparent: true, opacity: 0.10, blending: THREE.AdditiveBlending, depthWrite: false, fog: false }));
+  wash.scale.set(26, 26, 1); wash.position.set(X0, 17.5, Z0 + 2); mon.add(wash);
+  const pool = new THREE.Sprite(new THREE.SpriteMaterial({ map: GLOWTEX, color: 0xffc070, transparent: true, opacity: 0.26, blending: THREE.AdditiveBlending, depthWrite: false, fog: false }));
+  pool.scale.set(16, 16, 1); pool.position.set(X0 + 2, 0.4, Z0 + 18); mon.add(pool);
+  // a dark smoke plume, so the fire reads against a bright desert sky
+  const smoke = [];
+  for (let i = 0; i < (low ? 5 : 9); i++) {
+    const sm = new THREE.Sprite(new THREE.SpriteMaterial({ map: GLOWTEX, color: 0x2e2620, transparent: true, opacity: 0.42, depthWrite: false, fog: false }));
+    sm.scale.set(6, 6, 1); sm.position.set(X0, 19, Z0); mon.add(sm); smoke.push(sm);
+  }
+  // embers lifting off the fire
+  const embers = [];
+  for (let i = 0; i < (low ? 5 : 10); i++) {
+    const e = new THREE.Sprite(new THREE.SpriteMaterial({ map: GLOWTEX, color: 0xffb050, transparent: true, opacity: 0.7, blending: THREE.AdditiveBlending, depthWrite: false, fog: false }));
+    e.scale.set(0.7, 0.7, 1); e.position.set(X0, 18, Z0); mon.add(e); embers.push(e);
+  }
+  const t0 = performance.now();
+  (function tick() {
+    const t = (performance.now() - t0) / 1000;
+    flame.scale.y = 1 + 0.12 * Math.sin(t * 6.1) + 0.06 * Math.sin(t * 11.3);
+    flame.scale.x = flame.scale.z = 1 + 0.08 * Math.sin(t * 7.7);
+    halo.material.opacity = 0.85 + 0.12 * Math.sin(t * 5.3);
+    core.material.opacity = 0.9 + 0.08 * Math.sin(t * 8.3);
+    core.scale.y = 6.2 + 0.7 * Math.sin(t * 6.7);
+    wash.material.opacity = 0.09 + 0.02 * Math.sin(t * 3.1);
+    for (let i = 0; i < smoke.length; i++) {
+      const q = (t * 0.13 + i / smoke.length) % 1;
+      smoke[i].position.set(X0 + 2.4 + q * 9 + Math.sin(t * 0.6 + i) * 1.6, 19.5 + q * 26, Z0 + Math.cos(t * 0.5 + i) * 2.0);
+      smoke[i].material.opacity = 0.40 * Math.sin(q * Math.PI);
+      const sc = 5 + q * 13; smoke[i].scale.set(sc, sc, 1);
+    }
+    for (let i = 0; i < embers.length; i++) {
+      const p = (t * (0.35 + i * 0.03) + i * 0.37) % 1;
+      embers[i].position.set(X0 + Math.sin(t * 1.7 + i) * (1.4 + p * 3.4), 18.0 + p * 11, Z0 + Math.cos(t * 1.3 + i) * (1.2 + p * 2.8));
+      embers[i].material.opacity = 0.75 * (1 - p);
+    }
+    requestAnimationFrame(tick);
+  })();
+}
+
 // ---- Depot: the yard's own landmark, a gantry crane working over the north wall ----
 // Nothing here touches the layout: every piece stands outside the perimeter or hangs above the
 // wall line, and none of it is added to colliders, so the map plays exactly as it did.
