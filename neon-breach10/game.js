@@ -928,6 +928,52 @@ if (MAP === 'voidbloom') {
   })();
 }
 
+// ---- Foundry: the blast furnace and its molten pour, the hall's own light ----
+// All of it stands outside the north wall and none of it is added to colliders, so the map
+// plays exactly as it did.
+if (MAP === 'foundry') {
+  const low = settings.quality === 'low';
+  const fg = new THREE.Group(); scene.add(fg);
+  const iron = new THREE.MeshBasicMaterial({ color: 0x17120f });
+  const ironLt = new THREE.MeshBasicMaterial({ color: 0x2b211b });
+  const put = (w, h, d, x, y, z, mat) => { const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), mat || iron); m.position.set(x, y, z); fg.add(m); return m; };
+  const X0 = -2, Z0 = -(R + 4);
+  for (let i = 0; i < 8; i++) {
+    const w = 10.5 - i * 0.62;
+    put(w, 3.6, w, X0, 3.6 + i * 3.6, Z0, i % 2 ? iron : ironLt);
+  }
+  put(19, 9, 14, X0 - 1, 4.5, Z0 + 4, ironLt);
+  put(12, 4, 10, X0 + 11, 2, Z0 + 5, iron);
+  const pour = new THREE.Mesh(new THREE.CylinderGeometry(0.42, 0.62, 11, 8, 1, true), new THREE.MeshBasicMaterial({ color: 0xff8a2a, transparent: true, opacity: 0.9, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide, fog: false }));
+  pour.position.set(X0 + 3.2, 15.0, Z0 + 6.6); pour.rotation.z = 0.06; fg.add(pour);
+  const ladle = new THREE.Mesh(new THREE.CylinderGeometry(2.6, 2.0, 2.4, 12), new THREE.MeshBasicMaterial({ color: 0xff7a20, fog: false }));
+  ladle.position.set(X0 + 4.2, 8.0, Z0 + 7.0); fg.add(ladle);
+  const mouth = new THREE.Sprite(new THREE.SpriteMaterial({ map: GLOWTEX, color: 0xffd08a, transparent: true, opacity: 0.95, depthWrite: false, fog: false }));
+  mouth.scale.set(8, 8, 1); mouth.position.set(X0 + 3.2, 20.6, Z0 + 1.6); fg.add(mouth);
+  const halo = new THREE.Sprite(new THREE.SpriteMaterial({ map: GLOWTEX, color: 0xff7a28, transparent: true, opacity: 0.5, blending: THREE.AdditiveBlending, depthWrite: false, fog: false }));
+  halo.scale.set(26, 26, 1); halo.position.set(X0 + 3, 18, Z0 + 4); fg.add(halo);
+  const pool = new THREE.Sprite(new THREE.SpriteMaterial({ map: GLOWTEX, color: 0xff6a20, transparent: true, opacity: 0.3, blending: THREE.AdditiveBlending, depthWrite: false, fog: false }));
+  pool.scale.set(26, 26, 1); pool.position.set(X0 + 3, 0.4, Z0 + 18); fg.add(pool);
+  const embers = [];
+  for (let i = 0; i < (low ? 6 : 12); i++) {
+    const e = new THREE.Sprite(new THREE.SpriteMaterial({ map: GLOWTEX, color: 0xffa040, transparent: true, opacity: 0.8, blending: THREE.AdditiveBlending, depthWrite: false, fog: false }));
+    e.scale.set(0.7, 0.7, 1); e.position.set(X0, 18, Z0); fg.add(e); embers.push(e);
+  }
+  const t0 = performance.now();
+  (function tick() {
+    const t = (performance.now() - t0) / 1000;
+    mouth.material.opacity = 0.88 + 0.10 * Math.sin(t * 4.1);
+    halo.material.opacity = 0.46 + 0.06 * Math.sin(t * 2.3);
+    pour.scale.x = pour.scale.z = 1 + 0.10 * Math.sin(t * 9.0);
+    for (let i = 0; i < embers.length; i++) {
+      const q = (t * (0.30 + i * 0.025) + i * 0.41) % 1;
+      embers[i].position.set(X0 + 3.2 + Math.sin(t * 1.9 + i) * (1.2 + q * 3.6), 21.6 + q * 13, Z0 + 3 + Math.cos(t * 1.4 + i) * (1.2 + q * 2.4));
+      embers[i].material.opacity = 0.8 * (1 - q);
+    }
+    requestAnimationFrame(tick);
+  })();
+}
+
 // ---- Dust Bowl: the buried colossus, and the fire on its crown that lights the sand ----
 // Every piece stands outside the north-west wall and none of it is added to colliders, so the
 // map plays exactly as it did: same ground, same cover, same spawns.
