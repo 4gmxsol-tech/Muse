@@ -370,17 +370,27 @@ renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
 renderer.setSize(innerWidth, innerHeight);
 renderer.shadowMap.enabled = true;
 renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+// How dark an arena is, read off its own floor colour, so the exposure and the bloom strength can be
+// raised for the night arenas (orbit, storm, nexus, station) and left alone for the bright ones
+// (dunes, plains, glacier). One number per arena, no hand-tuned table to fall out of date.
+const DARKF = (() => {
+  const h = String(TH.floorBase || '#333333').replace('#', '');
+  const r = parseInt(h.slice(0, 2), 16) / 255, g = parseInt(h.slice(2, 4), 16) / 255, b = parseInt(h.slice(4, 6), 16) / 255;
+  const lum = 0.2126 * r + 0.7152 * g + 0.0722 * b;
+  return Math.max(0.6, Math.min(3, 0.16 / Math.max(0.045, lum)));
+})();
+const EXPOSURE = Math.max(1.0, Math.min(1.42, 1.26 * Math.pow(DARKF, 0.3)));
 const BLOOM = { on: false, composer: null, pass: null };
 function ensureBloom() {
   if (BLOOM.composer) return;
   const c = new EffectComposer(renderer);
   c.addPass(new RenderPass(scene, camera));
-  BLOOM.pass = new UnrealBloomPass(new THREE.Vector2(innerWidth, innerHeight), 0.68, 0.55, 0.72);
+  BLOOM.pass = new UnrealBloomPass(new THREE.Vector2(innerWidth, innerHeight), Math.max(0.62, Math.min(0.92, 0.68 * Math.pow(DARKF, 0.25))), 0.55, 0.72);
   c.addPass(BLOOM.pass); c.addPass(new OutputPass());
   BLOOM.composer = c;
 }
 renderer.toneMapping = THREE.ACESFilmicToneMapping;
-renderer.toneMappingExposure = 1.26;
+renderer.toneMappingExposure = EXPOSURE;
 document.body.prepend(renderer.domElement);
 
 const scene = new THREE.Scene();
