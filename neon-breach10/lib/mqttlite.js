@@ -4,14 +4,14 @@ function varlen(n) { const o = []; do { let b = n % 128; n = Math.floor(n / 128)
 function str(s) { const b = enc.encode(s); return [b.length >> 8, b.length & 255, ...b]; }
 function pkt(first, body) { return new Uint8Array([first, ...varlen(body.length), ...body]); }
 export class Mqtt {
-  constructor(url, cid) { this.url = url; this.cid = cid; this.ws = null; this.ready = false; this.onmsg = null; this.onclose = null; this.buf = new Uint8Array(0); this.ping = null; this.pid = 1; }
+  constructor(url, cid, user, pass) { this.url = url; this.cid = cid; this.user = user || ''; this.pass = pass || ''; this.primary = false; this.ws = null; this.ready = false; this.onmsg = null; this.onclose = null; this.buf = new Uint8Array(0); this.ping = null; this.pid = 1; }
   connect(timeoutMs = 6000) {
     return new Promise((res, rej) => {
       let settled = false; const fail = (e) => { if (settled) return; settled = true; try { this.ws.close(); } catch (x) {} rej(e); };
       const t = setTimeout(() => fail(new Error('timeout')), timeoutMs);
       try { this.ws = new WebSocket(this.url, 'mqtt'); } catch (e) { clearTimeout(t); return rej(e); }
       this.ws.binaryType = 'arraybuffer';
-      this.ws.onopen = () => { this.ws.send(pkt(0x10, [...str('MQTT'), 4, 2, 0, 30, ...str(this.cid)])); };
+      this.ws.onopen = () => { const f = 2 | (this.user ? 0x80 : 0) | (this.pass ? 0x40 : 0); const body = [...str('MQTT'), 4, f, 0, 30, ...str(this.cid)]; if (this.user) body.push(...str(this.user)); if (this.pass) body.push(...str(this.pass)); this.ws.send(pkt(0x10, body)); };
       this.ws.onerror = () => fail(new Error('ws error'));
       this.ws.onclose = () => { clearInterval(this.ping); const was = this.ready; this.ready = false; if (!settled) fail(new Error('closed')); else if (was && this.onclose) this.onclose(); };
       this.ws.onmessage = (ev) => {

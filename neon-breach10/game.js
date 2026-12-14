@@ -4831,7 +4831,7 @@ function netBroadcastSnap(s) {
   if (!anyRelay || !RELAY.host) return;
   if (txt === null) { try { txt = JSON.stringify(s); } catch (e) { return; } }
   const topic = 'nb7/' + RELAY.host.code + '/b';
-  for (const m of RELAY.host.live) if (m.ready) { try { m.publish(topic, txt); } catch (e) {} }
+  for (const m of relayPubTargets(RELAY.host.live)) { try { m.publish(topic, txt); } catch (e) {} }
 }
 function spawnX() { return NET.mode === 'solo' ? 0 : ((NET.pid % 8) - 3.5) * 3; }
 function spawnZ(pid) { return (TH.spawnZ || 22) - Math.floor(pid / 8) * 3; }
@@ -5160,18 +5160,31 @@ function renderCosmetics() {
 })();
 // ---------- host ----------
 // ---------- relay fallback (public MQTT brokers over WSS) ----------
-const BROKERS = ['wss://broker.emqx.io:8084/mqtt', 'wss://test.mosquitto.org:8081/', 'wss://broker.hivemq.com:8884/mqtt'];
+// Our own relay first (EMQX Cloud Serverless, free monthly quota), then the free public brokers as
+// fallback for when it is suspended, rate limited or unreachable. The username and password are in
+// this file on purpose: the page is public, and a broker credential a player can read only lets them
+// publish to a room topic. Rotate it in the EMQX console if it is ever abused.
+const BROKERS = [
+  { u: 'wss://pa5e1acf.aka.eu-central-1.emqxsl.com:8084/mqtt', usr: 'neonbreach', pw: 'kFtwCLfiilrnzxjU1E7QV0CEg_xacwus', primary: 1 },
+  { u: 'wss://broker.emqx.io:8084/mqtt' },
+  { u: 'wss://test.mosquitto.org:8081/' },
+  { u: 'wss://broker.hivemq.com:8884/mqtt' },
+];
+const mqttFor = (u, cid) => { const b = BROKERS.find((x) => x.u === u) || {}; const m = new Mqtt(u, cid, b.usr, b.pw); m.primary = !!b.primary; return m; };
+// With our own relay up, one publish is enough; the public brokers only get mirrored copies when it
+// is not, which is also what keeps our monthly traffic quota from being spent three times over.
+function relayPubTargets(live) { const l = (live || []).filter((m) => m.ready); const p = l.filter((m) => m.primary); return p.length ? p : l; }
 class RConn { constructor(send) { this.open = true; this.h = {}; this._send = send; this.relay = true; } on(e, f) { this.h[e] = f; } emit(e, a) { if (this.h[e]) this.h[e](a); } send(m) { this._send(m); } close() { this.open = false; try { this._send({ t: 'bye' }); } catch (x) {} } }
 const RELAY = { host: null, relayOk: false };
 async function relayConnectAll(code, cid, subTopic, onmsg) {
   const subs = Array.isArray(subTopic) ? subTopic : [subTopic];
-  const live = []; await Promise.all(BROKERS.map(async (u) => { try { const m = new Mqtt(u, cid + Math.random().toString(36).slice(2, 6)); await m.connect(7000); for (const sb of subs) m.subscribe(sb); m.onmsg = (t, p) => onmsg(m, t, p); live.push(m); } catch (e) {} }));
+  const live = []; await Promise.all(BROKERS.map(async (b) => { try { const m = mqttFor(b.u, cid + Math.random().toString(36).slice(2, 6)); await m.connect(7000); for (const sb of subs) m.subscribe(sb); m.onmsg = (t, p) => onmsg(m, t, p); live.push(m); } catch (e) {} }));
   return live;
 }
 async function relayMaintain(url, code, subTopic, onmsg, attempt) {
   setTimeout(async () => {
     if (!RELAY.host || RELAY.host.code !== code) return;
-    try { const m = new Mqtt(url, 'nbh' + Math.random().toString(36).slice(2, 6)); await m.connect(7000); m.subscribe(subTopic); m.onmsg = (t, p) => onmsg(m, t, p); m.onclose = () => { const i = RELAY.host.live.indexOf(m); if (i >= 0) RELAY.host.live.splice(i, 1); relayMaintain(url, code, subTopic, onmsg, 0); }; RELAY.host.live.push(m); relayUiShow(); netUi(); } catch (e) { relayMaintain(url, code, subTopic, onmsg, (attempt || 0) + 1); }
+    try { const m = mqttFor(url, 'nbh' + Math.random().toString(36).slice(2, 6)); await m.connect(7000); m.subscribe(subTopic); m.onmsg = (t, p) => onmsg(m, t, p); m.onclose = () => { const i = RELAY.host.live.indexOf(m); if (i >= 0) RELAY.host.live.splice(i, 1); relayMaintain(url, code, subTopic, onmsg, 0); }; RELAY.host.live.push(m); relayUiShow(); netUi(); } catch (e) { relayMaintain(url, code, subTopic, onmsg, (attempt || 0) + 1); }
   }, Math.min(20000, 3000 * ((attempt || 0) + 1)));
 }
 async function relayHostStart(code) {
@@ -5386,7 +5399,7 @@ function tryRelayJoin(code, timeoutMs, abort) {
     let got = false, mq = null, done = false, last = performance.now();
     // Every packet goes out on every relay server we are connected to: one public broker drops
     // enough packets to stall a player. The host treats repeats as repeats (same cid, same pid).
-    const c = new RConn((m) => { const txt = JSON.stringify({ c: cid, m }); for (const o of live) if (o.ready) { try { o.publish('nb7/' + code + '/h', txt); } catch (e) {} } });
+    const c = new RConn((m) => { const txt = JSON.stringify({ c: cid, m }); for (const o of relayPubTargets(live)) { try { o.publish('nb7/' + code + '/h', txt); } catch (e) {} } });
     c.on('close', onNetClose);
     const fin = (v) => { if (done) return; done = true; clearTimeout(to); clearInterval(hiv); if (!v) { c.open = false; try { for (const o of live) o.close(); } catch (e) {} } resolve(v); };
     const live = await relayConnectAll(code, 'nbc', ['nb7/' + code + '/c/' + cid, 'nb7/' + code + '/b'], (m, t, p) => { let d; try { d = JSON.parse(p); } catch (e) { return; } last = performance.now(); if (d.t === 'pong') { if (got) { const rtt = performance.now() - _pingT; NET.rtt = Math.round(rtt); if (NET.started) nbReconShow(rtt > 2000, rtt > 2000 ? 'Weak connection - the game may lag' : undefined); } return; } if (c.open) { if (d.t === 'wel') { got = true; if (abort && abort.aborted) { fin(null); return; } fin(c); } clientMsg(d); } });
