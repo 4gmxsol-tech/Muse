@@ -23,3 +23,18 @@ WebSocket send counts, large JSON.stringify time and inbound handler time.
 Caveat: this sandbox has one CPU core shared with Chrome, the broker and the clients, so its
 frame rate is not a phone's. Snapshot rate, snapshot size, host uplink and RTT are the
 numbers that transfer.
+
+## loadtest-any.mjs (v12e235)
+
+Same harness as loadtest-live.mjs, with two additions:
+
+    node loadtest-any.mjs --local 1 --root /tmp/Muse/neon-breach10 --clients 10 --seconds 12 --wave 8 --tag after
+
+`--local 1` serves `--root` on 127.0.0.1:8099 and drives that build against the real public
+brokers, so a change can be measured before it is deployed. Without `--local` it drives the live
+page. It also reports `uniqPerClientMed`: unique snapshots per client per second after dropping
+repeats by the `sq` sequence number, which is the number that matters once the host publishes each
+snapshot on more than one relay server.
+
+Measured on v12e235, ten clients, public brokers, wave 8, 39 enemies: 4 unique snapshots per
+client per second before, 15-16 after. Join failures on the free brokers did not move (6-7 of 10).
