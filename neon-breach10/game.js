@@ -4817,16 +4817,21 @@ window.__rdyReset = () => { for (const k of Object.keys(RDY)) delete RDY[k]; if 
 function netSend(m) { if (NET.hostConn && NET.hostConn.open) { try { NET.hostConn.send(m); } catch (e) {} } }
 function netBroadcast(m) { if (NET.mode !== 'host') return; for (const c of NET.conns.values()) if (c.open) { try { c.send(m); } catch (e) {} } }
 function netTo(pid, m) { const c = NET.conns.get(pid); if (c && c.open) { try { c.send(m); } catch (e) {} } }
-// One snapshot, one publish: relay clients all listen on the room broadcast topic, so the host
-// serialises and uploads the frame once instead of once per player.
+// One snapshot, one serialisation per tick. It goes out on every relay server the host is
+// connected to, because one free public broker drops a large share of publishes: each phone takes
+// the first copy that arrives and drops the rest by the sequence number stamped on the frame.
 function netBroadcastSnap(s) {
   if (NET.mode !== 'host') return;
-  let txt = null, relay = null;
+  s.sq = (NET.sq = (NET.sq || 0) + 1);
+  let txt = null, anyRelay = false;
   for (const c of NET.conns.values()) if (c.open) {
-    if (c.relay) { if (!relay) relay = c; }
+    if (c.relay) anyRelay = true;
     else { if (txt === null) { try { txt = JSON.stringify(s); } catch (e) { return; } } try { c.send(txt); } catch (e) {} }
   }
-  if (relay && relay.pubB) { try { relay.pubB(s); } catch (e) {} }
+  if (!anyRelay || !RELAY.host) return;
+  if (txt === null) { try { txt = JSON.stringify(s); } catch (e) { return; } }
+  const topic = 'nb7/' + RELAY.host.code + '/b';
+  for (const m of RELAY.host.live) if (m.ready) { try { m.publish(topic, txt); } catch (e) {} }
 }
 function spawnX() { return NET.mode === 'solo' ? 0 : ((NET.pid % 8) - 3.5) * 3; }
 function spawnZ(pid) { return (TH.spawnZ || 22) - Math.floor(pid / 8) * 3; }
@@ -4837,13 +4842,21 @@ function roomBase() { const o = location, pub = /^https?:$/.test(o.protocol) && 
 function genCode() { const A = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789'; let s = ''; for (let i = 0; i < 5; i++) s += A[Math.floor(Math.random() * A.length)]; return s; }
 function myName() { const n = ($('nick').value || '').trim().slice(0, 12) || 'Player'; try { localStorage.setItem('nb5name', n); } catch (e) {} return n; }
 function refreshLobby() {
-  const nm = (p) => p.name + (p.gone ? ' (reconnecting)' : '');
+  const via = (pid) => { const c = NET.conns.get(pid); return c ? (c.relay ? 'relay' : 'direct') : '?'; };
+  const nm = (p) => p.name + (p.gone ? ' (reconnecting)' : '') + (NET.mode === 'host' ? ' [' + via(p.pid) + ']' : '');
   const names = [NET.name + ' (host)'].concat([...NET.players.values()].map(nm));
   if (NET.mode === 'client') { names.length = 0; names.push(...[...NET.players.values()].sort((a, b) => a.pid - b.pid).map((p) => nm(p) + (p.pid === 0 ? ' (host)' : ''))); names.push(NET.name + ' (you)'); }
   $('plist').innerHTML = 'Players (' + names.length + '/' + MAXP + '): ' + names.map((n) => '<b>' + n.replace(/[<>&]/g, '') + '</b>').join(', ');
-  if (NET.mode === 'host') $('play').textContent = 'START CO-OP GAME (' + names.length + ' player' + (names.length > 1 ? 's' : '') + ')';
+  if (NET.mode === 'host') {
+    const srv = RELAY.host ? RELAY.host.live.filter((m) => m.ready).length : 0;
+    const nRel = [...NET.conns.values()].filter((c) => c.relay).length;
+    let line = '<div style="margin-top:5px;opacity:.85">Internet relay: ' + srv + ' server' + (srv === 1 ? '' : 's') + ' connected, ' + nRel + ' player' + (nRel === 1 ? '' : 's') + ' on it.</div>';
+    if (!srv) line += '<div style="color:#ff9a8a;margin-top:3px">No relay server is connected, so players who cannot connect directly will not get in. Press Retry internet relay below.</div>';
+    $('plist').innerHTML += line;
+    $('play').textContent = 'START CO-OP GAME (' + names.length + ' player' + (names.length > 1 ? 's' : '') + ')';
+  }
 }
-function lobbyShow() { $('mp').open = true; $('lobby').style.display = 'block'; $('roomCode').textContent = NET.room; const link = roomBase() + '?room=' + NET.room + '&map=' + MAP; $('roomLink').value = link; $('mpBtns').style.display = 'none'; $('mapRow').style.display = 'none'; $('diffRow').style.display = NET.mode === 'host' ? 'block' : 'none'; refreshLobby(); }
+function lobbyShow() { $('mp').open = true; $('lobby').style.display = 'block'; $('roomCode').textContent = NET.room; const link = roomBase() + '?room=' + NET.room + '&map=' + MAP; $('roomLink').value = link; drawQr($('roomQr'), link); $('mpBtns').style.display = 'none'; $('mapRow').style.display = 'none'; $('diffRow').style.display = NET.mode === 'host' ? 'block' : 'none'; refreshLobby(); }
 
 // =====================================================================
 // VOICE CHAT (WebRTC audio mesh between humans; signalling goes through the game channel)
@@ -4863,11 +4876,13 @@ function buffChip() { const el = $('buffChip'); if (!el) return; const a = []; i
 function netChip(t, warn) { const el = $('netChip'); if (!el) return; el.style.display = t ? 'block' : 'none'; el.textContent = t; el.classList.toggle('warn', !!warn); }
 function netUi() {
   if (NET.mode === 'host') netChip('CO-OP HOST - direct ' + relayUi.direct + ' | relay ' + relayUi.relay, relayUi.direct !== 'ok' && relayUi.relay.indexOf('ok') !== 0);
-  else if (NET.mode === 'client') netChip(NET.reconn > 0 ? 'CO-OP: connection lost, auto-reconnecting (try ' + NET.reconn + ')...' : 'CO-OP: ' + (NET.via || 'connecting'), NET.reconn > 0);
+  else if (NET.mode === 'client') netChip(NET.reconn > 0 ? 'CO-OP: connection lost, auto-reconnecting (try ' + NET.reconn + ')...' : 'CO-OP: ' + (NET.via || 'connecting') + (NET.snapRate ? ' | ' + NET.snapRate + ' per second' : '') + (NET.rtt ? ' | ' + NET.rtt + ' ms' : ''), NET.reconn > 0);
   else netChip(NET.joining ? 'CO-OP: connecting...' : '', false);
 }
 function diagStr() { return NET.diag.slice(-5).join(' | '); }
 setInterval(netUi, 2000);
+setInterval(() => { try { if (NET.mode === 'host' && NET.room && $('lobby') && $('lobby').style.display !== 'none') refreshLobby(); } catch (e) {} }, 2000);
+setInterval(() => { if (NET.mode === 'client') { NET.snapRate = NET.snapN || 0; NET.snapN = 0; } }, 1000);
 setInterval(() => { if (NET.mode === 'host' && NET.started && !state.over && NET.conns.size) { try { netBroadcastSnap(hostSnapshot()); } catch (e) {} } }, 66);
 function voiceUi() {
   const b = $('micBtn'); if (!b) return; b.style.display = NET.mode === 'solo' ? 'none' : 'flex'; $('micMode').style.display = NET.mode === 'solo' || !VC.on ? 'none' : 'flex';
@@ -5369,10 +5384,12 @@ function tryRelayJoin(code, timeoutMs, abort) {
   return new Promise(async (resolve) => {
     const cid = 'c' + Math.random().toString(36).slice(2, 9);
     let got = false, mq = null, done = false, last = performance.now();
-    const c = new RConn((m) => { if (mq) mq.publish('nb7/' + code + '/h', JSON.stringify({ c: cid, m })); });
+    // Every packet goes out on every relay server we are connected to: one public broker drops
+    // enough packets to stall a player. The host treats repeats as repeats (same cid, same pid).
+    const c = new RConn((m) => { const txt = JSON.stringify({ c: cid, m }); for (const o of live) if (o.ready) { try { o.publish('nb7/' + code + '/h', txt); } catch (e) {} } });
     c.on('close', onNetClose);
     const fin = (v) => { if (done) return; done = true; clearTimeout(to); clearInterval(hiv); if (!v) { c.open = false; try { for (const o of live) o.close(); } catch (e) {} } resolve(v); };
-    const live = await relayConnectAll(code, 'nbc', ['nb7/' + code + '/c/' + cid, 'nb7/' + code + '/b'], (m, t, p) => { let d; try { d = JSON.parse(p); } catch (e) { return; } last = performance.now(); if (d.t === 'pong') { if (got && NET.started) { const rtt = performance.now() - _pingT; nbReconShow(rtt > 2000, rtt > 2000 ? 'Weak connection - the game may lag' : undefined); } return; } if (c.open) { if (d.t === 'wel') { got = true; if (abort && abort.aborted) { fin(null); return; } fin(c); } clientMsg(d); } });
+    const live = await relayConnectAll(code, 'nbc', ['nb7/' + code + '/c/' + cid, 'nb7/' + code + '/b'], (m, t, p) => { let d; try { d = JSON.parse(p); } catch (e) { return; } last = performance.now(); if (d.t === 'pong') { if (got) { const rtt = performance.now() - _pingT; NET.rtt = Math.round(rtt); if (NET.started) nbReconShow(rtt > 2000, rtt > 2000 ? 'Weak connection - the game may lag' : undefined); } return; } if (c.open) { if (d.t === 'wel') { got = true; if (abort && abort.aborted) { fin(null); return; } fin(c); } clientMsg(d); } });
     if (done) return;
     if (!live.length) return fin(null);
     mq = live[0];
@@ -5461,6 +5478,18 @@ const lanSlim = (sdp) => { const L = sdp.split('\r\n'), isC = (l) => l.indexOf('
 const lanPack = (kind, sdp) => 'NB1~' + kind + '~' + MAP + '~' + btoa(lanSlim(sdp));
 const lanUnpack = (txt) => { const p = String(txt || '').trim().split('~'); if (p.length !== 4 || p[0] !== 'NB1') return null; try { return { kind: p[1], map: p[2], sdp: atob(p[3]) }; } catch (e) { return null; } };
 const lanLoad = (src) => new Promise((res, rej) => { const el = document.createElement('script'); el.src = src; el.onload = res; el.onerror = rej; document.head.appendChild(el); });
+async function drawQr(cv, text) {
+  if (!cv || !text) return;
+  try {
+    if (!window.qrcode) await lanLoad('lib/qrgen.js');
+    const q = window.qrcode(0, 'M'); q.addData(text); q.make();
+    const n = q.getModuleCount(), px = Math.max(2, Math.floor(280 / (n + 8))), sz = (n + 8) * px;
+    cv.width = cv.height = sz; const x = cv.getContext('2d');
+    x.fillStyle = '#fff'; x.fillRect(0, 0, sz, sz); x.fillStyle = '#000';
+    for (let r = 0; r < n; r++) for (let c = 0; c < n; c++) if (q.isDark(r, c)) x.fillRect((c + 4) * px, (r + 4) * px, px, px);
+    cv.style.display = 'block'; cv.style.width = cv.style.height = '180px'; cv.style.imageRendering = 'pixelated';
+  } catch (e) { cv.style.display = 'none'; }
+}
 async function lanShowQr() {
   const cv = $('lanQr'), v = $('lanOut').value; if (!cv) return;
   if (!v) { cv.style.display = 'none'; return; }
@@ -5529,6 +5558,7 @@ async function lanHostConnect(txt) {
   } }
 function mkPlayer(pid, name) { let p = NET.players.get(pid); if (!p) { p = { pid, name: name || 'Player', pos: new THREE.Vector3(0, 1.7, TH.spawnZ || 22), yaw: 0, pitch: 0, hp: 100, alive: true, mv: 0, cur: 'rifle', av: null }; NET.players.set(pid, p); } if (name) p.name = name; return p; }
 function clientMsg(m) {
+  if (m.t === 'wel' || m.t === 'start') NET.sqSeen = 0;
   if (!m || typeof m !== 'object') return;
   switch (m.t) {
     case 'wel': if (m.lay) { try { const s = JSON.stringify(m.lay); if (localStorage.getItem('nb10layout') !== s) { localStorage.setItem('nb10layout', s); if (!m.kit || m.kit === KIT) { location.replace(location.pathname + (NET.lan ? '?map=' + (m.map || MAP) : '?room=' + NET.room + '&map=' + (m.map || MAP))); return; } } } catch (e) {} }
@@ -5563,7 +5593,7 @@ function clientMsg(m) {
     case 'boom': { const b = barrels[m.i]; if (b) explode(b); break; }
     case 'fire': { const p = NET.players.get(m.pid); if (p) avatarFire(p, m.cur); break; }
     case 'over': if (state.over) break; NET.started = false; if (m.pvp) { state.over = true; state.alive = false; state.phase = 'over'; state.respawnT = 0; setZoom(false); if (document.exitPointerLock) document.exitPointerLock(); tc.fire = false; mouseDown = false; setMusic(false); sfx('win'); showMenu(m.wname || 'MATCH OVER', 'PvP arena - first to ' + (m.target || 10) + ' kills.<br>' + pvpTable(m.rows), 'BACK TO LOBBY', true); break; } if (window.__nbBoardRows) window.__nbBoardRows(m.rows, m.w, false); state.over = true; state.alive = false; state.phase = 'over'; setZoom(false); if (document.exitPointerLock) document.exitPointerLock(); setMusic(false); sfx(m.win ? 'win' : 'lose'); showMenu(m.win ? (isStory() ? 'CAMPAIGN COMPLETE' : 'VICTORY') : 'YOU FELL', (m.win ? (isStory() ? 'The breach is closed. The team cleared all five stages.<br>' : 'The team cleared all ' + maxWave() + ' waves.<br>') : 'The team fell on wave <b>' + m.w + '</b>.<br>') + 'Team score <b>' + m.sc + '</b><br><b>+' + awardCores(m.win, m.w, m.sc) + ' cores</b>' + sbTable(m.rows), 'BACK TO LOBBY', true); break;
-    case 's': applySnap(m); break;
+    case 's': NET.snapN = (NET.snapN || 0) + 1; if (m.sq) { if (m.sq <= (NET.sqSeen || 0)) break; NET.sqSeen = m.sq; } applySnap(m); break;
   }
 }
 function clientKill(e) {

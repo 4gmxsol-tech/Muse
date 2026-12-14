@@ -366,39 +366,39 @@ body.touch #wl{bottom:calc(0px + env(safe-area-inset-bottom))!important;display:
  <div id="mpBtns"><input id="nick" maxlength="12" placeholder="Your name" class="inp"> <button class="chip" id="mpHost">Create room</button><br><input id="roomIn" maxlength="5" placeholder="ROOM CODE" class="inp" style="text-transform:uppercase"> <button class="chip" id="mpJoin">Join room</button></div>
  <div id="lanBox" class="sm" style="font-size:12px;line-height:1.35;margin-top:8px;text-transform:none;border:1px solid #3a4a6a;border-radius:10px;padding:8px"><b>Same Wi-Fi or phone hotspot (no internet needed)</b><div style="margin:4px 0;opacity:.85">Link two or more phones directly. Needs no server: you swap two short codes (copy, Share, AirDrop, a note).</div><button class="chip" id="lanHost">Host on Wi-Fi / Add player</button> <button class="chip" id="lanJoin">Join on Wi-Fi</button><textarea id="lanOut" readonly class="inp" rows="2" style="width:96%;margin-top:6px" placeholder="Your code appears here"></textarea><canvas id="lanQr" style="display:none;margin:8px auto;background:#fff;border-radius:6px"></canvas><button class="chip" id="lanScan">Scan QR</button> <button class="chip" id="lanCopy">Copy / Share code</button><textarea id="lanIn" class="inp" rows="2" style="width:96%;margin-top:6px" placeholder="Paste the other phone's code here"></textarea><button class="chip" id="lanGo">Connect</button><div id="lanSt" style="margin-top:4px;font-size:12px"></div></div>
  <div id="btBox" class="sm" style="font-size:12px;line-height:1.35;margin-top:6px;text-transform:none;opacity:.85;border:1px solid #3a4a6a;border-radius:10px;padding:8px"><b>Bluetooth</b>: not available in the web version. Browsers only let a page talk to Bluetooth accessories, not link two phones as a game, and iPhone Safari has no Web Bluetooth at all. Use Wi-Fi above, or a phone hotspot. Real phone-to-phone Bluetooth would need the Android app (Nearby Connections).</div>
- <div id="lobby" style="display:none"><div>Room code <b id="roomCode" style="font-size:26px;letter-spacing:4px;color:#ffb25a"></b></div><input id="roomLink" readonly class="inp" style="width:78%"> <button class="chip" id="copyLink">Copy link</button><div id="plist" style="margin-top:6px"></div></div>
+ <div id="lobby" style="display:none"><div>Room code <b id="roomCode" style="font-size:26px;letter-spacing:4px;color:#ffb25a"></b></div><input id="roomLink" readonly class="inp" style="width:78%"> <button class="chip" id="copyLink">Copy link</button><canvas id="roomQr" style="display:none;margin:8px auto;background:#fff;border-radius:6px"></canvas><div id="plist" style="margin-top:6px"></div></div>
  <div id="mpStatus" class="sm" style="margin-top:6px;text-transform:none"></div><button class="chip" id="relayRetry" style="display:none">Retry internet relay</button></details>
  <p id="ctl"><kbd>W A S D</kbd> move &nbsp; <kbd>Mouse</kbd> aim &nbsp; <kbd>Click</kbd> fire &nbsp; <kbd>Right-click</kbd> scope &nbsp; <kbd>R</kbd> reload &nbsp; <kbd>Shift</kbd> sprint &nbsp; <span style="white-space:nowrap"><kbd>1</kbd>-<kbd>7</kbd></span> weapons &nbsp; <kbd>Space</kbd> jump &nbsp; <kbd>Esc</kbd> pause</p>
 </div></div>
 <button id="abBtn" type="button"><span class="ak">Q</span><span><b id="abName">ABILITY</b><small id="abCd">READY</small></span></button>
 <div id="revP"><b>Hold E to revive</b><div class="rbar"><i></i></div></div><button id="revBtn" type="button">HOLD TO REVIVE</button>
-<div id="toast"></div><div id="snapFlash"></div><img id="snapThumb" alt=""><button id="camBtn" type="button" aria-label="Photo (P)">&#128247;</button><button id="swapBtn" type="button" aria-label="Swap weapon (X)">&#8644;</button><button id="hudGear" type="button"><span data-i="move"></span><span class="lf">Move &amp; resize</span><span class="ls">Layout</span></button><button id="hudSet" type="button"><span data-i="gear"></span><span class="lf">Settings</span><span class="ls">Settings</span></button><div id="musInd"><i></i><i></i><i></i></div><div id="mutPill"></div><div id="verTag">NB10 v12e234</div><div id="netChip"></div><div id="buffChip"></div><div id="emoFeed"></div><div id="emoBar"></div><button id="fsBtn" type="button" aria-label="Fullscreen"><span data-i="full"></span></button><button id="pwaBtn" type="button" class="chip" style="display:none;position:fixed;left:10px;bottom:10px;z-index:70">Install app</button>
+<div id="toast"></div><div id="snapFlash"></div><img id="snapThumb" alt=""><button id="camBtn" type="button" aria-label="Photo (P)">&#128247;</button><button id="swapBtn" type="button" aria-label="Swap weapon (X)">&#8644;</button><button id="hudGear" type="button"><span data-i="move"></span><span class="lf">Move &amp; resize</span><span class="ls">Layout</span></button><button id="hudSet" type="button"><span data-i="gear"></span><span class="lf">Settings</span><span class="ls">Settings</span></button><div id="musInd"><i></i><i></i><i></i></div><div id="mutPill"></div><div id="verTag">NB10 v12e235</div><div id="netChip"></div><div id="buffChip"></div><div id="emoFeed"></div><div id="emoBar"></div><button id="fsBtn" type="button" aria-label="Fullscreen"><span data-i="full"></span></button><button id="pwaBtn" type="button" class="chip" style="display:none;position:fixed;left:10px;bottom:10px;z-index:70">Install app</button>
 <div id="micWrap"><button id="micBtn" type="button"><span class="mi">MIC</span><span><b id="micTxt">VOICE</b><small id="micN"></small></span></button><button id="micMode" type="button" title="Switch between open mic and push-to-talk (hold V)">OPEN</button></div>
-<script defer src="lib/peerjs.min.js?v=v12e234"></script>
-<script type="module" src="game.js?v=v12e234"></script>
-<script type="module" src="ui10.js?v=v12e234"></script>
-<script type="module" src="shell.js?v=v12e234"></script>
-<script type="module" src="loadout.js?v=v12e234"></script>
-<script defer src="native.js?v=v12e234"></script>
-<script defer src="killfeed.js?v=v12e234"></script>
-<script defer src="nbhome.js?v=v12e234"></script>
-<script defer src="skins.js?v=v12e234"></script>
-<script defer src="crosshair.js?v=v12e234"></script>
-<script defer src="camview.js?v=v12e234"></script><script defer src="chars.js?v=v12e234"></script>
-<script defer src="scoreboard.js?v=v12e234"></script>
-<script defer src="career.js?v=v12e234"></script>
-<script defer src="mastery.js?v=v12e234"></script>
-<script defer src="duel.js?v=v12e234"></script>
-<script defer src="perf.js?v=v12e234"></script>
-<script defer src="arena.js?v=v12e234"></script><script defer src="arenapick.js?v=v12e234"></script>
-<script defer src="login.js?v=v12e234"></script>
-<script defer src="link.js?v=v12e234"></script>
-<script defer src="rules.js?v=v12e234"></script>
-<script defer src="kit.js?v=v12e234"></script>
-<script defer src="edit.js?v=v12e234"></script>
-<script defer src="board.js?v=v12e234"></script>
-<script defer src="announcer.js?v=v12e234"></script>
-<script defer src="clean.js?v=v12e234"></script>
-<script defer src="audio/nb-synth.js?v=v12e234"></script>
-<script defer src="audio/nb-audio.js?v=v12e234"></script>
+<script defer src="lib/peerjs.min.js?v=v12e235"></script>
+<script type="module" src="game.js?v=v12e235"></script>
+<script type="module" src="ui10.js?v=v12e235"></script>
+<script type="module" src="shell.js?v=v12e235"></script>
+<script type="module" src="loadout.js?v=v12e235"></script>
+<script defer src="native.js?v=v12e235"></script>
+<script defer src="killfeed.js?v=v12e235"></script>
+<script defer src="nbhome.js?v=v12e235"></script>
+<script defer src="skins.js?v=v12e235"></script>
+<script defer src="crosshair.js?v=v12e235"></script>
+<script defer src="camview.js?v=v12e235"></script><script defer src="chars.js?v=v12e235"></script>
+<script defer src="scoreboard.js?v=v12e235"></script>
+<script defer src="career.js?v=v12e235"></script>
+<script defer src="mastery.js?v=v12e235"></script>
+<script defer src="duel.js?v=v12e235"></script>
+<script defer src="perf.js?v=v12e235"></script>
+<script defer src="arena.js?v=v12e235"></script><script defer src="arenapick.js?v=v12e235"></script>
+<script defer src="login.js?v=v12e235"></script>
+<script defer src="link.js?v=v12e235"></script>
+<script defer src="rules.js?v=v12e235"></script>
+<script defer src="kit.js?v=v12e235"></script>
+<script defer src="edit.js?v=v12e235"></script>
+<script defer src="board.js?v=v12e235"></script>
+<script defer src="announcer.js?v=v12e235"></script>
+<script defer src="clean.js?v=v12e235"></script>
+<script defer src="audio/nb-synth.js?v=v12e235"></script>
+<script defer src="audio/nb-audio.js?v=v12e235"></script>
 </body></html>
