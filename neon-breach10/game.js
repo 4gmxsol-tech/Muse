@@ -1099,6 +1099,113 @@ if (MAP === 'depot') {
   })();
 }
 
+// ---- Neon District: the district's own sign tower, burning over the north wall ----
+// Every piece stands beyond the perimeter or above the wall line and none of it is added to
+// colliders, so the plaza plays exactly as it did: same cover, same avenues, same spawns.
+if (MAP === 'neon') {
+  const low = settings.quality === 'low';
+  const rig = new THREE.Group(); scene.add(rig);
+  const frame = new THREE.MeshBasicMaterial({ color: 0x1d1832, fog: false });
+  const dark = new THREE.MeshBasicMaterial({ color: 0x0e0b1a, fog: false });
+  const cyanM = new THREE.MeshBasicMaterial({ color: 0x30e0ff, fog: false });
+  const magM = new THREE.MeshBasicMaterial({ color: 0xff30c0, fog: false });
+  const put = (w, h, d, x, y, z, mat) => { const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), mat || frame); m.position.set(x, y, z); rig.add(m); return m; };
+  const X0 = 0, Z0 = -(R + 9), H = 34;
+  // shaft, crown, and the two vertical blades that flank the screens
+  put(9.5, H, 3.4, X0, H / 2, Z0);
+  put(12.2, 1.5, 4.8, X0, H + 0.75, Z0, dark);
+  put(6.2, 4.2, 2.4, X0, H + 3.5, Z0, frame);
+  put(0.45, H - 6, 0.45, X0 - 5.05, (H - 6) / 2 + 3, Z0 + 1.95, cyanM);
+  put(0.45, H - 6, 0.45, X0 + 5.05, (H - 6) / 2 + 3, Z0 + 1.95, magM);
+  // three holo screens: blocks of glyphs on a canvas, scrolled and flickered in the tick
+  const screenTex = (() => {
+    const c = document.createElement('canvas'); c.width = 128; c.height = 256;
+    const g = c.getContext('2d');
+    g.fillStyle = '#0a0718'; g.fillRect(0, 0, 128, 256);
+    for (let row = 0; row < 17; row++) for (let col = 0; col < 6; col++) {
+      if (Math.random() < 0.42) continue;
+      g.fillStyle = Math.random() < 0.5 ? 'rgba(48,224,255,.9)' : 'rgba(255,48,192,.9)';
+      g.fillRect(5 + col * 20 + Math.random() * 5, 4 + row * 15, 9 + Math.random() * 13, 6 + Math.random() * 5);
+    }
+    g.strokeStyle = 'rgba(180,240,255,.12)'; g.lineWidth = 1;
+    for (let y = 0; y < 256; y += 4) { g.beginPath(); g.moveTo(0, y + 0.5); g.lineTo(128, y + 0.5); g.stroke(); }
+    const t = new THREE.CanvasTexture(c); t.wrapT = THREE.RepeatWrapping; return t;
+  })();
+  const screens = [];
+  [[26.0, 7.6, 7.0], [15.5, 7.6, 6.0], [6.5, 7.6, 4.6]].forEach(([y, w, h]) => {
+    const tex = screenTex.clone(); tex.needsUpdate = true;
+    const m = new THREE.Mesh(new THREE.PlaneGeometry(w, h), new THREE.MeshBasicMaterial({ map: tex, transparent: true, opacity: 0.92, fog: false }));
+    m.position.set(X0, y, Z0 + 1.98); rig.add(m); screens.push(m);
+    put(w + 0.8, 0.26, 0.5, X0, y + h / 2 + 0.1, Z0 + 1.7, dark);
+    put(w + 0.8, 0.26, 0.5, X0, y - h / 2 - 0.1, Z0 + 1.7, dark);
+  });
+  // the sign's light, carried with glow, cones and wet-floor smears instead of a spot light
+  const halo = new THREE.Sprite(new THREE.SpriteMaterial({ map: GLOWTEX, color: 0xff4ecb, transparent: true, opacity: 0.55, blending: THREE.AdditiveBlending, depthWrite: false, fog: false }));
+  halo.scale.set(26, 30, 1); halo.position.set(X0, 18, Z0 + 4); rig.add(halo);
+  const cyanGlow = new THREE.Sprite(new THREE.SpriteMaterial({ map: GLOWTEX, color: 0x60ecff, transparent: true, opacity: 0.5, blending: THREE.AdditiveBlending, depthWrite: false, fog: false }));
+  cyanGlow.scale.set(9, 16, 1); cyanGlow.position.set(X0 - 5.2, 24, Z0 + 3); rig.add(cyanGlow);
+  const pools = [];
+  [[-3.0, 0xff3fc4, 22, 0.16], [4.5, 0x30e0ff, 17, 0.11]].forEach(([x, col, sc, op]) => {
+    const p = new THREE.Sprite(new THREE.SpriteMaterial({ map: GLOWTEX, color: col, transparent: true, opacity: op, blending: THREE.AdditiveBlending, depthWrite: false, fog: false }));
+    p.scale.set(sc, sc, 1); p.position.set(x, 0.45, Z0 + 20); rig.add(p); pools.push(p);
+    if (!low) {
+      const cone = new THREE.Mesh(new THREE.CylinderGeometry(0.5, 4.2, 26, 12, 1, true), new THREE.MeshBasicMaterial({ color: col, transparent: true, opacity: 0.03, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide, fog: false }));
+      cone.position.set(x * 1.6, 12.5, Z0 + 12); cone.rotation.x = -0.18; rig.add(cone);
+    }
+  });
+  const smears = [];
+  [[-3.4, 0xff3fc4, 0.10], [4.0, 0x30e0ff, 0.07]].forEach(([x, col, op]) => {
+    const s = new THREE.Mesh(new THREE.PlaneGeometry(7.5, 30), new THREE.MeshBasicMaterial({ map: GLOWTEX, color: col, transparent: true, opacity: op, blending: THREE.AdditiveBlending, depthWrite: false, fog: false }));
+    s.rotation.x = -Math.PI / 2; s.position.set(x, 0.1, Z0 + 22); rig.add(s); smears.push(s);
+  });
+  // aircraft beacons on the crown
+  const beacons = [];
+  [[-5.6, 0xff3a3a], [5.6, 0x8affff]].forEach(([x, col]) => {
+    const b = new THREE.Mesh(new THREE.SphereGeometry(0.28, 8, 6), new THREE.MeshBasicMaterial({ color: col, transparent: true, opacity: 0.9, fog: false }));
+    b.position.set(X0 + x, H + 1.9, Z0); rig.add(b); beacons.push(b);
+  });
+  // the district behind it: dark towers with lit windows, so the wall reads as a skyline edge
+  const winTex = (() => {
+    const c = document.createElement('canvas'); c.width = 64; c.height = 128; const g = c.getContext('2d');
+    g.fillStyle = '#000000'; g.fillRect(0, 0, 64, 128);
+    for (let y = 6; y < 124; y += 7) for (let x = 5; x < 60; x += 8) {
+      if (Math.random() < 0.55) continue;
+      g.fillStyle = Math.random() < 0.5 ? 'rgba(120,235,255,.9)' : 'rgba(255,120,220,.85)';
+      g.fillRect(x, y, 4, 3);
+    }
+    return new THREE.CanvasTexture(c);
+  })();
+  const towers = low ? 8 : 14;
+  for (let i = 0; i < towers; i++) {
+    const t = towers > 1 ? i / (towers - 1) : 0.5;
+    const x = -74 + t * 148 + (Math.random() - 0.5) * 9;
+    const h = 13 + Math.random() * 22;
+    const w = 5 + Math.random() * 9;
+    const z = Z0 - 28 - Math.random() * 48;
+    const mat = new THREE.MeshBasicMaterial({ map: winTex.clone(), color: 0x6f74a8, fog: false });
+    mat.map.needsUpdate = true;
+    const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, w), mat);
+    m.position.set(x, h / 2, z); rig.add(m);
+  }
+  const t0 = performance.now();
+  (function tick() {
+    const t = (performance.now() - t0) / 1000;
+    for (let i = 0; i < screens.length; i++) {
+      const m = screens[i];
+      m.material.map.offset.y = (t * (0.03 + i * 0.012)) % 1;
+      const flick = 0.93 + 0.07 * Math.sin(t * (3.1 + i) + i) + (Math.random() < 0.005 ? -0.3 : 0);
+      m.material.opacity = Math.max(0.25, Math.min(1, flick));
+    }
+    halo.material.opacity = 0.19 + 0.03 * Math.sin(t * 1.7);
+    cyanGlow.material.opacity = 0.28 + 0.05 * Math.sin(t * 2.3 + 1);
+    for (let i = 0; i < pools.length; i++) pools[i].material.opacity = (i ? 0.09 : 0.14) + 0.025 * Math.sin(t * 1.9 + i * 2.1);
+    for (let i = 0; i < smears.length; i++) smears[i].material.opacity = (i ? 0.055 : 0.085) + 0.02 * Math.sin(t * 2.6 + i * 1.4);
+    beacons[0].material.opacity = 0.2 + 0.8 * Math.max(0, Math.sin(t * 2.6));
+    beacons[1].material.opacity = 0.2 + 0.8 * Math.max(0, Math.sin(t * 2.6 + Math.PI));
+    requestAnimationFrame(tick);
+  })();
+}
+
 // sandbag lines
 function sandbags(x, z, n, rot) {
   for (let i = 0; i < n; i++) for (let r = 0; r < 2; r++) {

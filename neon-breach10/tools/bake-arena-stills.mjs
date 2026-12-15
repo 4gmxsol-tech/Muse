@@ -56,7 +56,7 @@ const shoot = async (page, map) => {
       r.setPixelRatio(1); r.setSize(1280, 720, false);
       cam.aspect = 1280 / 720; cam.fov = 45; cam.near = 0.1; cam.far = 600;   // far past the 220m sky sphere, which the game's 260 far plane would clip from this height
       cam.updateProjectionMatrix();
-      const FRAME = { voidbloom: [0.42 * R, 0.26 * R + 3, 0.92 * R, 0, 5.5, 0], depot: [0.5 * R, 0.4 * R + 3, 0.95 * R, 0, 5, 0], dunes: [0.35 * R, 0.42 * R + 3, 0.92 * R, -6, 7, -18] };   // this arena is built around its sky
+      const FRAME = { voidbloom: [0.42 * R, 0.26 * R + 3, 0.92 * R, 0, 5.5, 0], depot: [0.5 * R, 0.4 * R + 3, 0.95 * R, 0, 5, 0], dunes: [0.35 * R, 0.42 * R + 3, 0.92 * R, -6, 7, -18], neon: [0.22 * R, 0.34 * R + 3, 0.96 * R, 0, 13, -1.2 * R] };   // this arena is built around its sky
       const f = FRAME[MID] || [0.55 * R, 0.60 * R + 4, 1.0 * R, 0, 1, 0];
       cam.position.set(f[0], f[1], f[2]);   // three-quarter view: layout, cover and a band of sky
       cam.lookAt(f[3], f[4], f[5]);
