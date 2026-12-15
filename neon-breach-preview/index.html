@@ -1,0 +1,117 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<meta name="theme-color" content="#07040f">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Crect width='16' height='16' fill='%2307040f'/%3E%3Ccircle cx='8' cy='8' r='4' fill='%23ffcf8a'/%3E%3C/svg%3E">
+<title>Neon Breach - The Lantern (first original enemy)</title>
+<style>
+  :root { --amber:#ffcf8a; --cyan:#7ff0ff; --violet:#b070ff; }
+  * { box-sizing:border-box; -webkit-tap-highlight-color:transparent; }
+  html,body { margin:0; height:100%; background:#07040f; color:#eae6ff;
+    font-family:"Segoe UI",system-ui,-apple-system,sans-serif; overflow:hidden; }
+  #app { position:fixed; inset:0; }
+  canvas { display:block; width:100%; height:100%; }
+
+  /* ---------- HUD ---------- */
+  #hud { position:fixed; inset:0; pointer-events:none; opacity:0; transition:opacity .4s; }
+  #hud.on { opacity:1; }
+  .chip { position:absolute; padding:8px 12px; border-radius:10px; font-size:12px; letter-spacing:.14em;
+    text-transform:uppercase; background:rgba(10,6,20,.62); border:1px solid rgba(180,140,255,.28);
+    backdrop-filter:blur(6px); }
+  #tag { top:14px; left:14px; color:#cbb8ff; }
+  #tag b { color:var(--amber); }
+  #kills { top:14px; right:14px; color:#dff; }
+  #kills b { color:var(--cyan); font-size:16px; }
+  #healthWrap { left:14px; bottom:16px; width:min(260px,42vw); }
+  #healthWrap .bar { height:9px; border-radius:6px; background:rgba(255,255,255,.12); overflow:hidden; margin-top:7px; }
+  #healthBar { height:100%; width:100%; background:linear-gradient(90deg,#ff5a7a,#ffb35a); transition:width .18s; }
+  #healthWrap .lbl { font-size:11px; letter-spacing:.18em; color:#c9b8e8; }
+  #wave { left:50%; transform:translateX(-50%); bottom:16px; color:#cbb8ff; font-size:12px; }
+  #crosshair { position:absolute; left:50%; top:50%; width:22px; height:22px; margin:-11px 0 0 -11px; opacity:.85; }
+  #crosshair:before, #crosshair:after { content:""; position:absolute; background:#eafcff; box-shadow:0 0 8px #7ff0ff; }
+  #crosshair:before { left:50%; top:0; width:2px; height:100%; margin-left:-1px; }
+  #crosshair:after { top:50%; left:0; height:2px; width:100%; margin-top:-1px; }
+  #hit { position:absolute; left:50%; top:50%; width:60px; height:60px; margin:-30px 0 0 -30px;
+    border-radius:50%; border:2px solid #ffe6b0; opacity:0; }
+  #dmg { position:fixed; inset:0; pointer-events:none; opacity:0;
+    background:radial-gradient(ellipse at center,rgba(255,40,60,0) 45%,rgba(255,40,60,.55) 100%); transition:opacity .25s; }
+  #namecard { position:absolute; left:50%; top:76%; transform:translateX(-50%); text-align:center; opacity:0; transition:opacity .5s; }
+  #namecard .n { font-size:22px; letter-spacing:.42em; color:var(--amber); text-shadow:0 0 18px rgba(255,190,120,.7); }
+  #namecard .s { font-size:11px; letter-spacing:.26em; color:#9fe8ff; margin-top:6px; }
+
+  /* ---------- start / menu ---------- */
+  #menu { position:fixed; inset:0; display:flex; flex-direction:column; align-items:center; justify-content:center;
+    gap:18px; text-align:center; padding:24px; z-index:20;
+    background:radial-gradient(ellipse at 50% 42%,rgba(70,30,120,.55),rgba(7,4,15,.94) 62%); transition:opacity .5s; }
+  #menu.hide { opacity:0; pointer-events:none; }
+  #menu h1 { margin:0; font-size:clamp(30px,7vw,54px); letter-spacing:.12em; color:#fff;
+    text-shadow:0 0 28px rgba(160,110,255,.75); }
+  #menu h1 span { color:var(--amber); }
+  #menu .sub { font-size:clamp(12px,2.6vw,14px); letter-spacing:.22em; text-transform:uppercase; color:#b9a6e6; max-width:640px; line-height:1.7; }
+  #menu .row { display:flex; gap:12px; flex-wrap:wrap; justify-content:center; }
+  #menu button { pointer-events:auto; cursor:pointer; font:inherit; font-size:15px; letter-spacing:.16em;
+    text-transform:uppercase; padding:15px 26px; border-radius:12px; border:1px solid rgba(190,150,255,.5);
+    background:linear-gradient(180deg,rgba(120,70,200,.55),rgba(60,30,110,.6)); color:#f3ecff;
+    box-shadow:0 0 24px rgba(140,90,255,.28); }
+  #menu button.primary { background:linear-gradient(180deg,#ffb45a,#ff7a3d); color:#2a1206; border-color:#ffcf8a;
+    box-shadow:0 0 30px rgba(255,150,80,.45); font-weight:700; }
+  #menu button:active { transform:translateY(1px); }
+  #menu .fine { font-size:11px; letter-spacing:.16em; color:#7f719f; max-width:560px; line-height:1.8; }
+  #menu .key { color:#cfc0f5; }
+
+  /* ---------- touch ---------- */
+  #touch { position:fixed; inset:0; display:none; z-index:10; }
+  #touch.on { display:block; }
+  #stickZone { position:absolute; left:0; bottom:0; width:45%; height:62%; }
+  #stick { position:absolute; left:24px; bottom:34px; width:118px; height:118px; border-radius:50%;
+    border:1.5px solid rgba(190,150,255,.4); background:rgba(20,12,38,.35); }
+  #stick i { position:absolute; left:50%; top:50%; width:52px; height:52px; margin:-26px 0 0 -26px; border-radius:50%;
+    background:rgba(190,150,255,.42); border:1px solid rgba(230,210,255,.6); }
+  #lookZone { position:absolute; right:0; bottom:0; width:55%; height:62%; }
+  #fire { position:absolute; right:22px; bottom:44px; width:104px; height:104px; border-radius:50%;
+    border:1.5px solid rgba(255,190,120,.6); background:rgba(255,140,70,.22); color:#ffe3c0;
+    font-size:12px; letter-spacing:.18em; display:flex; align-items:center; justify-content:center; }
+  #fire:active { background:rgba(255,150,80,.45); }
+  #fps { position:absolute; right:14px; bottom:8px; font-size:10px; color:#6f6490; letter-spacing:.1em; }
+</style>
+</head>
+<body>
+<div id="app"><canvas id="c"></canvas></div>
+
+<div id="hud">
+  <div class="chip" id="tag">neon breach · <b>the lantern</b></div>
+  <div class="chip" id="kills">kills <b id="killN">0</b></div>
+  <div class="chip" id="healthWrap"><div class="lbl">health</div><div class="bar"><div id="healthBar"></div></div></div>
+  <div class="chip" id="wave">wave <b id="waveN">1</b></div>
+  <div id="crosshair"></div>
+  <div id="hit"></div>
+  <div id="namecard"><div class="n">LANTERN</div><div class="s">phase-step · charge · beam</div></div>
+</div>
+<div id="dmg"></div>
+
+<div id="touch">
+  <div id="stickZone"><div id="stick"><i></i></div></div>
+  <div id="lookZone"><div id="fire">fire</div></div>
+  <div id="fps"></div>
+</div>
+
+<div id="menu">
+  <h1>NEON BREACH <span>/ THE LANTERN</span></h1>
+  <div class="sub">First original enemy for the game: designed, animated and voiced in code</div>
+  <div class="row">
+    <button id="play" class="primary">Enter the yard</button>
+    <button id="watch">Watch it move</button>
+  </div>
+  <div class="fine" id="help">
+    <span class="key">WASD</span> move · <span class="key">mouse</span> look · <span class="key">click</span> fire ·
+    <span class="key">esc</span> pause<br>
+    on a phone: left stick to move, drag the right side to look, tap FIRE
+  </div>
+  <div class="fine">Preview build. Your live game is untouched - this is a separate page.</div>
+</div>
+
+<script type="module" src="./preview.js"></script>
+</body>
+</html>
