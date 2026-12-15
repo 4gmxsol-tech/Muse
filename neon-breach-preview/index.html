@@ -58,6 +58,12 @@
   #menu button.primary { background:linear-gradient(180deg,#ffb45a,#ff7a3d); color:#2a1206; border-color:#ffcf8a;
     box-shadow:0 0 30px rgba(255,150,80,.45); font-weight:700; }
   #menu button:active { transform:translateY(1px); }
+  #menu a.btn { pointer-events:auto; text-decoration:none; display:inline-block; cursor:pointer;
+    font-size:clamp(14px,3.4vw,18px); letter-spacing:.16em; text-transform:uppercase; padding:17px 32px;
+    border-radius:14px; border:1px solid #ffcf8a; font-weight:700;
+    background:linear-gradient(180deg,#ffb45a,#ff7a3d); color:#2a1206;
+    box-shadow:0 0 34px rgba(255,150,80,.5); }
+  #menu a.btn:active { transform:translateY(1px); }
   #menu .fine { font-size:11px; letter-spacing:.16em; color:#7f719f; max-width:560px; line-height:1.8; }
   #menu .key { color:#cfc0f5; }
 
@@ -113,10 +119,12 @@
 </div>
 
 <div id="menu">
-  <h1>NEON BREACH <span>/ THE LANTERN</span></h1>
-  <div class="sub">First original enemy for the game: designed, animated and voiced in code</div>
+  <h1>NEON BREACH <span>/ ORIGINAL ASSETS</span></h1>
+  <div class="sub">Two playable slices, built entirely in code</div>
+  <a id="yardLink" class="btn" href="./yard/">Enter the Lantern Yard</a>
+  <div class="fine">New arena, three original enemies, the Coil Carbine, new HUD and new sound</div>
   <div class="row">
-    <button id="play" class="primary">Enter the yard</button>
+    <button id="play">The Lantern (first preview)</button>
     <button id="watch">Watch it move</button>
   </div>
   <div class="fine" id="help">
