@@ -121,3 +121,11 @@ Vantage matters more than it looks: spawn is at the edge of the yard looking out
 ground, while the capture recipes teleport the player within a few metres of a target, which
 puts the camera among crates and barrels. The same arena reads as bright and open from one and
 dark and enclosed from the other.
+
+## probe-party.mjs (v12e239)
+
+    node probe-party.mjs http://127.0.0.1:8123/
+
+Boots the page at a 390x844 phone viewport, taps CLAIM, taps PLAY WITH FRIENDS, and prints the party
+sheet state: whether it opened, the room code, the host/client mode and the relay status line. Writes
+`/tmp/shots/sheet2.jpg`. The live site needs about 22 s of boot before `window.__nbNet` exists.
