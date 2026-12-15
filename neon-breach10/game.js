@@ -5240,10 +5240,14 @@ function hostCreate() {
   audioInit(); NET.name = myName(); mpStatus('Creating room...');
   const code = genCode(); let opened = false;
   const openLobby = () => { if (opened) return; opened = true; NET.mode = 'host'; NET.room = code; NET.pid = 0; lobbyShow(); relayUiShow(); netUi(); };
+  // The code, the QR and the link are ready the moment the room exists, so show them now instead of
+  // making the host wait for the first transport to connect before they can invite anyone.
+  let connected = false;
+  openLobby();
   const tryPeer = (n) => {
     const peer = new Peer('nbr7-' + code, { config: VICE }); NET.peer = peer;
     let wasOpen = false;
-    peer.on('open', () => { wasOpen = true; relayUi.direct = 'ok'; if (!opened) openLobby(); relayUiShow(); netUi(); });
+    peer.on('open', () => { wasOpen = true; connected = true; relayUi.direct = 'ok'; if (!opened) openLobby(); relayUiShow(); netUi(); });
     peer.on('connection', hostAccept);
     peer.on('error', (err) => {
       if (err.type === 'unavailable-id' && n < 3) { try { peer.destroy(); } catch (e) {} tryPeer(n + 1); return; }
@@ -5253,8 +5257,8 @@ function hostCreate() {
     peer.on('disconnected', () => { relayUi.direct = 'reconnecting...'; relayUiShow(); netUi(); try { peer.reconnect(); } catch (e) {} setTimeout(() => { if (NET.mode === 'host' && NET.peer === peer && peer.disconnected && !peer.open) { try { peer.destroy(); } catch (e) {} tryPeer(0); } }, 9000); });
   };
   try { tryPeer(0); } catch (e) { relayUi.direct = 'unavailable'; }
-  relayHostStart(code).then((n) => { relayUi.relay = n ? 'ok (' + n + ' server' + (n > 1 ? 's' : '') + ')' : 'unavailable'; if (n) openLobby(); relayUiShow(); netUi(); });
-  setTimeout(() => { if (!opened) mpStatus('Could not reach any connection server. Check your internet and press Create room again.'); }, 12000);
+  relayHostStart(code).then((n) => { relayUi.relay = n ? 'ok (' + n + ' server' + (n > 1 ? 's' : '') + ')' : 'unavailable'; if (n) { connected = true; openLobby(); } relayUiShow(); netUi(); });
+  setTimeout(() => { if (!connected) mpStatus('Could not reach any connection server yet. The code below will start working as soon as one connects; if it does not, press Create room again.'); }, 12000);
 }
 function hostAccept(c) {
   let pid = 0;

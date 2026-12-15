@@ -66,3 +66,124 @@ body.menuopen #nbParty{display:flex}
   document.addEventListener('visibilitychange', lock);
   const pb = $('play'); if (pb) pb.addEventListener('click', lock);
 })();
+
+// v12e239: the party sheet. One tap from the home screen puts the room code, the QR, the join link
+// and the player list on one screen, instead of making the host read a code out of the co-op panel.
+(function () {
+  const $ = (id) => document.getElementById(id);
+  const st = document.createElement('style');
+  st.textContent = `
+#nbSheet{position:fixed;inset:0;z-index:30;display:none;flex-direction:column;align-items:center;gap:10px;padding:max(16px,env(safe-area-inset-top)) 16px max(16px,env(safe-area-inset-bottom));background:linear-gradient(180deg,rgba(8,5,16,.98),rgba(14,8,26,.99));color:#fff;font-family:system-ui,-apple-system,Segoe UI,Roboto,sans-serif;overflow-y:auto;-webkit-overflow-scrolling:touch}
+#nbSheet.on{display:flex}
+#nbSheet h2{margin:2px 0 0;font-size:19px;letter-spacing:.14em;font-weight:900;color:#7ce8ff}
+#nbSheet .x{position:absolute;top:max(10px,env(safe-area-inset-top));right:12px;width:44px;height:44px;border-radius:50%;border:1px solid rgba(255,255,255,.25);background:rgba(10,8,18,.7);color:#fff;font:400 24px/1 system-ui;cursor:pointer}
+#nbSheet .code{font:900 40px/1 system-ui;letter-spacing:.22em;color:#ffb25a;margin:2px 0 0}
+#nbSheet .sub{font-size:12px;letter-spacing:.12em;text-transform:uppercase;color:#9db2d0;font-weight:700}
+#nbSheet canvas{background:#fff;border-radius:10px;padding:8px;width:200px;height:200px;image-rendering:pixelated}
+#nbSheet .row{display:flex;gap:8px;width:100%;max-width:420px}
+#nbSheet .row input{flex:1 1 auto;min-width:0;font:600 12px system-ui;padding:10px;border-radius:10px;border:1px solid rgba(124,232,255,.3);background:rgba(255,255,255,.06);color:#dff2ff}
+#nbSheet button.act{flex:0 0 auto;font:800 12px system-ui;letter-spacing:.08em;color:#1a0f08;background:linear-gradient(180deg,#ffb25a,#ff7a2a);border:0;border-radius:11px;padding:10px 14px;min-height:44px;box-shadow:0 3px 0 #a84a10;cursor:pointer}
+#nbSheet button.act.sec{background:linear-gradient(180deg,#3a4a6a,#26324c);color:#e8f4ff;box-shadow:0 3px 0 #141c2e}
+#nbSheet .players{width:100%;max-width:420px;display:flex;flex-wrap:wrap;gap:6px;justify-content:center;margin-top:2px}
+#nbSheet .players b{font:700 12px system-ui;padding:7px 10px;border-radius:10px;background:rgba(124,232,255,.12);border:1px solid rgba(124,232,255,.28);color:#dff2ff;max-width:46vw;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#nbSheet .players b.host{background:rgba(255,178,90,.16);border-color:rgba(255,178,90,.4);color:#ffd9a0}
+#nbSheet .stat{font:600 12px system-ui;color:#9db2d0;text-align:center;max-width:420px;min-height:16px}
+#nbSheet .start{width:100%;max-width:420px;font:900 15px system-ui;letter-spacing:.1em;color:#0b1a0f;background:linear-gradient(180deg,#7dffb0,#35d97a);border:0;border-radius:14px;padding:14px;min-height:54px;box-shadow:0 4px 0 #1c7a44;cursor:pointer}
+#nbSheet .start[disabled]{opacity:.45;box-shadow:none}
+#nbSheet .join{display:flex;gap:8px;width:100%;max-width:420px}
+#nbSheet .join input{flex:1 1 auto;min-width:0;font:800 16px system-ui;letter-spacing:.2em;text-transform:uppercase;padding:12px;border-radius:10px;border:1px solid rgba(124,232,255,.3);background:rgba(255,255,255,.06);color:#fff}
+`;
+  document.head.appendChild(st);
+
+  const sh = document.createElement('div');
+  sh.id = 'nbSheet';
+  sh.innerHTML = '<button class="x" type="button" id="nbShut">&times;</button><h2>YOUR PARTY</h2>' +
+    '<div class="sub">Room code</div><div class="code" id="nbShCode">----</div>' +
+    '<canvas id="nbShQr" width="200" height="200"></canvas>' +
+    '<div class="row"><input id="nbShLink" readonly><button class="act" type="button" id="nbShCopy">COPY</button><button class="act sec" type="button" id="nbShShare">SHARE</button></div>' +
+    '<div class="sub">Players</div><div class="players" id="nbShPlayers"></div>' +
+    '<div class="stat" id="nbShStat"></div>' +
+    '<button class="start" type="button" id="nbShStart">START GAME</button>' +
+    '<div class="sub" style="margin-top:6px">Or join someone else</div>' +
+    '<div class="join"><input id="nbShJoin" maxlength="5" placeholder="CODE"><button class="act" type="button" id="nbShGo">JOIN</button></div>';
+  document.body.appendChild(sh);
+
+  let qrText = '';
+  const drawQr = async (text) => {
+    const cv = $('nbShQr'); if (!cv || !text || text === qrText) return;
+    try {
+      if (!window.qrcode) await new Promise((res, rej) => { const el = document.createElement('script'); el.src = 'lib/qrgen.js'; el.onload = res; el.onerror = rej; document.head.appendChild(el); });
+      const q = window.qrcode(0, 'M'); q.addData(text); q.make();
+      const n = q.getModuleCount(), px = Math.max(2, Math.floor(200 / (n + 8))), sz = (n + 8) * px;
+      cv.width = cv.height = sz; const x = cv.getContext('2d');
+      x.fillStyle = '#fff'; x.fillRect(0, 0, sz, sz); x.fillStyle = '#000';
+      for (let r = 0; r < n; r++) for (let c = 0; c < n; c++) if (q.isDark(r, c)) x.fillRect((c + 4) * px, (r + 4) * px, px, px);
+      cv.style.display = 'block'; qrText = text;
+    } catch (e) { cv.style.display = 'none'; }
+  };
+
+  const net = () => (window.__nbNet && window.__nbNet.NET) || null;
+  const code = () => ($('roomCode') && $('roomCode').textContent.trim()) || (net() && net().room) || '';
+  const link = () => ($('roomLink') && $('roomLink').value) || '';
+
+  const render = () => {
+    if (!sh.classList.contains('on')) return;
+    const c = code();
+    $('nbShCode').textContent = c || '----';
+    const l = link();
+    if (l) { $('nbShLink').value = l; drawQr(l); }
+    const host = net() ? net().mode === 'host' : true;
+    const names = [...($('plist') ? $('plist').querySelectorAll('b') : [])].map((b) => b.textContent.trim()).filter(Boolean);
+    const pl = $('nbShPlayers');
+    pl.innerHTML = names.length ? names.map((n, i) => '<b class="' + (i === 0 || /\(host\)/.test(n) ? 'host' : '') + '">' + n.replace(/[<>&]/g, '') + '</b>').join('') : '<b>waiting for players</b>';
+    $('nbShStat').textContent = ($('mpStatus') ? $('mpStatus').textContent : '').slice(0, 120);
+    const st2 = $('nbShStart');
+    st2.style.display = host ? 'block' : 'none';
+    st2.disabled = names.length < 1;
+    st2.textContent = 'START GAME' + (names.length ? ' (' + names.length + ')' : '');
+  };
+
+  const open = () => { sh.classList.add('on'); render(); };
+  const shut = () => { sh.classList.remove('on'); };
+  $('nbShut').onclick = shut;
+  $('nbShCopy').onclick = async () => {
+    const l = link(); if (!l) return;
+    try { await navigator.clipboard.writeText(l); } catch (e) { const i = $('nbShLink'); i.select(); try { document.execCommand('copy'); } catch (x) {} }
+    $('nbShCopy').textContent = 'COPIED'; setTimeout(() => { $('nbShCopy').textContent = 'COPY'; }, 1500);
+  };
+  $('nbShShare').onclick = async () => {
+    const l = link(); if (!l) return;
+    const c = code();
+    try { if (navigator.share) await navigator.share({ title: 'Neon Breach', text: 'Join my Neon Breach party, code ' + c, url: l }); else { await navigator.clipboard.writeText(l); $('nbShShare').textContent = 'COPIED'; setTimeout(() => { $('nbShShare').textContent = 'SHARE'; }, 1500); } } catch (e) {}
+  };
+  $('nbShStart').onclick = () => { const p = $('play'); if (p) { shut(); p.click(); } };
+  $('nbShGo').onclick = () => {
+    const v = ($('nbShJoin').value || '').trim().toUpperCase(); if (v.length < 4) return;
+    const ri = $('roomIn'); if (ri) ri.value = v;
+    const nj = $('mpJoin'); if (nj) nj.click();
+    $('nbShStat').textContent = 'Joining room ' + v + '...';
+    setTimeout(render, 800);
+  };
+
+  // One tap from the home screen. The home screen is re-rendered by nbhome, so the handler is
+  // delegated from the document: a click on PLAY WITH FRIENDS makes the room if there is not one
+  // yet and opens the sheet. It stops the old handler, which opened the co-op panel instead.
+  const ensureRoom = () => {
+    const n = net(); if (!n) return;
+    if (n.mode === 'host' || n.room) return;
+    const nk = $('nick'); if (nk && !nk.value.trim()) nk.value = 'Player' + Math.floor(Math.random() * 90 + 10);
+    try { window.__nbNet.hostCreate(); } catch (e) {}
+  };
+  document.addEventListener('click', (e) => {
+    const t = e.target && e.target.closest ? e.target.closest('#nbhParty') : null;
+    if (!t) return;
+    e.preventDefault(); e.stopPropagation();
+    ensureRoom(); open(); setTimeout(render, 700); setTimeout(render, 2500);
+  }, true);
+
+  // A guest who opened an invite link lands in the room on its own; show them the same sheet.
+  if (new URLSearchParams(location.search).get('room')) setTimeout(() => { open(); setTimeout(render, 1200); }, 2500);
+
+  setInterval(render, 700);
+  window.__nbSheetOpen = open;
+})();
