@@ -75,6 +75,21 @@
     font-size:12px; letter-spacing:.18em; display:flex; align-items:center; justify-content:center; }
   #fire:active { background:rgba(255,150,80,.45); }
   #fps { position:absolute; right:14px; bottom:8px; font-size:10px; color:#6f6490; letter-spacing:.1em; }
+
+  /* ---------- narrow screens: keep the thumbs clear of the readouts ---------- */
+  @media (max-width: 560px) {
+    #tag { top: calc(10px + env(safe-area-inset-top,0px)); left: 10px; padding: 6px 9px; font-size: 9.5px; }
+    #kills { top: calc(10px + env(safe-area-inset-top,0px)); right: 10px; padding: 6px 9px; font-size: 10px; }
+    #kills b { font-size: 14px; }
+    #healthWrap { top: calc(46px + env(safe-area-inset-top,0px)); left: 10px; bottom: auto; width: 42vw; padding: 6px 9px; }
+    #healthWrap .lbl { font-size: 9px; }
+    #healthWrap .bar { height: 7px; margin-top: 5px; }
+    #wave { top: calc(46px + env(safe-area-inset-top,0px)); right: 10px; left: auto; bottom: auto; transform: none; padding: 6px 9px; font-size: 10px; }
+    #stick { left: 16px; bottom: calc(18px + env(safe-area-inset-bottom,0px)); width: 104px; height: 104px; }
+    #stick i { width: 46px; height: 46px; margin: -23px 0 0 -23px; }
+    #fire { right: 16px; bottom: calc(26px + env(safe-area-inset-bottom,0px)); width: 92px; height: 92px; }
+    #fps { right: 10px; bottom: calc(4px + env(safe-area-inset-bottom,0px)); }
+  }
 </style>
 </head>
 <body>
