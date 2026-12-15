@@ -685,6 +685,6 @@ document.getElementById('play').addEventListener('click', startPlay);
 document.getElementById('watch').addEventListener('click', () => { audio.start(); audio.resume(); enterShowcase(); });
 if (FORCE_SHOWCASE) { setTimeout(() => { audio.start(); enterShowcase(); }, 60); }
 
-window.__preview = { player, lanterns, scene, camera, renderer, startPlay, enterShowcase, audio };
+window.__preview = { player, lanterns, scene, camera, renderer, startPlay, enterShowcase, audio, shoot: playerShoot, spawn: spawnLantern, hurt: hurtPlayer };
 updateHud();
 requestAnimationFrame(frame);
