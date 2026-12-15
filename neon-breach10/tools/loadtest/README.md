@@ -38,3 +38,17 @@ snapshot on more than one relay server.
 
 Measured on v12e235, ten clients, public brokers, wave 8, 39 enemies: 4 unique snapshots per
 client per second before, 15-16 after. Join failures on the free brokers did not move (6-7 of 10).
+
+### --brokers (v12e238)
+
+Which relay servers the protocol clients connect to, so the shipped configuration can be measured:
+
+    --brokers public    the three free brokers only: a phone that cannot reach our relay
+    --brokers all       our relay plus the free brokers: a phone that reaches all four (default config)
+    --brokers private   our relay only
+
+`public` is the default. Before v12e238 the host published snapshots only on our relay, so a
+`--brokers public` run showed ten players in the host lobby with 0 snapshots per client: a phone
+that could not reach our relay was welcomed and then got no frames. After v12e238 the same run
+delivers 5 snapshots per client per second, and `--brokers all` is unchanged at 15.
+

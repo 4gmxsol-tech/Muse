@@ -24,6 +24,16 @@ const WARMUP = +(argv.warmup ?? 12);
 const LOCAL = argv.local === '1';
 const LIVE = argv.live || (LOCAL ? 'http://127.0.0.1:8099/' : 'https://4gmxsol-tech.github.io/Muse/neon-breach10/');
 const PUB = ['wss://broker.emqx.io:8084/mqtt', 'wss://test.mosquitto.org:8081/', 'wss://broker.hivemq.com:8884/mqtt'];
+// --brokers picks which relay servers the protocol clients connect to, so the shipped
+// configuration (private relay first) can be measured as well as the public fallback:
+//   public (default) = the three free brokers, i.e. a phone that cannot reach our relay
+//   all              = our relay plus the free brokers, i.e. a phone that reaches all four
+//   private          = our relay only
+const PRIV_URL = 'wss://pa5e1acf.aka.eu-central-1.emqxsl.com:8084/mqtt';
+const PRIV_OPT = { username: 'neonbreach', password: 'kFtwCLfiilrnzxjU1E7QV0CEg_xacwus' };
+const BSEL = argv.brokers || 'public';
+const CONN = BSEL === 'all' ? [PRIV_URL, ...PUB] : BSEL === 'private' ? [PRIV_URL] : PUB;
+const bopt = (u) => (u === PRIV_URL ? PRIV_OPT : {});
 const broker = null;
 const httpSrv = http.createServer((req, res) => {
   const u = decodeURIComponent(req.url.split('?')[0]);
@@ -76,7 +86,7 @@ function mkClient(i) {
   const cid = 'lt' + i + Math.random().toString(36).slice(2, 6);
   const topic = `nb7/${CODE}/c/${cid}`;
   const c = { i, cid, snaps: 0, snapBytes: 0, snapMax: 0, pongs: 0, rtts: [], wel: false, enemies: 0, err: null };
-  const conns = PUB.map((u) => mqtt.connect(u, { clientId: cid + '-' + Math.random().toString(36).slice(2, 5), protocolVersion: 4, clean: true, keepalive: 30, reconnectPeriod: 4000, connectTimeout: 15000 }));
+  const conns = CONN.map((u) => mqtt.connect(u, { ...bopt(u), clientId: cid + '-' + Math.random().toString(36).slice(2, 5), protocolVersion: 4, clean: true, keepalive: 30, reconnectPeriod: 4000, connectTimeout: 15000 }));
   const mc = conns[0];
   c.mc = mc; c.conns = conns;
   const send = (m) => { try { mc.publish(`nb7/${CODE}/h`, JSON.stringify({ c: cid, m }), { qos: 0 }); } catch (e) {} };

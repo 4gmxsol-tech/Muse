@@ -4831,7 +4831,7 @@ function netBroadcastSnap(s) {
   if (!anyRelay || !RELAY.host) return;
   if (txt === null) { try { txt = JSON.stringify(s); } catch (e) { return; } }
   const topic = 'nb7/' + RELAY.host.code + '/b';
-  for (const m of relayPubTargets(RELAY.host.live)) { try { m.publish(topic, txt); } catch (e) {} }
+  for (const m of relaySnapTargets()) { try { m.publish(topic, txt); } catch (e) {} }
 }
 function spawnX() { return NET.mode === 'solo' ? 0 : ((NET.pid % 8) - 3.5) * 3; }
 function spawnZ(pid) { return (TH.spawnZ || 22) - Math.floor(pid / 8) * 3; }
@@ -5174,6 +5174,36 @@ const mqttFor = (u, cid) => { const b = BROKERS.find((x) => x.u === u) || {}; co
 // With our own relay up, one publish is enough; the public brokers only get mirrored copies when it
 // is not, which is also what keeps our monthly traffic quota from being spent three times over.
 function relayPubTargets(live) { const l = (live || []).filter((m) => m.ready); const p = l.filter((m) => m.primary); return p.length ? p : l; }
+// A player's own packets go out on every relay server that player is connected to. They are small
+// (about 2 KB/s per player), and publishing them on our relay only means the player goes silent for
+// the whole room the moment our relay drops the host.
+function relayClientTargets(live) { return (live || []).filter((m) => m.ready); }
+// Snapshots go to our own relay, plus any other relay server a player in this room is actually on.
+// Without that second copy, a phone that cannot reach our relay (quota spent, carrier block) is
+// welcomed through the free brokers and then sits in the room on a frozen screen: it is in the
+// player list, and it receives no frames at all.
+// One publish per relay server that the players in this room are actually reachable on: our own
+// relay for everyone who can reach it, plus the free broker a player fell back to. A phone publishes
+// its own packets on every server it is connected to, so the host knows per player which servers are
+// carrying them, and a room where everyone reaches our relay still costs one publish per tick.
+function rcTouch(rc, m) { rc.last = performance.now(); rc.broker = m; if (!rc.bseen) rc.bseen = new Map(); rc.bseen.set(m, rc.last); }
+function relaySnapTargets() {
+  const live = ((RELAY.host && RELAY.host.live) || []).filter((m) => m.ready);
+  if (!live.length) return [];
+  const now = performance.now(), out = new Set();
+  let any = false;
+  if (RELAY.host) for (const c of RELAY.host.conns.values()) {
+    if (!c.open) continue;
+    any = true;
+    const seen = c.bseen;
+    if (!seen || !seen.size) { const p = live.find((m) => m.primary); out.add(p || live[0]); continue; }
+    let best = null;
+    for (const [m, t] of seen) { if (now - t > 20000 || !m.ready) continue; if (m.primary) { best = m; break; } if (!best || t > (seen.get(best) || 0)) best = m; }
+    if (best) out.add(best);
+  }
+  if (!any) { const p = live.filter((m) => m.primary); return p.length ? p : live; }
+  return [...out];
+}
 class RConn { constructor(send) { this.open = true; this.h = {}; this._send = send; this.relay = true; } on(e, f) { this.h[e] = f; } emit(e, a) { if (this.h[e]) this.h[e](a); } send(m) { this._send(m); } close() { this.open = false; try { this._send({ t: 'bye' }); } catch (x) {} } }
 const RELAY = { host: null, relayOk: false };
 async function relayConnectAll(code, cid, subTopic, onmsg) {
@@ -5191,9 +5221,9 @@ async function relayHostStart(code) {
   const onmsg = (m, t, p) => {
     let d; try { d = JSON.parse(p); } catch (e) { return; } if (!d || !d.c || !d.m || typeof d.m !== 'object') return;
     const cid = String(d.c).slice(0, 12); let rc = RELAY.host ? RELAY.host.conns.get(cid) : null;
-    if (d.m.t === 'ping') { if (rc) { rc.last = performance.now(); rc.broker = m; } m.publish('nb7/' + code + '/c/' + cid, JSON.stringify({ t: 'pong' })); if (!rc) return; return; }
+    if (d.m.t === 'ping') { if (rc) rcTouch(rc, m); m.publish('nb7/' + code + '/c/' + cid, JSON.stringify({ t: 'pong' })); if (!rc) return; return; }
     if (!rc) { if (d.m.t !== 'hi' || !RELAY.host) return; rc = new RConn((msg) => { const txt = JSON.stringify(msg); const l = (RELAY.host && RELAY.host.live) || []; const t = l.filter((x) => x.ready); const use = t.length ? t : (rc.broker ? [rc.broker] : []); for (const b of use) { try { b.publish('nb7/' + code + '/c/' + cid, txt); } catch (e) {} } }); rc.pubB = (msg) => { const b = (RELAY.host && RELAY.host.live.find((x) => x.ready)) || rc.broker; if (b) b.publish('nb7/' + code + '/b', JSON.stringify(msg)); }; rc.broker = m; rc.cid = cid; RELAY.host.conns.set(cid, rc); hostAccept(rc); }
-    rc.last = performance.now(); rc.broker = m;
+    rcTouch(rc, m);
     if (d.m.t === 'bye') { rc.emit('close'); RELAY.host.conns.delete(cid); return; }
     rc.emit('data', d.m);
   };
@@ -5399,7 +5429,7 @@ function tryRelayJoin(code, timeoutMs, abort) {
     let got = false, mq = null, done = false, last = performance.now();
     // Every packet goes out on every relay server we are connected to: one public broker drops
     // enough packets to stall a player. The host treats repeats as repeats (same cid, same pid).
-    const c = new RConn((m) => { const txt = JSON.stringify({ c: cid, m }); for (const o of relayPubTargets(live)) { try { o.publish('nb7/' + code + '/h', txt); } catch (e) {} } });
+    const c = new RConn((m) => { const txt = JSON.stringify({ c: cid, m }); for (const o of relayClientTargets(live)) { try { o.publish('nb7/' + code + '/h', txt); } catch (e) {} } });
     c.on('close', onNetClose);
     const fin = (v) => { if (done) return; done = true; clearTimeout(to); clearInterval(hiv); if (!v) { c.open = false; try { for (const o of live) o.close(); } catch (e) {} } resolve(v); };
     const live = await relayConnectAll(code, 'nbc', ['nb7/' + code + '/c/' + cid, 'nb7/' + code + '/b'], (m, t, p) => { let d; try { d = JSON.parse(p); } catch (e) { return; } last = performance.now(); if (d.t === 'pong') { if (got) { const rtt = performance.now() - _pingT; NET.rtt = Math.round(rtt); if (NET.started) nbReconShow(rtt > 2000, rtt > 2000 ? 'Weak connection - the game may lag' : undefined); } return; } if (c.open) { if (d.t === 'wel') { got = true; if (abort && abort.aborted) { fin(null); return; } fin(c); } clientMsg(d); } });
@@ -5446,6 +5476,18 @@ async function joinChain(code, silent) {
 }
 let _nbRecon = null, _pingT = 0;
 function nbReconShow(on, txt) { if (!_nbRecon) { _nbRecon = document.createElement('div'); _nbRecon.id = 'nbRecon'; _nbRecon.style.cssText = 'position:fixed;top:10px;left:50%;transform:translateX(-50%);z-index:9998;background:rgba(10,14,30,.92);border:1px solid #ffb25a;color:#ffd9a0;padding:8px 16px;border-radius:12px;font:600 14px system-ui;pointer-events:none;display:none'; _nbRecon.textContent = txt || 'Connection dropped - reconnecting, stay on this screen'; document.body.appendChild(_nbRecon); } _nbRecon.style.display = on ? 'block' : 'none'; }
+// A relayed player can be in the room and get no frames at all (a relay server that carries the join
+// but not the snapshots, or the host on a server this phone cannot reach). Say it on screen instead
+// of leaving a frozen arena that looks like a slow phone.
+let _nbSnapWarn = null;
+setInterval(() => {
+  if (NET.mode !== 'client' || !NET.started || state.over) { if (_nbSnapWarn) _nbSnapWarn.style.display = 'none'; return; }
+  const quiet = performance.now() - (NET.lastSnap || 0);
+  if (quiet < 4000) { if (_nbSnapWarn) _nbSnapWarn.style.display = 'none'; return; }
+  if (!_nbSnapWarn) { _nbSnapWarn = document.createElement('div'); _nbSnapWarn.id = 'nbSnapWarn'; _nbSnapWarn.style.cssText = 'position:fixed;bottom:104px;left:50%;transform:translateX(-50%);z-index:9998;background:rgba(40,10,10,.92);border:1px solid #ff6a4a;color:#ffd0c4;padding:8px 14px;border-radius:12px;font:600 13px system-ui;max-width:88vw;text-align:center;pointer-events:none'; document.body.appendChild(_nbSnapWarn); }
+  _nbSnapWarn.textContent = 'No game data from the host for ' + Math.round(quiet / 1000) + 's. This connection is not carrying the room.';
+  _nbSnapWarn.style.display = 'block';
+}, 1000);
 function finishOk(c, how) {
   nbReconShow(false);
   NET.mode = 'client'; if (c._peer) NET.peer = c._peer; NET.hostConn = c; NET.joining = false; NET.via = how; NET.reconn = 0; netUi();
@@ -5606,7 +5648,7 @@ function clientMsg(m) {
     case 'boom': { const b = barrels[m.i]; if (b) explode(b); break; }
     case 'fire': { const p = NET.players.get(m.pid); if (p) avatarFire(p, m.cur); break; }
     case 'over': if (state.over) break; NET.started = false; if (m.pvp) { state.over = true; state.alive = false; state.phase = 'over'; state.respawnT = 0; setZoom(false); if (document.exitPointerLock) document.exitPointerLock(); tc.fire = false; mouseDown = false; setMusic(false); sfx('win'); showMenu(m.wname || 'MATCH OVER', 'PvP arena - first to ' + (m.target || 10) + ' kills.<br>' + pvpTable(m.rows), 'BACK TO LOBBY', true); break; } if (window.__nbBoardRows) window.__nbBoardRows(m.rows, m.w, false); state.over = true; state.alive = false; state.phase = 'over'; setZoom(false); if (document.exitPointerLock) document.exitPointerLock(); setMusic(false); sfx(m.win ? 'win' : 'lose'); showMenu(m.win ? (isStory() ? 'CAMPAIGN COMPLETE' : 'VICTORY') : 'YOU FELL', (m.win ? (isStory() ? 'The breach is closed. The team cleared all five stages.<br>' : 'The team cleared all ' + maxWave() + ' waves.<br>') : 'The team fell on wave <b>' + m.w + '</b>.<br>') + 'Team score <b>' + m.sc + '</b><br><b>+' + awardCores(m.win, m.w, m.sc) + ' cores</b>' + sbTable(m.rows), 'BACK TO LOBBY', true); break;
-    case 's': NET.snapN = (NET.snapN || 0) + 1; if (m.sq) { if (m.sq <= (NET.sqSeen || 0)) break; NET.sqSeen = m.sq; } applySnap(m); break;
+    case 's': NET.snapN = (NET.snapN || 0) + 1; NET.lastSnap = performance.now(); if (m.sq) { if (m.sq <= (NET.sqSeen || 0)) break; NET.sqSeen = m.sq; } applySnap(m); break;
   }
 }
 function clientKill(e) {
