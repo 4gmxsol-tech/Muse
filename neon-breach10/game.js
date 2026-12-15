@@ -1206,6 +1206,87 @@ if (MAP === 'neon') {
   })();
 }
 
+// ---- Glacier: the ice wall the field sits at the foot of, with its cave mouth lit ----
+// Every piece stands beyond the north wall and none of it is added to colliders, so the ice
+// field plays exactly as it did: same drifts, same cover, same long sight lines.
+if (MAP === 'glacier') {
+  const low = settings.quality === 'low';
+  const rig = new THREE.Group(); scene.add(rig);
+  const iceHi = new THREE.MeshBasicMaterial({ color: 0x8fb6d2, fog: false });
+  const iceMid = new THREE.MeshBasicMaterial({ color: 0x53788f, fog: false });
+  const iceDk = new THREE.MeshBasicMaterial({ color: 0x2f5068, fog: false });
+  const put = (w, h, d, x, y, z, mat) => { const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), mat || iceMid); m.position.set(x, y, z); rig.add(m); return m; };
+  const Z0 = -(R + 8);
+  // the wall itself: stepped columns of ice, tallest at the middle, each with a lit cap
+  const cols = low ? 8 : 13;
+  for (let i = 0; i < cols; i++) {
+    const t = cols > 1 ? i / (cols - 1) : 0.5;
+    const x = -38 + t * 76 + (Math.random() - 0.5) * 2.6;
+    const peak = 9 + 21 * Math.sin(Math.PI * (0.12 + t * 0.76)) + Math.random() * 4;
+    const tilt = (Math.random() - 0.5) * 0.14, zj = (Math.random() - 0.5) * 3.4;
+    const a = put(7.4, peak, 9.5, x, peak / 2, Z0 - 3.5 + zj, iceMid); a.rotation.y = tilt; a.rotation.z = tilt * 0.4;
+    const b = put(5.8, peak * 0.5, 5.5, x + (Math.random() - 0.5) * 2.2, peak * 0.76, Z0 + 2.0 + zj, iceHi); b.rotation.y = tilt * 1.4; b.rotation.z = tilt * 0.6;
+    const c = put(4.2, peak * 0.22, 3.6, x + (Math.random() - 0.5) * 3.0, peak * 0.98, Z0 + 3.0 + zj, iceDk); c.rotation.y = tilt * 2.0;
+  }
+  // the cave mouth: a dark recess in the foot of the wall, with the cold light inside it
+  const mouth = put(11.0, 9.4, 3.0, 0, 4.7, Z0 + 4.0, new THREE.MeshBasicMaterial({ color: 0x14283a, fog: false }));
+  const inner = new THREE.Mesh(new THREE.PlaneGeometry(7.0, 7.4), new THREE.MeshBasicMaterial({ color: 0x8fe6ff, transparent: true, opacity: 0.30, blending: THREE.AdditiveBlending, depthWrite: false, fog: false }));
+  inner.position.set(0, 4.4, Z0 + 5.6); rig.add(inner);
+  const core = new THREE.Sprite(new THREE.SpriteMaterial({ map: GLOWTEX, color: 0xd8f6ff, transparent: true, opacity: 0.75, blending: THREE.AdditiveBlending, depthWrite: false, fog: false }));
+  core.scale.set(9, 10, 1); core.position.set(0, 4.6, Z0 + 6.2); rig.add(core);
+  const spill = new THREE.Sprite(new THREE.SpriteMaterial({ map: GLOWTEX, color: 0xaee8ff, transparent: true, opacity: 0.22, blending: THREE.AdditiveBlending, depthWrite: false, fog: false }));
+  spill.scale.set(30, 30, 1); spill.position.set(0, 1.0, Z0 + 12); rig.add(spill);
+  if (!low) {
+    const fan = new THREE.Mesh(new THREE.CylinderGeometry(1.2, 7.5, 30, 14, 1, true), new THREE.MeshBasicMaterial({ color: 0xaee8ff, transparent: true, opacity: 0.035, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide, fog: false }));
+    fan.position.set(0, 4.0, Z0 + 20); fan.rotation.x = -1.30; rig.add(fan);
+  }
+  // icicles along the lip of the wall
+  const icicles = [];
+  const iceMat = new THREE.MeshBasicMaterial({ color: 0xeaf8ff, transparent: true, opacity: 0.85, fog: false });
+  for (let i = 0; i < (low ? 8 : 16); i++) {
+    const t = i / (low ? 7 : 15);
+    const x = -34 + t * 68 + (Math.random() - 0.5) * 2;
+    const h = 1.6 + Math.random() * 3.4;
+    const c = new THREE.Mesh(new THREE.ConeGeometry(0.42 + Math.random() * 0.3, h, 6), iceMat);
+    c.rotation.x = Math.PI; c.position.set(x, 8.6 - h / 2 + Math.random() * 1.2, Z0 + 4.6); rig.add(c); icicles.push(c);
+  }
+  // sun glitter on the ice face
+  const glitter = [];
+  for (let i = 0; i < (low ? 6 : 14); i++) {
+    const g = new THREE.Sprite(new THREE.SpriteMaterial({ map: GLOWTEX, color: 0xeaffff, transparent: true, opacity: 0.3, blending: THREE.AdditiveBlending, depthWrite: false, fog: false }));
+    g.scale.set(1.4, 1.4, 1);
+    g.position.set((Math.random() - 0.5) * 60, 6 + Math.random() * 22, Z0 + 3 + Math.random() * 3);
+    rig.add(g); glitter.push(g);
+  }
+  // snow blowing off the ridge, so the wall reads as wind-carved and alive
+  const drift = [];
+  for (let i = 0; i < (low ? 6 : 12); i++) {
+    const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: GLOWTEX, color: 0xffffff, transparent: true, opacity: 0.3, depthWrite: false, fog: false }));
+    s.scale.set(7 + Math.random() * 7, 2.6, 1);
+    s.position.set((Math.random() - 0.5) * 50, 20 + Math.random() * 6, Z0 + 2);
+    s.userData.v = 1.4 + Math.random() * 1.6; s.userData.y = s.position.y;
+    rig.add(s); drift.push(s);
+  }
+  const t0 = performance.now();
+  (function tick() {
+    const t = (performance.now() - t0) / 1000;
+    core.material.opacity = 0.30 + 0.05 * Math.sin(t * 1.9);
+    inner.material.opacity = 0.26 + 0.05 * Math.sin(t * 2.7 + 1);
+    spill.material.opacity = 0.10 + 0.02 * Math.sin(t * 1.3 + 2);
+    for (let i = 0; i < glitter.length; i++) {
+      glitter[i].material.opacity = 0.12 + 0.30 * Math.pow(0.5 + 0.5 * Math.sin(t * (1.6 + i * 0.37) + i * 2.1), 6);
+    }
+    for (let i = 0; i < drift.length; i++) {
+      const s = drift[i];
+      s.position.x += s.userData.v * 0.016;
+      if (s.position.x > 34) s.position.x = -34;
+      s.position.y = s.userData.y + Math.sin(t * 0.7 + i) * 0.8;
+      s.material.opacity = 0.10 + 0.10 * (0.5 + 0.5 * Math.sin(t * 0.9 + i * 1.7));
+    }
+    requestAnimationFrame(tick);
+  })();
+}
+
 // sandbag lines
 function sandbags(x, z, n, rot) {
   for (let i = 0; i < n; i++) for (let r = 0; r < 2; r++) {
