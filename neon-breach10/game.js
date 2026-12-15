@@ -5198,7 +5198,7 @@ function relaySnapTargets() {
     const seen = c.bseen;
     if (!seen || !seen.size) { const p = live.find((m) => m.primary); out.add(p || live[0]); continue; }
     let best = null;
-    for (const [m, t] of seen) { if (now - t > 20000 || !m.ready) continue; if (m.primary) { best = m; break; } if (!best || t > (seen.get(best) || 0)) best = m; }
+    for (const [m, t] of seen) { if (now - t > 3000 || !m.ready) continue; if (m.primary) { best = m; break; } if (!best || t > (seen.get(best) || 0)) best = m; }
     if (best) out.add(best);
   }
   if (!any) { const p = live.filter((m) => m.primary); return p.length ? p : live; }
@@ -5480,6 +5480,21 @@ async function joinChain(code, silent) {
 }
 let _nbRecon = null, _pingT = 0;
 function nbReconShow(on, txt) { if (!_nbRecon) { _nbRecon = document.createElement('div'); _nbRecon.id = 'nbRecon'; _nbRecon.style.cssText = 'position:fixed;top:10px;left:50%;transform:translateX(-50%);z-index:9998;background:rgba(10,14,30,.92);border:1px solid #ffb25a;color:#ffd9a0;padding:8px 16px;border-radius:12px;font:600 14px system-ui;pointer-events:none;display:none'; _nbRecon.textContent = txt || 'Connection dropped - reconnecting, stay on this screen'; document.body.appendChild(_nbRecon); } _nbRecon.style.display = on ? 'block' : 'none'; }
+// The host side of the same silence. A guest whose link dies stops sending, so their character just
+// stands there while the host keeps playing: the host has no idea the other person is frozen. Name
+// them on screen for as long as they are quiet, and say so when the relay itself is gone.
+let _nbHostWarn = null;
+setInterval(() => {
+  if (NET.mode !== 'host' || !NET.started || state.over) { if (_nbHostWarn) _nbHostWarn.style.display = 'none'; return; }
+  const now = performance.now(), quiet = [];
+  for (const [pid, c] of NET.conns) { if (!pid || !c.open) continue; const pl = NET.players.get(pid); const q = now - (c.__seen || now); if (pl && q > 5000) quiet.push(pl.name + ' ' + Math.round(q / 1000) + 's'); }
+  const relayClients = [...NET.conns.values()].filter((c) => c.relay && c.open).length;
+  const relayUp = RELAY.host ? RELAY.host.live.filter((m) => m.ready).length : 0;
+  if (!quiet.length && !(relayClients && !relayUp)) { if (_nbHostWarn) _nbHostWarn.style.display = 'none'; return; }
+  if (!_nbHostWarn) { _nbHostWarn = document.createElement('div'); _nbHostWarn.id = 'nbHostWarn'; _nbHostWarn.style.cssText = 'position:fixed;top:10px;left:50%;transform:translateX(-50%);z-index:9998;background:rgba(40,10,10,.92);border:1px solid #ff6a4a;color:#ffd0c4;padding:8px 14px;border-radius:12px;font:600 13px system-ui;max-width:90vw;text-align:center;pointer-events:none'; document.body.appendChild(_nbHostWarn); }
+  _nbHostWarn.textContent = quiet.length ? 'No word from ' + quiet.join(', ') + ' - they may be frozen on their screen.' : 'Relay lost - the players on it will freeze. Direct players are unaffected.';
+  _nbHostWarn.style.display = 'block';
+}, 1000);
 // A relayed player can be in the room and get no frames at all (a relay server that carries the join
 // but not the snapshots, or the host on a server this phone cannot reach). Say it on screen instead
 // of leaving a frozen arena that looks like a slow phone.

@@ -168,6 +168,10 @@ if (argv.cpu === '1') {
   }
   cpu = { totalMs: Math.round(total), top: [...self.entries()].sort((a, b) => b[1] - a[1]).slice(0, 22).map(([k, v]) => [k, Math.round(v)]) };
 }
+// --killsocket N: at N seconds into the run, kill client 1's connection to the first broker it
+// joined (our relay when --brokers all). That is the mid-session relay death a real guest hit.
+const KILLAT = +(argv.killsocket || 0);
+if (KILLAT) setTimeout(() => { try { clients[0].conns[0].end(true); } catch (e) {} console.log('KILLED client1 broker0 at ' + KILLAT + 's'); }, KILLAT * 1000);
 const samples = [];
 let prev = clients.map((c) => ({ snaps: c.snaps, uniq: c.uniq || 0, bytes: c.snapBytes, pongs: c.pongs, rtt: c.rtts.length }));
 for (let s = 0; s < SECONDS; s++) {
@@ -193,6 +197,7 @@ for (let s = 0; s < SECONDS; s++) {
     uniqPerClient: +(rows.reduce((a, r) => a + r.uniq, 0) / Math.max(1, clients.length)).toFixed(1),
     snapBytesAvg: totSnaps ? Math.round(totBytes / totSnaps) : 0,
     outBytesPerSec: totBytes,
+    perClientUniq: rows.map((r) => +(+r.uniq).toFixed(1)),
     rttMed: allRtt.length ? allRtt[Math.floor(allRtt.length / 2)] : null,
     rttMax: allRtt.length ? allRtt[allRtt.length - 1] : null,
     rttN: allRtt.length,
@@ -219,6 +224,9 @@ const summary = {
   errors: pageErrors.slice(0, 5),
   clientErrs: clients.filter((c) => c.err).map((c) => c.err).slice(0, 3),
 };
+try { const w = await page.evaluate(() => { const e = document.getElementById('nbHostWarn'); return e && e.style.display !== 'none' ? e.textContent : '(none)'; }); console.log('HOSTWARN ' + w); } catch (e) {}
+console.log('PERCLIENT uniq ' + clients.map((c, i) => 'c' + (i + 1) + '=' + (c.uniq || 0)).join(' '));
+if (KILLAT) console.log('PERCLIENT uniq/sec by second ' + JSON.stringify(samples.map((x) => (x.perClientUniq || []).map((v) => +(+v).toFixed(1)))));
 console.log('SUMMARY ' + JSON.stringify(summary));
 fs.writeFileSync(OUT, JSON.stringify({ summary, samples, snapObj: clients[0] && clients[0].snapObj }, null, 1));
 

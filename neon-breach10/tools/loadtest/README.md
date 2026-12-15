@@ -52,3 +52,14 @@ Which relay servers the protocol clients connect to, so the shipped configuratio
 that could not reach our relay was welcomed and then got no frames. After v12e238 the same run
 delivers 5 snapshots per client per second, and `--brokers all` is unchanged at 15.
 
+
+### --killsocket (v12e240)
+
+    node loadtest-any.mjs --local 1 --root /path/to/neon-breach10 --clients 6 --seconds 12 --brokers all --killsocket 4
+
+At N seconds it kills client 1's connection to the first broker it joined (our relay under
+`--brokers all`), which is the mid-session relay death a real guest hit on Dec 15, and it prints
+`HOSTWARN`, the host-side silence banner text at the end of the run. Caveat measured on Dec 15:
+from this sandbox the free brokers refuse connections (connack timeout), so a killed client has no
+second broker to receive on and its unique snapshots stay at 0; the host's recovery to another
+broker cannot be demonstrated here.
