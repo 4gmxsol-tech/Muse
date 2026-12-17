@@ -6166,7 +6166,7 @@ async function drawQr(cv, text) {
 async function lanShowQr() {
   const cv = $('lanQr'), v = $('lanOut').value; if (!cv) return;
   if (!v) { cv.style.display = 'none'; return; }
-  try { if (!window.qrcode) await lanLoad('lib/qrgen.js'); const q = window.qrcode(0, 'L'); q.addData(v); q.make(); const n = q.getModuleCount(), px = Math.max(2, Math.floor(300 / (n + 8))), sz = (n + 8) * px; cv.width = cv.height = sz; const x = cv.getContext('2d'); x.fillStyle = '#fff'; x.fillRect(0, 0, sz, sz); x.fillStyle = '#000'; for (let r = 0; r < n; r++) for (let c = 0; c < n; c++) if (q.isDark(r, c)) x.fillRect((c + 4) * px, (r + 4) * px, px, px); cv.style.display = 'block'; cv.style.width = '270px'; cv.style.height = '270px'; cv.style.imageRendering = 'pixelated'; }
+  try { if (!window.qrcode) await lanLoad('lib/qrgen.js'); let q = null; for (let tv = 1; tv <= 40 && !q; tv++) { try { const cand = window.qrcode(tv, 'L'); cand.addData(v); cand.make(); q = cand; } catch (e) {} } if (!q) throw new Error('qr too long'); const n = q.getModuleCount(), px = Math.max(2, Math.floor(300 / (n + 8))), sz = (n + 8) * px; cv.width = cv.height = sz; const x = cv.getContext('2d'); x.fillStyle = '#fff'; x.fillRect(0, 0, sz, sz); x.fillStyle = '#000'; for (let r = 0; r < n; r++) for (let c = 0; c < n; c++) if (q.isDark(r, c)) x.fillRect((c + 4) * px, (r + 4) * px, px, px); cv.style.display = 'block'; cv.style.width = '270px'; cv.style.height = '270px'; cv.style.imageRendering = 'pixelated'; }
   catch (e) { cv.style.display = 'none'; lanSay('Could not draw the QR. Use Copy / Share instead.'); }
 }
 let lanScanOn = false;
