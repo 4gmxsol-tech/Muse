@@ -6083,13 +6083,17 @@ function joinRoom(code) {
     // game for well over a minute with no answer. From a link it now tries three quick rounds, then drops
     // back to solo, closes the panel and takes the room out of the URL so a reload does not repeat it.
     const maxRounds = NET.autoJoin ? 2 : 6;
-    const t0 = performance.now();
+    // v12e267: a join must never hang. Whatever the transports do, the player gets an answer inside
+    // this budget: 12 s from an invite link, 20 s when they typed the code themselves.
+    const t0 = performance.now(), hardAt = t0 + (NET.autoJoin ? 12000 : 20000);
     while (NET.joining && round < maxRounds) {
       round++;
-      // a single transport ladder can hang for a minute on a dead room; from a link we do not wait for it
-      const c = NET.autoJoin
-        ? await Promise.race([joinChain(code, false), new Promise((r) => setTimeout(() => r(null), Math.max(1000, 7000 - (performance.now() - t0))))])
-        : await joinChain(code, false);
+      const budget = Math.max(800, hardAt - performance.now());
+      const c = await Promise.race([joinChain(code, false), new Promise((r) => setTimeout(() => r('__timeout'), budget))]);
+      if (c === '__timeout') break;
+      // every transport reports the same thing for a room that does not exist, so stop at the first
+      // answer instead of walking the whole ladder: a dead code fails in seconds, not twenty
+      if (/room not found/i.test(diagStr())) break;
       if (c) { NET.autoJoin = false; finishOk(c, NET.via); return; }
       if (!NET.joining) return;
       const wait = Math.min(NET.autoJoin ? 4000 : 12000, 1500 * round);
@@ -6098,7 +6102,9 @@ function joinRoom(code) {
     }
     if (NET.joining) {
       NET.joining = false; netUi(); const _auto = NET.autoJoin; NET.autoJoin = false; NET.room = '';
-      mpStatus('Could not connect to room ' + code + ' after ' + round + ' rounds. Tried: ' + diagStr() + '. Check the code and that the host lobby is open, then press Join to retry.');
+      const _why = diagStr();
+      mpStatus('Could not connect to room ' + code + ' (' + Math.round((performance.now() - t0) / 1000) + 's). What was tried: ' + _why + '. The room may be closed, or your network may block the relay. Press Join to retry, or play solo.');
+      try { console.warn('[net] join failed for room ' + code + ' after ' + Math.round((performance.now() - t0) / 1000) + 's; paths: ' + _why); } catch (e) {}
       if (_auto) {
         NET.fallbackMsg = 'Room ' + code + ' is not open. You are solo on ' + (TH.name || MAP) + '. Press Create room to start a new one.';
         try { const u = new URL(location.href); u.searchParams.delete('room'); history.replaceState(null, '', u.pathname + u.search); } catch (e) {}
