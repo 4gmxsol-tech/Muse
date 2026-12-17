@@ -672,6 +672,13 @@ function addBox(x, z, w, d, h, mat) {
 }
 const floor = new THREE.Mesh(new THREE.PlaneGeometry(R * 2, R * 2), new THREE.MeshStandardMaterial({ map: floorTex, bumpMap: floorBump, bumpScale: 0.6, roughness: 0.92, metalness: 0.04 }));
 floor.material.color.setRGB(...TH.floorTint);
+// a soft light falloff baked into the floor's own vertices: the arena reads as lit from the middle
+// instead of flat, and it costs no extra draw call and no extra light on any preset.
+{ const _fg = new THREE.PlaneGeometry(R * 2, R * 2, 10, 10);
+  const _p = _fg.attributes.position, _c = new Float32Array(_p.count * 3);
+  for (let i = 0; i < _p.count; i++) { const _d = Math.min(1, Math.hypot(_p.getX(i), _p.getY(i)) / R); const _k = 1 - 0.42 * Math.pow(_d, 1.6); _c[i * 3] = _k; _c[i * 3 + 1] = _k; _c[i * 3 + 2] = _k; }
+  _fg.setAttribute('color', new THREE.BufferAttribute(_c, 3));
+  floor.geometry.dispose(); floor.geometry = _fg; floor.material.vertexColors = true; floor.material.needsUpdate = true; }
 // ---- planar reflections on the floor (High quality only) ----
 const REFLK = { neon: 0.6, glacier: 0.42, foundry: 0.28, depot: 0.12, dunes: 0.06 }[MAP] || 0.1;
 const REFL = { on: false, rt: null, cam: new THREE.PerspectiveCamera(), tm: new THREE.Matrix4(), n: 0, u: { tRefl: { value: null }, reflMat: { value: new THREE.Matrix4() }, reflK: { value: 0 } } };
