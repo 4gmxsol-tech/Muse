@@ -4848,8 +4848,18 @@ $('sVol').addEventListener('input', () => { settings.vol = $('sVol').value / 100
 { const cf = $('sFx'); if (cf) { cf.checked = settings.fx !== false; cf.addEventListener('change', () => { settings.fx = cf.checked; persist(); }); } }
 { const ca = $('sAssist'); if (ca) { ca.checked = settings.assist !== false; ca.addEventListener('change', () => { settings.assist = ca.checked; persist(); }); } }
 $('sSens').addEventListener('input', () => { settings.sens = $('sSens').value / 100; persist(); });
+const ADAPT = { scale: 1, low: 0, high: 0 };
+function adaptQuality(f) {
+  if (f < 38) { ADAPT.low++; ADAPT.high = 0; } else if (f > 55) { ADAPT.high++; ADAPT.low = 0; } else { ADAPT.low = 0; ADAPT.high = 0; }
+  if (ADAPT.low >= 6 && ADAPT.scale > 0.55) { ADAPT.scale = Math.max(0.55, ADAPT.scale - 0.15); ADAPT.low = 0; applyQuality(); return -1; }
+  if (ADAPT.high >= 12 && ADAPT.scale < 1) { ADAPT.scale = Math.min(1, ADAPT.scale + 0.1); ADAPT.high = 0; applyQuality(); return 1; }
+  return 0;
+}
 function qualityPR(q) {
-  if (q === 'low') return 0.7; if (q === 'med') return Math.min(devicePixelRatio, 1.25); if (q !== 'ultra') return Math.min(devicePixelRatio, 2);
+  // low: spend on resolution up to a pixel budget instead of a fixed soft 0.7, so the cheap preset
+  // stops being the blurry one. Never below 1 CSS pixel per pixel, never above 1.75x.
+  if (q === 'low') { const _px = Math.max(1, innerWidth * innerHeight); const _b = Math.sqrt(900000 / _px); const _floor = _px > 1200000 ? 0.75 : 1; return Math.max(0.7, Math.max(_floor, Math.min(Math.min(devicePixelRatio, _b), 1.75)) * ADAPT.scale); }
+  if (q === 'med') return Math.min(devicePixelRatio, 1.25); if (q !== 'ultra') return Math.min(devicePixelRatio, 2);
   // very high: up to 4K (8.3M pixels), at most 1.5x the screen's own density (at least 2x on 1x screens), and never past the GPU limit
   let pr = Math.min(Math.sqrt(8294400 / Math.max(1, innerWidth * innerHeight)), Math.max(devicePixelRatio * 1.5, 2));
   try { const gl = renderer.getContext(), mx = Math.min(gl.getParameter(gl.MAX_RENDERBUFFER_SIZE), gl.getParameter(gl.MAX_TEXTURE_SIZE)); pr = Math.min(pr, mx / Math.max(innerWidth, innerHeight)); } catch (e) {}
@@ -4862,8 +4872,8 @@ document.querySelectorAll('#qRow .chip').forEach((b) => b.addEventListener('clic
 $('sFov').value = settings.fov; $('sFovV').textContent = settings.fov; $('sFov').addEventListener('input', () => { settings.fov = +$('sFov').value; $('sFovV').textContent = settings.fov; persist(); });
 $('sShake').checked = settings.shake; $('sShake').addEventListener('change', () => { settings.shake = $('sShake').checked; persist(); });
 $('sFps').checked = settings.fps; $('sFps').addEventListener('change', () => { settings.fps = $('sFps').checked; $('fpsBox').style.display = settings.fps ? 'block' : 'none'; persist(); }); $('fpsBox').style.display = settings.fps ? 'block' : 'none';
-let fpsN = 0, fpsT = performance.now(), _lowF = 0; setInterval(() => { const n = performance.now(); if (settings.quality === 'ultra' && state.phase === 'play' && !document.hidden && !navigator.webdriver) { const f = fpsN * 1000 / (n - fpsT); _lowF = f < 18 ? _lowF + 1 : 0; if (_lowF >= 6) { _lowF = 0; settings.quality = 'high'; persist(); applyQuality(); toast('Frame rate was very low, switched Graphics to High'); } } else _lowF = 0; if (settings.fps) $('fpsBox').textContent = Math.round(fpsN * 1000 / (n - fpsT)) + ' FPS'; fpsN = 0; fpsT = n; }, 1000);
-window.applyQuality = applyQuality; applyQuality();
+let fpsN = 0, fpsT = performance.now(), _lowF = 0; setInterval(() => { const n = performance.now(); if (settings.quality === 'ultra' && state.phase === 'play' && !document.hidden && !navigator.webdriver) { const f = fpsN * 1000 / (n - fpsT); _lowF = f < 18 ? _lowF + 1 : 0; if (_lowF >= 6) { _lowF = 0; settings.quality = 'high'; persist(); applyQuality(); toast('Frame rate was very low, switched Graphics to High'); } } else { _lowF = 0; if (!document.hidden && !navigator.webdriver && state.phase === 'play') adaptQuality(fpsN * 1000 / (n - fpsT)); } if (settings.fps) $('fpsBox').textContent = Math.round(fpsN * 1000 / (n - fpsT)) + ' FPS'; fpsN = 0; fpsT = n; }, 1000);
+window.applyQuality = applyQuality; window.adaptQuality = adaptQuality; window.__adapt = ADAPT; applyQuality();
 $('sMus').addEventListener('change', () => { settings.music = $('sMus').checked; if (musicGain) musicGain.gain.value = settings.music ? 0.45 * (settings.musVol === undefined ? 1 : settings.musVol) : 0; persist(); });
 { const sm = $('sMusV'), sf = $('sSfx'); if (sm) { sm.value = Math.round((settings.musVol === undefined ? 1 : settings.musVol) * 100); sm.addEventListener('input', () => { settings.musVol = sm.value / 100; if (musicGain && settings.music) musicGain.gain.value = 0.45 * settings.musVol; persist(); }); } if (sf) { sf.value = Math.round((settings.sfx === undefined ? 1 : settings.sfx) * 100); sf.addEventListener('input', () => { settings.sfx = sf.value / 100; persist(); }); sf.addEventListener('change', () => sfx('pistol', 0.8)); } }
 showMenu('NEON BREACH 10', $('mText').innerHTML, 'TAP TO PLAY', true);
