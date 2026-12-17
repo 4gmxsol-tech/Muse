@@ -1964,10 +1964,10 @@ const SVGP = { eye: '<path d="M2 12s4-7 10-7 10 7 10 7-4 7-10 7S2 12 2 12z"/><ci
 window.SVGP = SVGP;
 function I(n, c) { return '<svg class="sv' + (c ? ' ' + c : '') + '" viewBox="0 0 24 24" width="1em" height="1em" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">' + (SVGP[n] || '') + '</svg>'; }
 const WEAPONS = {
-  pistol: { name: 'Pistol', mag: 12, rate: 0.24, dmg: 26, pellets: 1, spread: 0.008, recoil: 0.05, reload: 1.1, auto: false, res: 120, zoom: 0 },
-  smg: { name: 'SMG', mag: 36, rate: 0.068, dmg: 14, pellets: 1, spread: 0.02, recoil: 0.026, reload: 1.6, auto: true, res: 300, zoom: 0, cost: 150 },
-  rifle: { name: 'Rifle', mag: 30, rate: 0.095, dmg: 22, pellets: 1, spread: 0.006, recoil: 0.035, reload: 1.5, auto: true, res: 260, zoom: 0 },
-  shotgun: { name: 'Shotgun', mag: 6, rate: 0.85, dmg: 13, pellets: 9, spread: 0.055, recoil: 0.11, reload: 2.1, auto: false, res: 72, zoom: 0, cost: 250 },
+  pistol: { name: 'Pistol', mag: 12, rate: 0.24, dmg: 26, pellets: 1, spread: 0.008, recoil: 0.05, reload: 1.1, auto: false, res: 120, zoom: 0, fall: [18, 45, 0.55] },
+  smg: { name: 'SMG', mag: 36, rate: 0.068, dmg: 14, pellets: 1, spread: 0.02, recoil: 0.026, reload: 1.6, auto: true, res: 300, zoom: 0, cost: 150, fall: [12, 30, 0.45] },
+  rifle: { name: 'Rifle', mag: 30, rate: 0.095, dmg: 22, pellets: 1, spread: 0.006, recoil: 0.035, reload: 1.5, auto: true, res: 260, zoom: 0, fall: [22, 55, 0.6] },
+  shotgun: { name: 'Shotgun', mag: 6, rate: 0.85, dmg: 13, pellets: 9, spread: 0.055, recoil: 0.11, reload: 2.1, auto: false, res: 72, zoom: 0, cost: 250, fall: [6, 20, 0.25] },
   gl: { name: 'Grenade Launcher', mag: 4, rate: 0.9, dmg: 150, pellets: 1, spread: 0.004, recoil: 0.12, reload: 2.2, auto: false, res: 32, zoom: 0, cost: 450, kind: 'gl' },
   flame: { name: 'Flamethrower', mag: 100, rate: 0.055, dmg: 7, pellets: 1, spread: 0.0, recoil: 0.006, reload: 2.4, auto: true, res: 320, zoom: 0, cost: 400, kind: 'flame' },
   bow: { name: 'Energy Bow', mag: 6, rate: 0.7, dmg: 80, pellets: 1, spread: 0.0, recoil: 0.06, reload: 1.6, auto: false, res: 54, zoom: 0, cost: 300, kind: 'bow' },
@@ -1975,18 +1975,18 @@ const WEAPONS = {
   turret: { name: 'Auto Turret', mag: 1, rate: 0.8, dmg: 0, pellets: 1, spread: 0, recoil: 0, reload: 1.2, auto: false, res: 4, zoom: 0, cost: 400, kind: 'turret' },
   mine: { name: 'Proximity Mine', mag: 1, rate: 0.6, dmg: 0, pellets: 1, spread: 0, recoil: 0, reload: 1, auto: false, res: 6, zoom: 0, cost: 300, kind: 'mine' },
   arc: { name: 'Arc Caster', mag: 18, rate: 0.5, dmg: 30, pellets: 1, spread: 0, recoil: 0.05, reload: 1.9, auto: false, res: 90, zoom: 0, cost: 500, kind: 'arc' },
-  minigun: { name: 'Minigun', mag: 120, rate: 0.042, dmg: 9, pellets: 1, spread: 0.03, recoil: 0.012, reload: 3.2, auto: true, res: 360, zoom: 0, cost: 600 },
-  magnum: { name: 'Magnum', mag: 6, rate: 0.5, dmg: 72, pellets: 1, spread: 0.003, recoil: 0.14, reload: 2.0, auto: false, res: 48, zoom: 0, cost: 220 },
+  minigun: { name: 'Minigun', mag: 120, rate: 0.042, dmg: 9, pellets: 1, spread: 0.03, recoil: 0.012, reload: 3.2, auto: true, res: 360, zoom: 0, cost: 600, fall: [14, 35, 0.45] },
+  magnum: { name: 'Magnum', mag: 6, rate: 0.5, dmg: 72, pellets: 1, spread: 0.003, recoil: 0.14, reload: 2.0, auto: false, res: 48, zoom: 0, cost: 220, fall: [15, 40, 0.5] },
   xbow: { name: 'Crossbow', mag: 4, rate: 0.95, dmg: 115, pellets: 1, spread: 0.0, recoil: 0.08, reload: 2.0, auto: false, res: 36, zoom: 0, cost: 350, kind: 'xbow' },
   rico: { name: 'Ricochet', mag: 6, rate: 0.55, dmg: 38, pellets: 1, spread: 0.004, recoil: 0.1, reload: 1.7, auto: false, res: 60, zoom: 0, cost: 320, kind: 'rico' },
   horn: { name: 'Hornet', mag: 4, rate: 0.7, dmg: 34, pellets: 1, spread: 0, recoil: 0.12, reload: 1.9, auto: false, res: 24, zoom: 0, cost: 480, kind: 'horn' },
-  burst: { name: 'Burst Rifle', mag: 30, rate: 0.4, dmg: 24, pellets: 1, spread: 0.005, recoil: 0.04, reload: 1.6, auto: true, res: 210, zoom: 0, cost: 400, kind: 'burst' },
+  burst: { name: 'Burst Rifle', mag: 30, rate: 0.4, dmg: 24, pellets: 1, spread: 0.005, recoil: 0.04, reload: 1.6, auto: true, res: 210, zoom: 0, cost: 400, kind: 'burst', fall: [20, 45, 0.6] },
   baton: { name: 'Shock Baton', mag: 99, rate: 0.28, dmg: 45, pellets: 1, spread: 0, recoil: 0.03, reload: 0.1, auto: true, res: 0, zoom: 0, cost: 200, kind: 'blade' },
   rail: { name: 'Railgun', mag: 3, rate: 1.1, dmg: 110, pellets: 1, spread: 0, recoil: 0.15, reload: 2.4, auto: false, res: 24, zoom: 0, cost: 650, kind: 'rail' },
-  sniper: { name: 'Sniper', mag: 5, rate: 1.35, dmg: 120, pellets: 1, spread: 0.001, recoil: 0.16, reload: 2.4, auto: false, res: 45, zoom: 3.2, cost: 350 },
+  sniper: { name: 'Sniper', mag: 5, rate: 1.35, dmg: 120, pellets: 1, spread: 0.001, recoil: 0.16, reload: 2.4, auto: false, res: 45, zoom: 3.2, cost: 350, fall: [50, 120, 0.85] },
   vortex: { name: 'Vortex Launcher', mag: 2, rate: 1.3, dmg: 55, pellets: 1, spread: 0, recoil: 0.16, reload: 2.8, auto: false, res: 10, zoom: 0, cost: 700, kind: 'vortex' },
   glaive: { name: 'Breach Glaive', mag: 3, rate: 0.8, dmg: 40, pellets: 1, spread: 0, recoil: 0.08, reload: 1.8, auto: false, res: 18, zoom: 0, cost: 420, kind: 'rang' },
-  dmr: { name: 'Marksman DMR', mag: 12, rate: 0.32, dmg: 52, pellets: 1, spread: 0.002, recoil: 0.09, reload: 1.9, auto: false, res: 84, zoom: 1.8, cost: 420 },
+  dmr: { name: 'Marksman DMR', mag: 12, rate: 0.32, dmg: 52, pellets: 1, spread: 0.002, recoil: 0.09, reload: 1.9, auto: false, res: 84, zoom: 1.8, cost: 420, fall: [30, 70, 0.7] },
   scav: { name: 'Scavenger', mag: 6, rate: 0.34, dmg: 26, pellets: 1, spread: 0.012, recoil: 0.026, reload: 1.7, auto: true, res: 36, zoom: 0, cost: 800, kind: 'scav' },
   anvil: { name: 'Anvil', mag: 9, rate: 0.45, dmg: 20, pellets: 1, spread: 0.006, recoil: 0.03, reload: 2.0, auto: false, res: 54, zoom: 0, cost: 740, kind: 'anvil' },
   cascade: { name: 'Cascade', mag: 10, rate: 0.4, dmg: 22, pellets: 1, spread: 0.008, recoil: 0.032, reload: 1.9, auto: false, res: 60, zoom: 0, cost: 780, kind: 'cascade' },
@@ -2004,7 +2004,7 @@ const WEAPONS = {
   prospector: { name: 'Prospector', mag: 8, rate: 0.34, dmg: 22, pellets: 1, spread: 0.01, recoil: 0.03, reload: 1.7, auto: false, res: 48, zoom: 0, cost: 720, kind: 'bounty' },
   shiver: { name: 'Shiver', mag: 12, rate: 0.26, dmg: 12, pellets: 1, spread: 0.012, recoil: 0.02, reload: 1.6, auto: true, res: 72, zoom: 0, cost: 660, kind: 'freeze' },
   longshot: { name: 'Longshot', mag: 6, rate: 0.7, dmg: 30, pellets: 1, spread: 0.004, recoil: 0.05, reload: 2.0, auto: false, res: 36, zoom: 0, cost: 700, kind: 'long' },
-  spotter: { name: 'Spotter', mag: 20, rate: 0.14, dmg: 10, pellets: 1, spread: 0.018, recoil: 0.018, reload: 1.5, auto: true, res: 120, zoom: 0, cost: 580, kind: 'spot' },
+  spotter: { name: 'Spotter', mag: 20, rate: 0.14, dmg: 10, pellets: 1, spread: 0.018, recoil: 0.018, reload: 1.5, auto: true, res: 120, zoom: 0, cost: 580, kind: 'spot', fall: [15, 35, 0.5] },
   cinder: { name: 'Cinder', mag: 14, rate: 0.22, dmg: 18, pellets: 1, spread: 0.016, recoil: 0.025, reload: 1.6, auto: true, res: 84, zoom: 0, cost: 600, kind: 'cinder' },
   havoc: { name: 'Havoc', mag: 12, rate: 0.3, dmg: 34, pellets: 1, spread: 0.012, recoil: 0.035, reload: 1.7, auto: true, res: 72, zoom: 0, cost: 640, kind: 'havoc' },
   reaper: { name: 'Reaper', mag: 10, rate: 0.42, dmg: 40, pellets: 1, spread: 0.008, recoil: 0.03, reload: 1.6, auto: false, res: 60, zoom: 0, cost: 680, kind: 'reaper' },
@@ -2014,7 +2014,7 @@ const WEAPONS = {
   cryo: { name: 'Cryo Lance', mag: 20, rate: 0.13, dmg: 13, pellets: 1, spread: 0.012, recoil: 0.028, reload: 1.7, auto: true, res: 140, zoom: 0, cost: 520, kind: 'cryo' },
   shred: { name: 'Shredder', mag: 24, rate: 0.16, dmg: 9, pellets: 5, spread: 0.045, recoil: 0.045, reload: 2.0, auto: true, res: 144, zoom: 0, cost: 500 },
   nova: { name: 'Nova Cannon', mag: 4, rate: 0.9, dmg: 70, pellets: 1, spread: 0, recoil: 0.2, reload: 2.4, auto: false, res: 16, zoom: 0, cost: 550, kind: 'nova' },
-  lmg: { name: 'Bastion LMG', mag: 80, rate: 0.088, dmg: 16, pellets: 1, spread: 0.022, recoil: 0.02, reload: 3.4, auto: true, res: 240, zoom: 0, cost: 550 },
+  lmg: { name: 'Bastion LMG', mag: 80, rate: 0.088, dmg: 16, pellets: 1, spread: 0.022, recoil: 0.02, reload: 3.4, auto: true, res: 240, zoom: 0, cost: 550, fall: [20, 50, 0.55] },
   asg: { name: 'Mule Auto-Shotgun', mag: 10, rate: 0.36, dmg: 11, pellets: 7, spread: 0.058, recoil: 0.09, reload: 2.5, auto: true, res: 60, zoom: 0, cost: 460 },
   wasp: { name: 'Wasp', mag: 6, rate: 0.55, dmg: 30, pellets: 1, spread: 0, recoil: 0.1, reload: 1.8, auto: false, res: 30, zoom: 0, cost: 520, kind: 'horn' }
 };
@@ -4436,6 +4436,8 @@ function flameTick(origin, muzzle, W) {
 }
 function damageEnemy(e, dmg, head, point, quiet) {
   if (e.dead) return;
+  // per-weapon range falloff: direct hits past the weapon's full-damage range taper to its floor
+  if (!quiet && point && dmg < 9000) { const _W = WEAPONS[state.cur]; if (_W && _W.fall) { const _d = Math.hypot(point.x - player.pos.x, point.z - player.pos.z); if (_d > _W.fall[0]) dmg *= Math.max(_W.fall[2], 1 - (_d - _W.fall[0]) / Math.max(1, _W.fall[1] - _W.fall[0]) * (1 - _W.fall[2])); } }
   if (!quiet && window.__hap) window.__hap(head ? 'head' : 'hit');
   if (e.under && dmg < 9000) return;
   if (dmg < 9000 && NET.mode !== 'client' && ((e.type === 'charger' && e.chgS === 'dazed') || (e.type === 'ravager' && e.ravS === 'land'))) dmg *= e.type === 'charger' ? 1.3 : 1.25;
