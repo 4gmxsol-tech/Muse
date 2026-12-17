@@ -3406,7 +3406,7 @@ function hurt(n, src) {
   if (state.drT > 0) n *= (state.skills && state.skills.tank_pow) ? 0.2 : 0.3;
   state.hurtW = true;
   if (state.armor > 0) { const ab = Math.min(state.armor, n * 0.6); state.armor -= ab; n -= ab; if (state.armor <= 0.01) { state.armor = 0; toast('ARMOR DOWN'); } }
-  window.__hap && window.__hap('hurt'); state.hp -= n; vigT = 0.5; $('vig').style.opacity = 1; player.shake = Math.max(player.shake, 0.25); sfx('hurt'); showDir(src);
+  window.__hap && window.__hap('hurt'); state.hp -= n; vigT = 0.12; $('vig').style.opacity = 1; player.shake = Math.max(player.shake, 0.25); sfx('hurt'); showDir(src);
   if (state.hp <= 0) { if (isPvp()) pvpDown(); else if (NET.mode === 'solo') endGame(false); else goDown(); } updateHud();
 }
 // radar
@@ -4857,7 +4857,7 @@ function stepPlayer(dt) {
     const wl = Math.hypot(wish.x, wish.z), ux = wl > 0 ? wish.x / wl : 0, uz = wl > 0 ? wish.z / wl : 0;
     if (player.onGround) {
       const fr = FROST.on ? (wl > 0 ? 1.6 : 0.4) : 9.5;                 // ice barely grips
-      const drop = Math.max(0, hspd - sp * 0.02) * Math.min(1, dt * fr);
+      const drop = Math.max(0, hspd - sp) * Math.min(1, dt * fr);        // friction only bites above the target speed
       if (hspd > 0.001) { player.vel.x -= (player.vel.x / hspd) * drop; player.vel.z -= (player.vel.z / hspd) * drop; }
       const cur = player.vel.x * ux + player.vel.z * uz, add = Math.max(0, sp - cur);
       const acc = Math.min(1, dt * (FROST.on ? 4 : 12));
