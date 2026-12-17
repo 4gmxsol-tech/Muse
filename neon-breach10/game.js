@@ -3324,7 +3324,7 @@ function stepEnemies(dt) {
 // ---------- pickups ----------
 const pickups = [];
 const PK = { health: { col: 0x7be0a4, label: '+HP' }, armor: { col: 0x6cb6ff, label: '+ARMOR' }, ammo: { col: 0xffd23f, label: '+AMMO' }, orb: { col: 0x7ff0ff, label: 'ORB' }, coin: { col: 0xffc400, label: '' }, rage: { col: 0xff3a3a, label: 'RAGE' }, haste: { col: 0x40e0ff, label: 'HASTE' }, nuke: { col: 0xff5a2a, label: 'NUKE' }, magnet: { col: 0xc060ff, label: 'MAGNET' }, surge: { col: 0xffee40, label: 'SURGE' }, emp: { col: 0x66e8ff, label: 'EMP' }, od: { col: 0xff40c0, label: 'OVERDRIVE' }, ct: { col: 0x9aa8ff, label: 'CHRONO' } };
-function dropPickup(pos, kind, val = 0, id = 0, exact = false) {
+function dropPickup(pos, kind, val = 0, id = 0, exact = false, hi = 0) {
   const col = PK[kind].col, coin = kind === 'coin';
   const m = new THREE.Mesh(coin ? new THREE.CylinderGeometry(0.2, 0.2, 0.06, 12) : (kind === 'nuke' ? new THREE.IcosahedronGeometry(0.4, 0) : kind === 'magnet' ? new THREE.TorusGeometry(0.3, 0.1, 8, 16) : kind === 'surge' ? new THREE.ConeGeometry(0.28, 0.7, 6) : kind === 'emp' ? new THREE.BoxGeometry(0.5, 0.5, 0.5) : kind === 'ct' ? new THREE.OctahedronGeometry(0.42) : kind === 'od' ? new THREE.TetrahedronGeometry(0.45) : new THREE.OctahedronGeometry(kind === 'rage' || kind === 'haste' || kind === 'orb' ? 0.4 : 0.28)), new THREE.MeshStandardMaterial({ color: col, emissive: col, emissiveIntensity: coin ? 0.7 : 0.9, flatShading: true, metalness: coin ? 0.8 : 0.1 }));
   if (coin) m.rotation.x = Math.PI / 2;
@@ -3333,7 +3333,7 @@ function dropPickup(pos, kind, val = 0, id = 0, exact = false) {
   const grp = new THREE.Group(); grp.add(m); grp.position.copy(m.position); m.position.set(0, 0, 0); scene.add(grp);
   { const gr = new THREE.Mesh(new THREE.RingGeometry(0.42, 0.55, 24), new THREE.MeshBasicMaterial({ color: col, transparent: true, opacity: 0.55, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide })); gr.rotation.x = -Math.PI / 2; gr.position.y = -0.74; grp.add(gr); }
   if (!coin && kind !== 'health' && kind !== 'armor' && kind !== 'ammo') { const pil = new THREE.Mesh(new THREE.CylinderGeometry(0.07, 0.07, 9, 6, 1, true), new THREE.MeshBasicMaterial({ color: col, transparent: true, opacity: 0.28, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide })); pil.position.y = 3.8; grp.add(pil); }
-  pickups.push({ id: id || NET.nextId++, m: grp, inner: m, kind, val, t: 0, life: coin ? 30 : 26, coin });
+  pickups.push({ id: id || NET.nextId++, m: grp, inner: m, kind, val, t: 0, life: coin ? 30 : 26, coin, hi });
 }
 function applyPickup(kind, val, base) {
   if (kind === 'health') { state.hp = Math.min(state.maxHp, state.hp + 30); sfx('pickup'); floatText(base.clone(), '+30 HP', 'k'); }
@@ -3354,12 +3354,12 @@ function stepPickups(dt) {
   for (let i = pickups.length - 1; i >= 0; i--) {
     const p = pickups[i]; p.t += dt; p.life -= dt;
     p.inner.rotation[p.coin ? 'z' : 'y'] += dt * 3; const base = p.m.position;
-    base.y = 0.8 + Math.sin(p.t * 3) * 0.12;
+    base.y = (p.hi || 0) + 0.8 + Math.sin(p.t * 3) * 0.12;
     const dx = player.pos.x - base.x, dz = player.pos.z - base.z, d = state.down ? 99 : Math.hypot(dx, dz);
     const _vacR = state.magT > 0 ? 60 : state.clearVacT > 0 ? 95 : 7 * (1 + 0.25 * (save.meta.perm.mag || 0));
     if (d < _vacR && NET.mode !== 'client') { const msp = (p.coin ? 10 : 7) * ((state.magT > 0 || state.clearVacT > 0) ? 2.2 : 1); if (state.clearVacT > 0) p.life = Math.max(p.life, 1.2); base.x += dx / d * msp * dt; base.z += dz / d * msp * dt; }
     p.m.visible = p.life > 5 || Math.floor(p.t * 8) % 2 === 0;
-    if (d < 2.2) {
+    if (d < 2.2 && Math.abs((player.pos.y - 1.7) - (p.hi || 0)) < 2.0) {
       if (NET.mode === 'client') { if (!p.taking) { p.taking = true; netSend({ t: 'take', id: p.id }); setTimeout(() => { p.taking = false; }, 700); } continue; }
       applyPickup(p.kind, p.val, base);
       scene.remove(p.m); pickups.splice(i, 1); updateHud();
@@ -4553,6 +4553,40 @@ function startWave() {
 }
 // v12e215: the splitter band used to sit at q>=0.93, fully shadowed by the jammer/hexer/burrower
 // bands from wave 6 on, so splitters quietly vanished as the run got harder. It now has its own band.
+// ---------- contested drop: a timed powerup on the map's top platform
+const CONTEST = { t: 40, live: 0, t2: 0, at: null, mesh: null };
+function contestSpot() {
+  if (!TH.plats || !TH.plats.length) return { x: 0, z: 0, y: 0 };
+  let best = TH.plats[0];
+  for (const q of TH.plats) if (q[4] > best[4]) best = q;
+  return { x: best[0], z: best[1], y: best[4] };
+}
+function contestTick(dt) {
+  if (NET.mode === 'client' || state.over || !state.alive || state.phase !== 'play') return;
+  if (!CONTEST.live) {
+    CONTEST.t -= dt;
+    if (CONTEST.t <= 0) {
+      const sp = contestSpot(); CONTEST.at = sp; CONTEST.live = 1; CONTEST.t2 = 5;
+      const g = new THREE.Group(); g.position.set(sp.x, 0, sp.z);
+      const beam = new THREE.Mesh(new THREE.CylinderGeometry(0.45, 0.45, 26, 10, 1, true), new THREE.MeshBasicMaterial({ color: 0xffd23f, transparent: true, opacity: 0.32, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide, fog: false }));
+      beam.position.y = 13; g.add(beam);
+      const ring = new THREE.Mesh(new THREE.RingGeometry(1.7, 2.0, 28), new THREE.MeshBasicMaterial({ color: 0xffd23f, transparent: true, opacity: 0.85, side: THREE.DoubleSide, blending: THREE.AdditiveBlending, depthWrite: false, fog: false }));
+      ring.rotation.x = -Math.PI / 2; ring.position.y = sp.y + 0.09; g.add(ring);
+      scene.add(g); CONTEST.mesh = g;
+      say('CONTESTED DROP', 2.4, 'Overdrive on the high platform - get there first');
+      sfx('powerup', 0.6);
+    }
+  } else {
+    CONTEST.t2 -= dt;
+    if (CONTEST.mesh) CONTEST.mesh.rotation.y += dt * 1.7;
+    if (CONTEST.t2 <= 0) {
+      CONTEST.live = 0; CONTEST.t = 45;
+      dropPickup(new THREE.Vector3(CONTEST.at.x, 0, CONTEST.at.z), 'od', 0, 0, true, CONTEST.at.y);
+      if (CONTEST.mesh) { scene.remove(CONTEST.mesh); CONTEST.mesh = null; }
+      sfx('powerup', 0.8);
+    }
+  }
+}
 function pickType(w) {
   if (WEV.ambush && rnd() < 0.5) return 'stalker';
   if (NET.mode === 'solo' && w >= 3 && rnd() < 0.12) return 'drone';
@@ -4682,6 +4716,7 @@ function resetGame(noWave) {
   state.down = false; state.waveBreak = false; refillAmmo(); player.pos.set(spawnX(), 1.7, spawnZ(NET.pid || 0)); player.yaw = 0; player.pitch = 0; player.vel.set(0, 0, 0); clearGhost(); showWeapon(); $('bossbar').style.display = 'none'; updateHud(); if (NET.mode !== 'client') recStart(); if (!noWave && window.__pendingGhost && NET.mode !== 'client') { const _GR = window.__pendingGhost; window.__pendingGhost = null; if (startGhost(_GR)) { say('GHOST RACE', 2.6, 'Beat wave ' + _GR.wave + ' \u00b7 ' + _GR.score + ' pts'); if (_GR.map !== MAP || _GR.mode !== gameMode()) toast('Ghost was recorded on ' + _GR.map + ' (' + _GR.mode + ', ' + _GR.diff + ')'); } } if (!noWave) startWave();
 }
 function waveLogic(dt) {
+  contestTick(dt);
   if (isPvp()) return;
   const living = enemies.filter((e) => !e.dead).length; const cap = Math.min(5 + state.wave, 11) + 4 * (Math.min(NET.count(), 8) - 1);
   if (state.toSpawn > 0 || state.bossPending) {
@@ -6321,7 +6356,7 @@ $('shareBtn').addEventListener('click', () => {
   if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(t).then(done, () => { window.prompt('Copy your result:', t); });
   else window.prompt('Copy your result:', t);
 });
-window.__game = { BEAMLIGHT, callDrone, DRONE, renderer, GALE, PULSE, GRID, MET, metShow, vorts, DVL, launchVortex, stepVortex, SWP, STRIKE, pickups, RAIN, SNOW, LAVA, WELL, BELT, QUAKE, EMP, hornets, weapons, sfx, KR, SPORE, switchTo, showWeapon, fire, WEAPONS, ORDER, state, scene, SNAP, POD, TH, assistDir, stepWeapon, ray, solids, enemyMeshes, AIMX, spreadMul, FROST, BRO3D, STORM, TIDE, VENT, BEACON, GATE, glaives, launchGlaive, LANE, laneMul, novas, launchNova, landSlam, makeBro, BRO_STYLE, makeEnemy, enemies, damageEnemy, airDash, player, spark, dropPickup, DR, ZG, ACID, RIFT, goalKill, makeLurk, lurkSeen, FL, SW, SD, LG, colliders, spawnEnemy, MEV, mevStart, deployables, bots: BOTS, spawnBot, deploy, damageEnemy, pauseGame, hurt, shareText, pvpScore, pvpDamage, pvpShot, pvpDown, pvpEnd, isPvp, hostBreak, healPulse, useAbility, CLS, STATS, weapons, camera, net: NET, state, enemies, player, fire, barrels, switchTo, setZoom, keys, startWave, openShop, pickups, save, settings, endGame, pauseGame, spawnEnemy,
+window.__game = { BEAMLIGHT, CONTEST, contestSpot, callDrone, DRONE, renderer, GALE, PULSE, GRID, MET, metShow, vorts, DVL, launchVortex, stepVortex, SWP, STRIKE, pickups, RAIN, SNOW, LAVA, WELL, BELT, QUAKE, EMP, hornets, weapons, sfx, KR, SPORE, switchTo, showWeapon, fire, WEAPONS, ORDER, state, scene, SNAP, POD, TH, assistDir, stepWeapon, ray, solids, enemyMeshes, AIMX, spreadMul, FROST, BRO3D, STORM, TIDE, VENT, BEACON, GATE, glaives, launchGlaive, LANE, laneMul, novas, launchNova, landSlam, makeBro, BRO_STYLE, makeEnemy, enemies, damageEnemy, airDash, player, spark, dropPickup, DR, ZG, ACID, RIFT, goalKill, makeLurk, lurkSeen, FL, SW, SD, LG, colliders, spawnEnemy, MEV, mevStart, deployables, bots: BOTS, spawnBot, deploy, damageEnemy, pauseGame, hurt, shareText, pvpScore, pvpDamage, pvpShot, pvpDown, pvpEnd, isPvp, hostBreak, healPulse, useAbility, CLS, STATS, weapons, camera, net: NET, state, enemies, player, fire, barrels, switchTo, setZoom, keys, startWave, openShop, pickups, save, settings, endGame, pauseGame, spawnEnemy,
   hurt, skipToWave(n) { enemies.splice(0).forEach((e) => { scene.remove(e.root); if (e.laser) scene.remove(e.laser); }); enemyMeshes.length = 0; state.wave = n - 1; state.toSpawn = 0; state.bossPending = false; state.waveClear = false; startWave(); },
   killAll() { enemies.filter((e) => !e.dead).forEach((e) => damageEnemy(e, 99999, false, e.root.position.clone().setY(1.2))); }, MUS, getMusicGain: () => musicGain, getAC: () => AC, ghost: () => GHOST };
 
