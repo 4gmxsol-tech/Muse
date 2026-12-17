@@ -34,6 +34,9 @@ const settings = Object.assign({ col: 'default', skin: 'stock', cls: 'assault', 
 // v12e260: exact aim first. Assist now defaults off, and a save that had it on is switched off once
 // (assistV) so the build he is testing is the raw one. The Settings checkbox still turns it back on.
 if (settings.assistV !== 1) { settings.assist = false; settings.assistV = 1; }
+// v12e263: the touch look default was 1.0 = 0.286 deg per CSS pixel, which on a phone reads as
+// twitchy. 0.75 = 0.215 deg/px for touch; the Settings slider still spans 0.3 to 2.0 either way.
+if ((('ontouchstart' in window) || navigator.maxTouchPoints > 0) && settings.sensV !== 1) { settings.sens = 0.75; settings.sensV = 1; }
 function persist() { try { localStorage.setItem(SKEY, JSON.stringify(save)); } catch (e) {} }
 const DIFF = { easy: { dmg: 0.6, hp: 0.8, coin: 1.3 }, normal: { dmg: 1, hp: 1, coin: 1 }, hard: { dmg: 1.5, hp: 1.35, coin: 0.8 }, nightmare: { dmg: 2.1, hp: 1.9, coin: 0.65, cnt: 1.3, spd: 1.12 } };
 const diff = () => (gameMode() === 'daily' ? DIFF.hard : DIFF[settings.diff] || DIFF.normal);
@@ -4946,7 +4949,10 @@ addEventListener('touchstart', (e) => {
   for (const t of e.changedTouches) {
     if (t.target && t.target.classList && t.target.classList.contains('tbtn')) continue;
     if (t.clientX < innerWidth * 0.45 && tc.joyId === null) { tc.joyId = t.identifier; tc.joyCX = t.clientX; tc.joyCY = t.clientY; positionJoy(t.clientX, t.clientY, 0, 0); }
-    else if (tc.lookId === null) { tc.lookId = t.identifier; tc.lookX = t.clientX; tc.lookY = t.clientY; }
+    // v12e263: the look finger is handled by pointer events below, which start turning on the
+    // first pixel instead of after the browser's ~8px touch slop. Keep the touch path for the
+    // stick only, so the two never double-apply.
+    else if (!window.PointerEvent && tc.lookId === null) { tc.lookId = t.identifier; tc.lookX = t.clientX; tc.lookY = t.clientY; }
   }
 }, { passive: false });
 addEventListener('touchmove', (e) => {
@@ -4957,7 +4963,7 @@ addEventListener('touchmove', (e) => {
       let dx = (t.clientX - tc.joyCX) / 46, dy = (t.clientY - tc.joyCY) / 46;
       const l = Math.hypot(dx, dy); if (l > 1) { dx /= l; dy /= l; }
       tc.mx = dx; tc.mz = dy; positionJoy(tc.joyCX, tc.joyCY, dx, dy);
-    } else if (t.identifier === tc.lookId) {
+    } else if (!window.PointerEvent && t.identifier === tc.lookId) {
       const sens = (state.zoomed ? 0.002 : 0.005) * settings.sens;
       player.yaw -= (t.clientX - tc.lookX) * sens; player.pitch -= (t.clientY - tc.lookY) * sens;
       player.pitch = Math.max(-1.45, Math.min(1.45, player.pitch));
@@ -4971,6 +4977,34 @@ addEventListener('touchend', (e) => {
     if (t.identifier === tc.lookId) tc.lookId = null;
   }
 });
+// v12e263: touch look on pointer events. Same degrees-per-pixel as before
+// (0.005 rad/px * settings.sens, 0.002 while scoped), relative drag, no acceleration - but it
+// starts on the first pixel of the drag instead of after the touch slop, and the finger is
+// captured so a drag that leaves the element keeps turning instead of dying mid-correction.
+addEventListener('pointerdown', (e) => {
+  if (e.pointerType === 'mouse') return;
+  if (tc.lookPid == null) tc.lookPid = null;
+  if (!state.alive || tc.lookPid !== null) return;
+  const tgt = e.target;
+  if (tgt && tgt.closest && tgt.closest('button,.tbtn,#wl,#menu,#nbHome')) return;
+  if (e.clientX < innerWidth * 0.45) return;   // that half belongs to the movement stick
+  tc.lookPid = e.pointerId; tc.lookX = e.clientX; tc.lookY = e.clientY;
+  try { if (tgt && tgt.setPointerCapture) tgt.setPointerCapture(e.pointerId); } catch (er) {}
+}, { passive: true });
+addEventListener('pointermove', (e) => {
+  if (e.pointerType === 'mouse') return;
+  if (tc.lookPid === null || e.pointerId !== tc.lookPid) return;
+  if (!state.alive) { tc.lookPid = null; return; }
+  let dx = e.clientX - tc.lookX, dy = e.clientY - tc.lookY;
+  const _cap = 140; if (dx > _cap) dx = _cap; if (dx < -_cap) dx = -_cap; if (dy > _cap) dy = _cap; if (dy < -_cap) dy = -_cap;
+  const sens = (state.zoomed ? 0.002 : 0.005) * settings.sens;
+  player.yaw -= dx * sens; player.pitch -= dy * sens;
+  player.pitch = Math.max(-1.45, Math.min(1.45, player.pitch));
+  AIMX.last = performance.now();
+  tc.lookX = e.clientX; tc.lookY = e.clientY;
+}, { passive: true });
+const _lookEnd = (e) => { if (e.pointerId === tc.lookPid) { tc.lookPid = null; tc.lookX = e.clientX; tc.lookY = e.clientY; } };
+addEventListener('pointerup', _lookEnd); addEventListener('pointercancel', _lookEnd);
 function positionJoy(cx, cy, dx, dy) {
   const j = $('joy'); j.style.left = (cx - 66) + 'px'; j.style.top = (cy - 66) + 'px'; j.style.bottom = 'auto';
   $('knob').style.left = (41 + dx * 36) + 'px'; $('knob').style.top = (41 + dy * 36) + 'px';
