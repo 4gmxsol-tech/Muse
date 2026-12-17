@@ -6122,7 +6122,11 @@ async function drawQr(cv, text) {
   if (!cv || !text) return;
   try {
     if (!window.qrcode) await lanLoad('lib/qrgen.js');
-    const q = window.qrcode(0, 'M'); q.addData(text); q.make();
+    // v12e266: this qrcode build does not auto-size on typeNumber 0 - it threw and the QR silently
+    // never drew. Walk the versions up until the link fits.
+    let q = null;
+    for (let tv = 1; tv <= 40 && !q; tv++) { try { const cand = window.qrcode(tv, 'M'); cand.addData(text); cand.make(); q = cand; } catch (e) {} }
+    if (!q) throw new Error('qr too long');
     const n = q.getModuleCount(), px = Math.max(2, Math.floor(280 / (n + 8))), sz = (n + 8) * px;
     cv.width = cv.height = sz; const x = cv.getContext('2d');
     x.fillStyle = '#fff'; x.fillRect(0, 0, sz, sz); x.fillStyle = '#000';
