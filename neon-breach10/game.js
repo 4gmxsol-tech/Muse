@@ -341,6 +341,17 @@ const MAPS = {
     barrels: [[-16, 12], [16, 12], [-24, -20], [24, -20]], pits: [],
     plats: [[0, 0, 18, 18, 1.0], [0, 0, 12, 12, 2.0], [0, 0, 6.5, 6.5, 3.0], [-32, -6, 7, 7, 1.4], [32, -6, 7, 7, 1.4]],
     pads: [[0, -22], [22, 0], [-22, 0]] },
+  // ---- Beacon Point: a new arena. The layout below is data, kept in one block on purpose so the
+  // field can be rebuilt from an external map source later without touching the theme or the art.
+  // Replace crates / walls / pillars / bags / lamps / barrels / pits and nothing else.
+  beacon: { name: 'Beacon Point', desc: 'Storm coast at night. A lighthouse sweeps the field, rock cover and salt spray.', R: 32, floorBase: '#101a24', floorTint: [0.72, 0.82, 0.98], wallTint: [0.8, 0.95, 1.2], fog: [0x0a1420, 20, 100], sky: [[0, '#02060f'], [0.4, '#0a1a30'], [0.62, '#1e3e60'], [0.74, '#9ae0ff'], [0.78, '#0c1826'], [1, '#060c14']], sunXY: [520, 330], sunRGB: '150,220,255', hemi: [0x4a6a9a, 0x0a1420, 0.85], sunL: [0xbfe6ff, 1.9, [-22, 30, -28]], lamp: 0x8ae0ff, neon: [0x8ae0ff, 0xffd8a0, 0x8ae0ff, 0xffd8a0], dustCol: 0xaee8ff, dustSize: 0.06,
+    crates: [[-10, -8, 2.6], [9, -9, 2.4], [-20, 6, 2.8], [18, 7, 2.6], [0, -4, 3.2], [-6, 13, 2.2], [7, 15, 2.4], [-24, -16, 2.6], [22, -18, 2.4], [0, 22, 2.8]],
+    walls: [[-13, -2, 9, 1.6, 2.6], [13, 0, 1.6, 9, 2.6], [0, -15, 7, 1.5, 2.4], [-26, 18, 1.5, 8, 2.6]],
+    pillars: [[-8, 6, 5.6], [8, -4, 5], [-22, -22, 6], [22, 18, 6], [0, -8, 6]],
+    bags: [[-20, 14, 6, 0.3], [20, -14, 5, -0.4], [3, 26, 6, 0]],
+    lamps: [[-16, -16], [16, -16], [-16, 16], [16, 16]],
+    barrels: [[-12, 10], [12, 12], [20, -8], [-22, -6], [4, -6]],
+    pits: [[-16, -14, 6, 4], [16, -12, 6, 4]] },
 };
 MAPS.citadel = Object.assign({}, MAPS.horizon, { name: 'Neon Citadel', desc: 'A walled night citadel with a tiled courtyard, glowing circuit inlays and a raised central dais. Eight crystal obelisks ring the dais, light beams rise from them, banners line the walls and shards orbit above. Cool teal and warm amber lighting. Hold the dais for the high ground.', floorBase: '#1d2a36', floorTint: [1.0, 1.0, 1.05], wallTint: [0.95, 1.0, 1.1], cloudRGB: '14,26,44', cloudLit: '255,170,90', fog: [0x0a1624, 40, 190], sky: [[0, '#02050c'], [0.45, '#0a1a30'], [0.64, '#1d5a78'], [0.74, '#ffb060'], [0.78, '#0a1220'], [1, '#03060c']], sunXY: [520, 330], sunRGB: '255,170,90', hemi: [0x90c8ff, 0x1a1410, 1.0], sunL: [0xffc890, 2.0, [-30, 40, -26]], lamp: 0x40e0ff, neon: [0x40e0ff, 0xffb060, 0x40e0ff, 0xffb060], dustCol: 0xffd8a0, dustSize: 0.07, crates: [[-20, -20, 2.4], [20, -20, 2.4], [-20, 20, 2.4], [20, 20, 2.4]], walls: [[-16, -28, 20, 1.4, 3], [16, -28, 20, 1.4, 3], [-16, 28, 20, 1.4, 3], [16, 28, 20, 1.4, 3], [-28, -16, 1.4, 20, 3], [-28, 16, 1.4, 20, 3], [28, -16, 1.4, 20, 3], [28, 16, 1.4, 20, 3]], pillars: [[11, 0, 7], [7.8, 7.8, 7], [0, 11, 7], [-7.8, 7.8, 7], [-11, 0, 7], [-7.8, -7.8, 7], [0, -11, 7], [7.8, -7.8, 7]], bags: [[-10, -22, 6, 0.1], [10, 22, 6, 0.1], [-22, -6, 6, 1.5], [22, 6, 6, 1.5]], barrels: [[-18, -6], [18, 6], [-6, -18], [6, 18]], plats: [[0, 0, 12, 12, 1.2], [-29, -29, 6, 6, 1.6], [29, -29, 6, 6, 1.6], [-29, 29, 6, 6, 1.6], [29, 29, 6, 6, 1.6]], pads: [[0, -18], [0, 18], [-18, 0], [18, 0]], lamps: [[-34, -34], [34, -34], [-34, 34], [34, 34]] });
 const MAP = (() => { const q = new URLSearchParams(location.search).get('map'); if (q && MAPS[q]) return q; return MAPS[save.map] ? save.map : 'depot'; })();
@@ -376,7 +387,7 @@ renderer.shadowMap.type = THREE.PCFSoftShadowMap;
 // stop washing out. Anchored on two measured points: a bright sand floor at lum 0.35 wants about
 // 1.05, and Derelict Station at lum 0.17 wants about 1.75 (checked by eye at 1.85 in a still).
 // Arenas already lit by their own strong neon need less of a lift, so they carry an override.
-const EXPOSURE_OVR = { voidbloom: 1.32, neon: 1.5, lava: 1.6, ember: 1.6, horizon: 1.6, citadel: 1.05, nexus: 2.0, storm: 2.0, reactor: 1.95, slip: 2.0, gale: 1.8, mesa: 1.8 };
+const EXPOSURE_OVR = { beacon: 1.15, voidbloom: 1.32, neon: 1.5, lava: 1.6, ember: 1.6, horizon: 1.6, citadel: 1.05, nexus: 2.0, storm: 2.0, reactor: 1.95, slip: 2.0, gale: 1.8, mesa: 1.8 };
 const EXPOSURE = (() => {
   if (EXPOSURE_OVR[MAP]) return EXPOSURE_OVR[MAP];
   const h = String(TH.floorBase || '#333333').replace('#', '');
@@ -1282,6 +1293,97 @@ if (MAP === 'glacier') {
       if (s.position.x > 34) s.position.x = -34;
       s.position.y = s.userData.y + Math.sin(t * 0.7 + i) * 0.8;
       s.material.opacity = 0.10 + 0.10 * (0.5 + 0.5 * Math.sin(t * 0.9 + i * 1.7));
+    }
+    requestAnimationFrame(tick);
+  })();
+}
+
+// ---- Beacon Point: the lighthouse that sweeps this coast, and the rocks it stands on ----
+// The tower, the beam and the spray all stand beyond the north wall and none of it is added to
+// colliders, so the field plays exactly as its layout data says.
+if (MAP === 'beacon') {
+  const low = settings.quality === 'low';
+  const rig = new THREE.Group(); scene.add(rig);
+  const rock = new THREE.MeshBasicMaterial({ color: 0x1b2634, fog: false });
+  const rockDk = new THREE.MeshBasicMaterial({ color: 0x111a24, fog: false });
+  const paint = new THREE.MeshBasicMaterial({ color: 0x9fb4c6, fog: false });
+  const paintDk = new THREE.MeshBasicMaterial({ color: 0x8f3a3a, fog: false });
+  const glass = new THREE.MeshBasicMaterial({ color: 0xfff0c0, fog: false });
+  const X0 = -13, Z0 = -(R + 11);
+  // the rock the light stands on, and two broken stacks beside it
+  const base = new THREE.Mesh(new THREE.CylinderGeometry(7.5, 9.5, 6, 9), rock);
+  base.position.set(X0, 3, Z0); rig.add(base);
+  [[-11, -2, 4.4], [10, 2, 3.6], [3, -6, 5.2]].forEach(([dx, dz, h]) => {
+    const r = new THREE.Mesh(new THREE.CylinderGeometry(h * 0.5, h * 0.8, h * 2.2, 7), rockDk);
+    r.position.set(X0 + dx, h, Z0 + dz); rig.add(r);
+  });
+  // the tower: tapered shaft, three painted bands, gallery, lantern room
+  const shaft = new THREE.Mesh(new THREE.CylinderGeometry(2.3, 3.6, 30, 14), paint);
+  shaft.position.set(X0, 21, Z0); rig.add(shaft);
+  [12.5, 19.0, 25.5].forEach((y, i) => {
+    const r = 3.6 - (y - 6) * 0.043;
+    const band = new THREE.Mesh(new THREE.CylinderGeometry(r + 0.06, r + 0.09, 2.6, 14), i % 2 ? paint : paintDk);
+    band.position.set(X0, y, Z0); rig.add(band);
+  });
+  const gallery = new THREE.Mesh(new THREE.CylinderGeometry(3.2, 3.2, 0.7, 14), rockDk);
+  gallery.position.set(X0, 36.4, Z0); rig.add(gallery);
+  const rail = new THREE.Mesh(new THREE.CylinderGeometry(3.25, 3.25, 0.16, 14, 1, true), new THREE.MeshBasicMaterial({ color: 0x9ab8cc, transparent: true, opacity: 0.55, side: THREE.DoubleSide, fog: false }));
+  rail.position.set(X0, 37.3, Z0); rig.add(rail);
+  const room = new THREE.Mesh(new THREE.CylinderGeometry(2.0, 2.1, 3.0, 12), glass);
+  room.position.set(X0, 38.3, Z0); rig.add(room);
+  const cap = new THREE.Mesh(new THREE.ConeGeometry(2.5, 1.8, 12), paintDk);
+  cap.position.set(X0, 40.7, Z0); rig.add(cap);
+  // the lamp, its halo, and the two beams that sweep the coast
+  const lampGlow = new THREE.Sprite(new THREE.SpriteMaterial({ map: GLOWTEX, color: 0xfff2c8, transparent: true, opacity: 0.95, blending: THREE.AdditiveBlending, depthWrite: false, fog: false }));
+  lampGlow.scale.set(5.5, 5.5, 1); lampGlow.position.set(X0, 38.3, Z0); rig.add(lampGlow);
+  const halo = new THREE.Sprite(new THREE.SpriteMaterial({ map: GLOWTEX, color: 0xbfe8ff, transparent: true, opacity: 0.35, blending: THREE.AdditiveBlending, depthWrite: false, fog: false }));
+  halo.scale.set(18, 18, 1); halo.position.set(X0, 38.3, Z0); rig.add(halo);
+  const beamRig = new THREE.Group(); beamRig.position.set(X0, 38.3, Z0); rig.add(beamRig);
+  const beams = [];
+  [0, Math.PI].forEach((spin) => {
+    const g = new THREE.Group();
+    for (let i = 0; i < 7; i++) {
+      const d = 5 + i * 8;                                  // distance out from the lamp
+      const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: GLOWTEX, color: 0xd6f0ff, transparent: true, opacity: 0.1, blending: THREE.AdditiveBlending, depthWrite: false, fog: false }));
+      sp.scale.set(5 + i * 3.2, 3.4 + i * 1.5, 1);
+      sp.position.set(Math.cos(spin) * d, 0, -Math.sin(spin) * d);
+      sp.userData.o = 0.17 - i * 0.021;                     // fades with distance
+      g.add(sp);
+    }
+    beamRig.add(g); beams.push(g);
+  });
+  // the beam lands somewhere on the water: a lit patch that travels with it
+  const patch = new THREE.Sprite(new THREE.SpriteMaterial({ map: GLOWTEX, color: 0xd8f4ff, transparent: true, opacity: 0.22, blending: THREE.AdditiveBlending, depthWrite: false, fog: false }));
+  patch.scale.set(26, 16, 1); rig.add(patch);
+  // sea mist rolling across the rocks
+  const mist = [];
+  for (let i = 0; i < (low ? 6 : 12); i++) {
+    const m = new THREE.Sprite(new THREE.SpriteMaterial({ map: GLOWTEX, color: 0xbcd8ee, transparent: true, opacity: 0.16, depthWrite: false, fog: false }));
+    m.scale.set(16 + Math.random() * 14, 5 + Math.random() * 3, 1);
+    m.position.set(X0 - 24 + Math.random() * 48, 2 + Math.random() * 4, Z0 + 6 + Math.random() * 10);
+    m.userData.v = 0.5 + Math.random() * 0.9;
+    rig.add(m); mist.push(m);
+  }
+  const t0 = performance.now();
+  (function tick() {
+    const t = (performance.now() - t0) / 1000;
+    const a = t * 0.42;                                   // one full sweep every 15 s
+    beamRig.rotation.y = a;
+    lampGlow.material.opacity = 0.55 + 0.06 * Math.sin(t * 2.2);
+    halo.material.opacity = 0.16 + 0.03 * Math.sin(t * 1.4);
+    for (let i = 0; i < beams.length; i++) {
+      const k = 0.42 + 0.58 * (0.5 + 0.5 * Math.cos(a * 2 + i * Math.PI));
+      beams[i].children.forEach((sp) => { sp.material.opacity = sp.userData.o * k; });
+    }
+    // the patch follows the beam's leading edge across the water in front of the tower
+    const rr = 30;
+    patch.position.set(X0 + Math.sin(a) * rr, 0.5, Z0 + Math.cos(a) * rr);
+    patch.material.opacity = 0.04 + 0.10 * Math.max(0, Math.cos(a - Math.PI * 0.5));
+    for (let i = 0; i < mist.length; i++) {
+      const m = mist[i];
+      m.position.x += m.userData.v * 0.012;
+      if (m.position.x > X0 + 26) m.position.x = X0 - 26;
+      m.material.opacity = 0.10 + 0.08 * (0.5 + 0.5 * Math.sin(t * 0.6 + i * 1.3));
     }
     requestAnimationFrame(tick);
   })();
