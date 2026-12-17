@@ -4,6 +4,7 @@ import { RenderPass } from './lib/postprocessing/RenderPass.js';
 import { UnrealBloomPass } from './lib/postprocessing/UnrealBloomPass.js';
 import { OutputPass } from './lib/postprocessing/OutputPass.js';
 import { GLTFLoader } from './lib/GLTFLoader.js';
+import { mergeGeometries } from './lib/BufferGeometryUtils.js';
 // v12e208: arena layout must not move between builds. Everything below this point that draws
 // from Math.random during world build (floor texture, props, fog, sky) now draws from a fixed
 // seed instead, so a change to one layer cannot reshuffle the map. Restored to the real
@@ -4880,7 +4881,7 @@ $('sFov').value = settings.fov; $('sFovV').textContent = settings.fov; $('sFov')
 $('sShake').checked = settings.shake; $('sShake').addEventListener('change', () => { settings.shake = $('sShake').checked; persist(); });
 $('sFps').checked = settings.fps; $('sFps').addEventListener('change', () => { settings.fps = $('sFps').checked; $('fpsBox').style.display = settings.fps ? 'block' : 'none'; persist(); }); $('fpsBox').style.display = settings.fps ? 'block' : 'none';
 let fpsN = 0, fpsT = performance.now(), _lowF = 0; setInterval(() => { const n = performance.now(); if (settings.quality === 'ultra' && state.phase === 'play' && !document.hidden && !navigator.webdriver) { const f = fpsN * 1000 / (n - fpsT); _lowF = f < 18 ? _lowF + 1 : 0; if (_lowF >= 6) { _lowF = 0; settings.quality = 'high'; persist(); applyQuality(); toast('Frame rate was very low, switched Graphics to High'); } } else { _lowF = 0; if (!document.hidden && !navigator.webdriver && state.phase === 'play') adaptQuality(fpsN * 1000 / (n - fpsT)); } if (settings.fps) $('fpsBox').textContent = Math.round(fpsN * 1000 / (n - fpsT)) + ' FPS'; fpsN = 0; fpsT = n; }, 1000);
-window.applyQuality = applyQuality; window.adaptQuality = adaptQuality; window.__adapt = ADAPT; applyQuality();
+window.applyQuality = applyQuality; window.adaptQuality = adaptQuality; window.__adapt = ADAPT; window.mergeStaticWorld = mergeStaticWorld; applyQuality();
 $('sMus').addEventListener('change', () => { settings.music = $('sMus').checked; if (musicGain) musicGain.gain.value = settings.music ? 0.45 * (settings.musVol === undefined ? 1 : settings.musVol) : 0; persist(); });
 { const sm = $('sMusV'), sf = $('sSfx'); if (sm) { sm.value = Math.round((settings.musVol === undefined ? 1 : settings.musVol) * 100); sm.addEventListener('input', () => { settings.musVol = sm.value / 100; if (musicGain && settings.music) musicGain.gain.value = 0.45 * settings.musVol; persist(); }); } if (sf) { sf.value = Math.round((settings.sfx === undefined ? 1 : settings.sfx) * 100); sf.addEventListener('input', () => { settings.sfx = sf.value / 100; persist(); }); sf.addEventListener('change', () => sfx('pistol', 0.8)); } }
 showMenu('NEON BREACH 10', $('mText').innerHTML, 'TAP TO PLAY', true);
@@ -6393,6 +6394,53 @@ $('shareBtn').addEventListener('click', () => {
   if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(t).then(done, () => { window.prompt('Copy your result:', t); });
   else window.prompt('Copy your result:', t);
 });
+
+// ---------- static merge: same look, far fewer draw calls ----------
+// Everything that does not move and does not animate its material gets merged per material, so a
+// crate wall costs one draw call instead of thirty. The originals stay in the scene with an
+// invisible material: the bullet raycasts still hit them, they just do not draw.
+function mergeStaticWorld() {
+  if (location.search.indexOf('nomerge') >= 0) return;
+  const cands = [];
+  scene.traverse((o) => {
+    if (!o.isMesh || o.isSkinnedMesh || o.isInstancedMesh) return;
+    if (!o.geometry || !o.material || Array.isArray(o.material)) return;
+    if (enemyMeshes.indexOf(o) >= 0) return;
+    if (o.userData.noMerge) return;
+    if (o.material.transparent || o.material.opacity < 1) return;
+    for (let q = o.parent; q; q = q.parent) if (q.isCamera) return;
+    cands.push(o);
+  });
+  const sig = (o) => { o.updateWorldMatrix(true, false); const m = o.material; return o.matrixWorld.elements.join(',') + '|' + (m.opacity || 1) + '|' + (m.color ? m.color.getHex() : 0) + '|' + (m.emissiveIntensity === undefined ? '' : m.emissiveIntensity); };
+  const before = new Map();
+  for (const o of cands) before.set(o, sig(o));
+  requestAnimationFrame(() => {
+    const groups = new Map();
+    for (const o of cands) {
+      if (sig(o) !== before.get(o)) continue;            // it moved or its material animated: leave it alone
+      let g = groups.get(o.material);
+      if (!g) { g = { meshes: [], geos: [] }; groups.set(o.material, g); }
+      const geo = o.geometry.clone(); geo.applyMatrix4(o.matrixWorld); geo.clearGroups();
+      g.meshes.push(o); g.geos.push(geo);
+    }
+    const GHOST = new THREE.MeshBasicMaterial({ visible: false });
+    let saved = 0, made = 0;
+    for (const [mat, g] of groups) {
+      if (g.meshes.length < 2) { g.geos.forEach((x) => x.dispose()); continue; }
+      let geo = null;
+      try { geo = mergeGeometries(g.geos, false); } catch (e) { geo = null; }
+      g.geos.forEach((x) => x.dispose());
+      if (!geo) continue;
+      const mesh = new THREE.Mesh(geo, mat);
+      mesh.matrixAutoUpdate = false; mesh.castShadow = g.meshes[0].castShadow; mesh.receiveShadow = g.meshes[0].receiveShadow;
+      scene.add(mesh); made++;
+      for (const o of g.meshes) o.material = GHOST;      // stays raycastable, stops drawing
+      saved += g.meshes.length - 1;
+    }
+    window.__mergeStats = { candidates: cands.length, mergedMeshes: made, callsSaved: saved };
+  });
+}
+
 window.__game = { BEAMLIGHT, CONTEST, DARKMAP, contestSpot, callDrone, DRONE, renderer, GALE, PULSE, GRID, MET, metShow, vorts, DVL, launchVortex, stepVortex, SWP, STRIKE, pickups, RAIN, SNOW, LAVA, WELL, BELT, QUAKE, EMP, hornets, weapons, sfx, KR, SPORE, switchTo, showWeapon, fire, WEAPONS, ORDER, state, scene, SNAP, POD, TH, assistDir, stepWeapon, ray, solids, enemyMeshes, AIMX, spreadMul, FROST, BRO3D, STORM, TIDE, VENT, BEACON, GATE, glaives, launchGlaive, LANE, laneMul, novas, launchNova, landSlam, makeBro, BRO_STYLE, makeEnemy, enemies, damageEnemy, airDash, player, spark, dropPickup, DR, ZG, ACID, RIFT, goalKill, makeLurk, lurkSeen, FL, SW, SD, LG, colliders, spawnEnemy, MEV, mevStart, deployables, bots: BOTS, spawnBot, deploy, damageEnemy, pauseGame, hurt, shareText, pvpScore, pvpDamage, pvpShot, pvpDown, pvpEnd, isPvp, hostBreak, healPulse, useAbility, CLS, STATS, weapons, camera, net: NET, state, enemies, player, fire, barrels, switchTo, setZoom, keys, startWave, openShop, pickups, save, settings, endGame, pauseGame, spawnEnemy,
   hurt, skipToWave(n) { enemies.splice(0).forEach((e) => { scene.remove(e.root); if (e.laser) scene.remove(e.laser); }); enemyMeshes.length = 0; state.wave = n - 1; state.toSpawn = 0; state.bossPending = false; state.waveClear = false; startWave(); },
   killAll() { enemies.filter((e) => !e.dead).forEach((e) => damageEnemy(e, 99999, false, e.root.position.clone().setY(1.2))); }, MUS, getMusicGain: () => musicGain, getAC: () => AC, ghost: () => GHOST };
@@ -6417,3 +6465,6 @@ if (matchMedia('(display-mode: standalone)').matches) document.body.classList.ad
 
 window.__nbNet = { KIT, NET, RConn, hostAccept, finishOk, clientMsg, onNetClose, lobbyShow, netUi, genCode, myName, audioInit, mpStatus, joinRoom, hostCreate, mkPlayer, colHex, settings };
 __nbSeedRestore();
+
+// run the static merge once the world exists (deferred so every arena block has finished)
+setTimeout(() => { try { mergeStaticWorld(); } catch (e) { console.warn("merge skipped", e && e.message); } }, 60);
