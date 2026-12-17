@@ -3611,7 +3611,32 @@ const ray = new THREE.Raycaster();
 let pendingWeapon = null, weaponKick = 0, flashT = 0;
 const AIMX = { bloom: 0, last: 0, assistN: 0 };
 function spreadMul(W) { const spd = Math.hypot(player.vel.x, player.vel.z); let m = spd < 0.6 && player.onGround ? 0.6 : 1 + Math.min(1, spd / 9) * 0.7; if (!player.onGround) m *= 1.7; if (state.zoomed) m *= 0.4; if (W === WEAPONS.sniper && !state.zoomed) m *= 6; return m * (W.pellets > 1 ? 1 + AIMX.bloom * 0.2 : 1 + AIMX.bloom); }
-function assistDir(dir, origin) { if (settings.assist === false || isPvp()) return dir; const touch = 'ontouchstart' in window; const cone = touch ? 0.06 : 0.032, pull = touch ? 0.6 : 0.4; let best = null, bd = cone; for (const e of enemies) { if (e.dead) continue; const px = e.root.position.x - origin.x, py = e.root.position.y + 1.2 * (e.scale || 1) - origin.y, pz = e.root.position.z - origin.z; const dl = Math.hypot(px, py, pz); if (dl > 70 || dl < 1.5) continue; const dx = px / dl, dy = py / dl, dz = pz / dl; const ang = Math.acos(Math.min(1, dir.x * dx + dir.y * dy + dir.z * dz)); if (ang < bd) { bd = ang; best = new THREE.Vector3(dx, dy, dz); } } if (!best) return dir; AIMX.assistN++; return dir.clone().lerp(best, pull).normalize(); }
+function assistDir(dir, origin) {
+  if (settings.assist === false || isPvp()) return dir;
+  const touch = 'ontouchstart' in window; const cone = touch ? 0.06 : 0.032, pull = touch ? 0.6 : 0.4;
+  let best = null, bd = cone, bestAim = null;
+  for (const e of enemies) {
+    if (e.dead) continue;
+    const cx = e.root.position.x - origin.x, cy = e.root.position.y + 1.2 * (e.scale || 1) - origin.y, cz = e.root.position.z - origin.z;
+    const dl = Math.hypot(cx, cy, cz);
+    if (dl > 70 || dl < 1.5) continue;
+    const dx = cx / dl, dy = cy / dl, dz = cz / dl;
+    const ang = Math.acos(Math.min(1, dir.x * dx + dir.y * dy + dir.z * dz));
+    if (ang < bd) {
+      bd = ang; best = new THREE.Vector3(dx, dy, dz);
+      // aim at the point on the enemy's hit sphere nearest the reticle ray, not its centre, so a
+      // shot aimed at a head or a plate lands where the player aimed instead of snapping to the middle
+      const r = (e.radius || 0.5) / dl;
+      const proj = dir.clone().multiplyScalar(Math.max(0, dir.dot(new THREE.Vector3(dx, dy, dz))));
+      const perp = new THREE.Vector3(dx, dy, dz).sub(proj);
+      const pl = perp.length();
+      bestAim = pl > 1e-4 && pl > r * 0.55 ? perp.normalize().multiplyScalar(r * 0.55).add(proj).normalize() : new THREE.Vector3(dx, dy, dz);
+    }
+  }
+  if (!best) return dir;
+  AIMX.assistN++;
+  return dir.clone().lerp(bestAim || best, pull).normalize();
+}
 function plantCharge(e) {
   if (!e || e.dead) return;
   const mat = new THREE.MeshStandardMaterial({ color: 0xb0ff2a, emissive: 0xb0ff2a, emissiveIntensity: 2.2 });
