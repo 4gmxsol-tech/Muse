@@ -5377,7 +5377,12 @@ function netBroadcastSnap(s) {
 }
 function spawnX() { return NET.mode === 'solo' ? 0 : ((NET.pid % 8) - 3.5) * 3; }
 function spawnZ(pid) { return (TH.spawnZ || 22) - Math.floor(pid / 8) * 3; }
-function mpStatus(t) { $('mpStatus').textContent = t; }
+function mpStatus(t) {
+  // after a link-opened room falls back to solo, the abandoned attempt keeps reporting transport
+  // progress for a few more seconds; keep the final answer on screen instead of the stale chatter
+  if (NET.fallbackMsg) { $('mpStatus').textContent = NET.fallbackMsg; return; }
+  $('mpStatus').textContent = t;
+}
 // invite links must be public web addresses: inside the Android app the page origin is localhost, which no friend can open
 const LIVE_BASE = 'https://4gmxsol-tech.github.io/Muse/neon-breach10/';
 function roomBase() { const o = location, pub = /^https?:$/.test(o.protocol) && !/^(localhost|127\.|0\.0\.0\.0|\[::1\]|10\.|192\.168\.|172\.(1[6-9]|2\d|3[01])\.)/.test(o.hostname); return pub ? o.origin + o.pathname : LIVE_BASE; }
@@ -6071,19 +6076,38 @@ function onNetClose() {
 }
 function joinRoom(code) {
   audioInit(); NET.name = myName(); code = (code || '').trim().toUpperCase(); if (code.length < 4) { mpStatus('Enter the room code'); return; }
-  if (NET.joining) return; NET.joining = true; NET.room = code; NET.diag = []; netUi();
+  if (NET.joining) return; NET.joining = true; NET.room = code; NET.diag = []; NET.fallbackMsg = null; netUi();
   (async () => {
     let round = 0;
-    while (NET.joining && round < 6) {
+    // v12e264: a shared link used to retry six rounds with no way out, parking the party panel over the
+    // game for well over a minute with no answer. From a link it now tries three quick rounds, then drops
+    // back to solo, closes the panel and takes the room out of the URL so a reload does not repeat it.
+    const maxRounds = NET.autoJoin ? 2 : 6;
+    const t0 = performance.now();
+    while (NET.joining && round < maxRounds) {
       round++;
-      const c = await joinChain(code, false);
-      if (c) { finishOk(c, NET.via); return; }
+      // a single transport ladder can hang for a minute on a dead room; from a link we do not wait for it
+      const c = NET.autoJoin
+        ? await Promise.race([joinChain(code, false), new Promise((r) => setTimeout(() => r(null), Math.max(1000, 7000 - (performance.now() - t0))))])
+        : await joinChain(code, false);
+      if (c) { NET.autoJoin = false; finishOk(c, NET.via); return; }
       if (!NET.joining) return;
-      const wait = Math.min(12000, 1500 * round);
+      const wait = Math.min(NET.autoJoin ? 4000 : 12000, 1500 * round);
       mpStatus('No path worked yet (' + diagStr() + '). Auto-retry ' + round + ' in ' + Math.round(wait / 1000) + 's...');
       await new Promise((r) => setTimeout(r, wait));
     }
-    if (NET.joining) { NET.joining = false; netUi(); mpStatus('Could not connect to room ' + code + ' after ' + round + ' rounds. Tried: ' + diagStr() + '. Check the code and that the host lobby is open, then press Join to retry.'); }
+    if (NET.joining) {
+      NET.joining = false; netUi(); const _auto = NET.autoJoin; NET.autoJoin = false; NET.room = '';
+      mpStatus('Could not connect to room ' + code + ' after ' + round + ' rounds. Tried: ' + diagStr() + '. Check the code and that the host lobby is open, then press Join to retry.');
+      if (_auto) {
+        NET.fallbackMsg = 'Room ' + code + ' is not open. You are solo on ' + (TH.name || MAP) + '. Press Create room to start a new one.';
+        try { const u = new URL(location.href); u.searchParams.delete('room'); history.replaceState(null, '', u.pathname + u.search); } catch (e) {}
+        const mp = $('mp'); if (mp) mp.open = false; const ri = $('roomIn'); if (ri) ri.value = '';
+        document.body.classList.remove('menuopen');
+        toast('Room ' + code + ' is not open - playing solo');
+        mpStatus('Room ' + code + ' is not open. You are solo on ' + (TH.name || MAP) + '. Press Create room to start a new one.');
+      }
+    }
   })();
 }
 // ---------- Local Wi-Fi: manual WebRTC link, no internet and no server needed ----------
@@ -6103,6 +6127,9 @@ async function drawQr(cv, text) {
     cv.width = cv.height = sz; const x = cv.getContext('2d');
     x.fillStyle = '#fff'; x.fillRect(0, 0, sz, sz); x.fillStyle = '#000';
     for (let r = 0; r < n; r++) for (let c = 0; c < n; c++) if (q.isDark(r, c)) x.fillRect((c + 4) * px, (r + 4) * px, px, px);
+    // v12e264: a QR that fails to draw left an empty white square in the party panel
+    { const px0 = x.getImageData(0, 0, Math.max(1, sz), Math.max(1, sz)).data; let dark0 = 0; for (let i = 0; i < px0.length; i += 4) { if (px0[i] < 128 && px0[i + 3] > 0) { dark0++; if (dark0 > 40) break; } }
+      if (dark0 <= 40) { cv.style.display = 'none'; return; } }
     cv.style.display = 'block'; cv.style.width = cv.style.height = '180px'; cv.style.imageRendering = 'pixelated';
   } catch (e) { cv.style.display = 'none'; }
 }
@@ -6433,7 +6460,7 @@ function updateTeamHud() {
 setInterval(updateTeamHud, 300);
 // ---------- UI wiring ----------
 try { $('nick').value = localStorage.getItem('nb5name') || ''; } catch (e) {}
-{ const q = new URLSearchParams(location.search).get('room'); if (q) { $('roomIn').value = q.toUpperCase().slice(0, 5); $('mp').open = true; mpStatus('Room ' + q.toUpperCase() + ': joining automatically...'); if (q.trim().length >= 4) setTimeout(() => { if (!NET.joining && NET.mode === 'solo' && !state.over) $('mpJoin').click(); }, 1500); } }
+{ const q = new URLSearchParams(location.search).get('room'); if (q) { $('roomIn').value = q.toUpperCase().slice(0, 5); $('mp').open = true; mpStatus('Room ' + q.toUpperCase() + ': joining automatically...'); if (q.trim().length >= 4) setTimeout(() => { if (!NET.joining && NET.mode === 'solo' && !state.over) { NET.autoJoin = true; $('mpJoin').click(); } }, 1500); } }
 $('mpHost').addEventListener('click', hostCreate);
 $('mpJoin').addEventListener('click', () => joinRoom($('roomIn').value));
 $('copyLink').addEventListener('click', () => { const l = $('roomLink'); l.select(); try { navigator.clipboard.writeText(l.value); } catch (e) { document.execCommand('copy'); } $('copyLink').textContent = 'Copied'; });
