@@ -2609,6 +2609,7 @@ const hpv = type === 'boss' ? (isRush() ? 1100 + wave * 320 : wave >= 15 ? 6500 
 }
 const _fw = new THREE.Vector3();
 const bolts = []; const boltGeo = new THREE.SphereGeometry(0.14, 8, 6); const boltMat = new THREE.MeshBasicMaterial({ color: 0xff8a3d }); const boltMatB = new THREE.MeshBasicMaterial({ color: 0xff4fd8 }); const boltMatC = new THREE.MeshBasicMaterial({ color: 0x40e8ff });
+const CAMFX = { roll: 0 };
 const player = { pos: new THREE.Vector3(0, 1.7, TH.spawnZ || 22), vel: new THREE.Vector3(), yaw: 0, pitch: 0, onGround: true, bob: 0, stepT: 0, shake: 0, kick: 0, lookDX: 0, lookDY: 0 };
 camera.position.copy(player.pos);
 // ---------- v12e153: character roster + face-movement third-person camera ----------
@@ -5060,7 +5061,7 @@ function stepWeapon(dt) {
     if (u.ch) { const since = W.rate - state.fireT; u.ch.position.z = (u.ch.userData.z0 ?? (u.ch.userData.z0 = u.ch.position.z)) + (state.fireT > 0 && since < 0.07 ? 0.05 : 0); }
   } }
   // zoom fov
-  const _spdNow = Math.hypot(player.vel.x, player.vel.z); const targetFov = (state.zoomed ? settings.fov / W.zoom : settings.fov) + (player.fovPunch || 0) + (state.alive && !state.zoomed && _spdNow > 6.5 ? 2.4 : 0);
+  const _spdNow = Math.hypot(player.vel.x, player.vel.z); const targetFov = (state.zoomed ? settings.fov / W.zoom : settings.fov) + (player.fovPunch || 0) + (state.alive && !state.zoomed && player.sprint && _spdNow > 4 ? 6 : 0);
   if (Math.abs(camera.fov - targetFov) > 0.2) { camera.fov += (targetFov - camera.fov) * Math.min(1, dt * 10); camera.updateProjectionMatrix(); }
 }
 
@@ -5117,7 +5118,10 @@ function frame() {
   const _nx = Math.sin(_tn * 41.3) * 0.62 + Math.sin(_tn * 67.7 + 1.1) * 0.38;
   const _ny = Math.sin(_tn * 47.9 + 2.3) * 0.62 + Math.sin(_tn * 73.1 + 0.7) * 0.38;
   camera.position.set(player.pos.x + _nx * _sk * 0.1, player.pos.y + Math.abs(Math.cos(player.bob)) * 0.035 - (player.landDip || 0) + _ny * _sk * 0.12, player.pos.z);
-  camera.rotation.set(player.pitch + player.kick + _ny * _sk * 0.016, player.yaw + (player.yawKick || 0) + _nx * _sk * 0.03, Math.sin(player.bob) * 0.004);
+  { const _lat = player.vel.x * Math.cos(player.yaw) - player.vel.z * Math.sin(player.yaw);
+    const _want = Math.max(-0.028, Math.min(0.028, -_lat * 0.006));
+    CAMFX.roll += (_want - CAMFX.roll) * Math.min(1, dt * 6); }
+  camera.rotation.set(player.pitch + player.kick + _ny * _sk * 0.016, player.yaw + (player.yawKick || 0) + _nx * _sk * 0.03, Math.sin(player.bob) * 0.004 + CAMFX.roll);
   if (settings.cam && settings.cam !== 'fp') thirdCam(settings.cam); else if (TPC.av) thirdCam('fp'); }
   lights.forEach((l, i) => { l.intensity = 28 + Math.sin(t * 1.5 + i) * 4; });
   lavaMat.emissiveIntensity = 1.1 + Math.sin(t * 2.2) * 0.25;
