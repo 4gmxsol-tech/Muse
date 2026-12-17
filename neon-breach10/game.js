@@ -750,6 +750,7 @@ TH.crates.forEach(([x, z, w]) => addBox(x, z, w, w, w, crateMat));
 const stationMat = MAP === 'station' ? new THREE.MeshStandardMaterial({ color: 0xc8d4ea, roughness: 0.7, metalness: 0.1, emissive: 0x2a4468, emissiveIntensity: 1 }) : null;
 const stationWalls = [];
 TH.walls.forEach(([x, z, w, d, h]) => { const _w = addBox(x, z, w, d, h, stationMat ? (() => { const c = stationMat.clone(); c.needsUpdate = true; return c; })() : contMat); if (stationMat) stationWalls.push(_w); if (stationMat) { const t = new THREE.Mesh(new THREE.BoxGeometry(w + 0.1, 0.12, d + 0.1), new THREE.MeshBasicMaterial({ color: (x + z) % 2 < 1 ? 0x40e0ff : 0xff4a4a })); t.position.set(x, h - 0.2, z); scene.add(t); const t2 = t.clone(); t2.position.y = 0.25; scene.add(t2); } });
+if (stationMat) stationWalls.forEach((m) => { m.userData.noMerge = 1; });   // these get a fresh material later, so keep them out of the static merge
 if (stationMat) [500, 2000, 5000].forEach((ms) => setTimeout(() => stationWalls.forEach((m) => { m.material = m.material.clone(); m.material.needsUpdate = true; }), ms));
 // pillars
 const marbleMat = new THREE.MeshStandardMaterial({ color: 0xf2e6c8, roughness: 0.35, metalness: 0.05, emissive: 0x3a2a10, emissiveIntensity: 0.5 }), marbleBase = new THREE.MeshStandardMaterial({ color: 0xb8923c, roughness: 0.4, metalness: 0.3, emissive: 0x4a3410, emissiveIntensity: 0.6 });
