@@ -1,0 +1,8 @@
+name = "neon-breach-turn"
+main = "worker.js"
+compatibility_date = "2026-12-01"
+# No secrets in this file. Set them once with:
+#   npx wrangler secret put TURN_KEY_ID
+#   npx wrangler secret put TURN_KEY_API_TOKEN
+# Optional:
+#   npx wrangler secret put ALLOWED_ORIGINS   (default https://4gmxsol-tech.github.io)

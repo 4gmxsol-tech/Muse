@@ -5792,7 +5792,7 @@ function hostCreate() {
   let connected = false;
   openLobby();
   const tryPeer = (n) => {
-    const peer = new Peer('nbr7-' + code, { config: VICE }); NET.peer = peer;
+    const peer = new Peer('nbr7-' + code, { config: CFTURN ? { iceServers: ICE.iceServers.concat(CFTURN) } : VICE }); NET.peer = peer;
     let wasOpen = false;
     peer.on('open', () => { wasOpen = true; connected = true; relayUi.direct = 'ok'; if (!opened) openLobby(); relayUiShow(); netUi(); });
     peer.on('connection', hostAccept);
@@ -5995,8 +5995,28 @@ function tryRelayJoin(code, timeoutMs, abort) {
     c.send({ t: 'hi', name: NET.name, cls: settings.cls, col: colHex(settings.col), tk: NET.token });
   });
 }
+// v12e268: Cloudflare Realtime TURN. The endpoint is a tiny Worker that mints short-lived
+// credentials with the account's TURN key; the key itself never reaches this file or the client.
+// Empty until the Worker is deployed, and with it empty nothing about the current path changes.
+const TURN_ENDPOINT = '';
+let CFTURN = null, CFTURN_ERR = '';
+async function loadTurnCreds() {
+  if (!TURN_ENDPOINT) return null;
+  if (CFTURN) return CFTURN;
+  try {
+    const r = await fetch(TURN_ENDPOINT, { cache: 'no-store' });
+    if (!r.ok) throw new Error('HTTP ' + r.status);
+    const j = await r.json();
+    if (!j || !Array.isArray(j.iceServers) || !j.iceServers.length) throw new Error('no iceServers in payload');
+    CFTURN = j.iceServers; CFTURN_ERR = '';
+    try { console.info('[net] cloudflare turn credentials loaded (' + CFTURN.length + ' entries)'); } catch (e) {}
+    return CFTURN;
+  } catch (e) { CFTURN_ERR = e.message; try { console.warn('[net] turn credentials unavailable: ' + e.message); } catch (er) {} return null; }
+}
 async function joinChain(code, silent) {
   let stages = [{ id: 'direct', cfg: ICE }];
+  const _cf = await loadTurnCreds();
+  if (_cf) stages.push({ id: 'cloudflare', cfg: { iceServers: ICE.iceServers.concat(_cf) } });
   for (const t of TURNS) stages.push({ id: t.id, cfg: { iceServers: ICE.iceServers.concat(t.ice) } });
   let lastVia = ''; try { lastVia = sessionStorage.getItem('nbvia:' + code) || ''; } catch (e) {}
   const saveVia = (v) => { try { sessionStorage.setItem('nbvia:' + code, v); } catch (e) {} };
@@ -6584,3 +6604,4 @@ __nbSeedRestore();
 
 // run the static merge once the world exists (deferred so every arena block has finished)
 setTimeout(() => { try { mergeStaticWorld(); } catch (e) { console.warn("merge skipped", e && e.message); } }, 60);
+setTimeout(() => { try { loadTurnCreds(); } catch (e) {} }, 1200);
