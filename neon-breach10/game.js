@@ -30,7 +30,10 @@ let save = {}; try { save = JSON.parse(localStorage.getItem(SKEY) || '{}') || {}
 save = Object.assign({ hi: 0, kills: 0, bestWave: 0, games: 0, wins: 0, bestCombo: 0, settings: {} }, save);
 save.meta = Object.assign({ cores: 0, perm: {}, board: [] }, save.meta || {}); save.meta.perm = Object.assign({ hp: 0, dmg: 0, coin: 0, spd: 0, crit: 0, rld: 0, arm: 0, reg: 0, mag: 0 }, save.meta.perm); if (!Array.isArray(save.meta.board)) save.meta.board = []; save.meta.ach = save.meta.ach || {}; save.meta.maps = save.meta.maps || [];
 const _firstRun = !(save.settings && save.settings.quality);
-const settings = Object.assign({ col: 'default', skin: 'stock', cls: 'assault', mode: 'campaign', vol: 0.6, sens: 1, music: true, diff: 'normal', quality: 'high', fov: 75, shake: true, fps: false, sfx: 1, assist: true, fx: true }, save.settings); save.settings = settings;
+const settings = Object.assign({ col: 'default', skin: 'stock', cls: 'assault', mode: 'campaign', vol: 0.6, sens: 1, music: true, diff: 'normal', quality: 'high', fov: 75, shake: true, fps: false, sfx: 1, assist: false, fx: true }, save.settings); save.settings = settings;
+// v12e260: exact aim first. Assist now defaults off, and a save that had it on is switched off once
+// (assistV) so the build he is testing is the raw one. The Settings checkbox still turns it back on.
+if (settings.assistV !== 1) { settings.assist = false; settings.assistV = 1; }
 function persist() { try { localStorage.setItem(SKEY, JSON.stringify(save)); } catch (e) {} }
 const DIFF = { easy: { dmg: 0.6, hp: 0.8, coin: 1.3 }, normal: { dmg: 1, hp: 1, coin: 1 }, hard: { dmg: 1.5, hp: 1.35, coin: 0.8 }, nightmare: { dmg: 2.1, hp: 1.9, coin: 0.65, cnt: 1.3, spd: 1.12 } };
 const diff = () => (gameMode() === 'daily' ? DIFF.hard : DIFF[settings.diff] || DIFF.normal);
@@ -4128,7 +4131,13 @@ function fire() { recEv('s', 0, 0);
   }
   let hitAny = false;
   for (let i = 0; i < W.pellets; i++) {
-    let dir = new THREE.Vector3(0, 0, -1).applyEuler(new THREE.Euler(_aimP, player.yaw, 0, 'YXZ')); if (W.pellets === 1) dir = assistDir(dir, origin); const _sp = W.spread * (state.mods && state.mods.stab ? 0.6 : 1) * spreadMul(W); { const ra = Math.random() * 6.2832, rr = Math.sqrt(Math.random()) * _sp * 2; const up = new THREE.Vector3(0, 1, 0), rt = new THREE.Vector3().crossVectors(dir, up).normalize(); const u2 = new THREE.Vector3().crossVectors(rt, dir).normalize(); dir.addScaledVector(rt, Math.cos(ra) * rr).addScaledVector(u2, Math.sin(ra) * rr).normalize(); }
+    // v12e260: the shot is cast along the camera's real orientation, not a rebuilt Euler. The camera also
+    // carries recoil yaw (yawKick), the look lean and the bob pitch offset, and the old Euler carried none of
+    // them, so the reticle and the ray drifted apart by up to 1.7 deg while moving and firing.
+    let dir = new THREE.Vector3(0, 0, -1).applyQuaternion(camera.quaternion).normalize(); if (W.pellets === 1) dir = assistDir(dir, origin);
+    // first shot of a burst is exact: spread only starts once the weapon is actually being worked
+    const _firstShot = !(AIMX.last && performance.now() - AIMX.last < 350);
+    const _sp = (_firstShot && !(W === WEAPONS.sniper && !state.zoomed) ? 0 : 1) * W.spread * (state.mods && state.mods.stab ? 0.6 : 1) * spreadMul(W); { const ra = Math.random() * 6.2832, rr = Math.sqrt(Math.random()) * _sp * 2; const up = new THREE.Vector3(0, 1, 0), rt = new THREE.Vector3().crossVectors(dir, up).normalize(); const u2 = new THREE.Vector3().crossVectors(rt, dir).normalize(); dir.addScaledVector(rt, Math.cos(ra) * rr).addScaledVector(u2, Math.sin(ra) * rr).normalize(); }
     ray.set(origin, dir); ray.far = 160;
     const hitsE = ray.intersectObjects(enemyMeshes, false).filter((h) => !h.object.userData.enemy.dead);
     const hitsS = ray.intersectObjects(solids, false); const hitsF = ray.intersectObject(floor, false);
