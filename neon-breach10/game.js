@@ -4802,7 +4802,13 @@ function renderDock() {
   const equip = (sp) => { if (!sp || !state.alive) return; switchTo(sp.dataset.k); updateHud(); };
   _wl.addEventListener('touchstart', (e) => { _wx = e.touches[0].clientX; _wy = e.touches[0].clientY; _wMoved = false; e.stopPropagation(); }, { passive: true });
   _wl.addEventListener('touchmove', (e) => { if (Math.abs(e.touches[0].clientX - _wx) > 8 || Math.abs(e.touches[0].clientY - _wy) > 8) _wMoved = true; e.stopPropagation(); }, { passive: true });
-  _wl.addEventListener('touchend', (e) => { if (_wMoved) return; const sp = e.target.closest && e.target.closest('span[data-k]'); if (!sp) return; e.preventDefault(); e.stopPropagation(); equip(sp); }, { passive: false });
+  _wl.addEventListener('touchcancel', (e) => {
+  for (const t of e.changedTouches) {
+    if (t.identifier === tc.joyId) { tc.joyId = null; tc.mx = 0; tc.mz = 0; resetJoy(); }
+    if (t.identifier === tc.lookId) tc.lookId = null;
+  }
+});
+addEventListener('touchend', (e) => { if (_wMoved) return; const sp = e.target.closest && e.target.closest('span[data-k]'); if (!sp) return; e.preventDefault(); e.stopPropagation(); equip(sp); }, { passive: false });
   _wl.addEventListener('mousedown', (e) => { const sp = e.target.closest && e.target.closest('span[data-k]'); if (!sp) return; e.preventDefault(); e.stopPropagation(); equip(sp); });
 }
 // ---------- input (keyboard / mouse) ----------
@@ -4966,12 +4972,16 @@ function stepPlayer(dt) {
     const hspd = Math.hypot(player.vel.x, player.vel.z);
     const wl = Math.hypot(wish.x, wish.z), ux = wl > 0 ? wish.x / wl : 0, uz = wl > 0 ? wish.z / wl : 0;
     if (player.onGround) {
-      const fr = FROST.on ? (wl > 0 ? 1.6 : 0.4) : 9.5;                 // ice barely grips
-      const drop = Math.max(0, hspd - sp) * Math.min(1, dt * fr);        // friction only bites above the target speed
+      // Friction always bites. With no input it decays the whole speed to zero; while you are
+      // steering it only bites above a small stop speed, so it does not fight the accelerator.
+      const fr = FROST.on ? (wl > 0 ? 1.6 : 0.5) : 11;                  // ice barely grips
+      const drop = (wl === 0 ? hspd : Math.max(0, hspd - 0.9)) * Math.min(1, dt * fr);
       if (hspd > 0.001) { player.vel.x -= (player.vel.x / hspd) * drop; player.vel.z -= (player.vel.z / hspd) * drop; }
+      // Quake accel: the step is proportional to the wish speed and capped by the deficit, which
+      // is what lets you reach full speed while friction is pulling at you.
       const cur = player.vel.x * ux + player.vel.z * uz, add = Math.max(0, sp - cur);
-      const acc = Math.min(1, dt * (FROST.on ? 4 : 12));
-      player.vel.x += ux * add * acc; player.vel.z += uz * add * acc;
+      const step = Math.min(add, (FROST.on ? 6 : 14) * sp * dt);
+      player.vel.x += ux * step; player.vel.z += uz * step;
     } else {
       const cur = player.vel.x * ux + player.vel.z * uz, add = Math.max(0, Math.min(sp, 1.5) - cur);
       const acc = Math.min(1, dt * 7);
@@ -6442,7 +6452,7 @@ function mergeStaticWorld() {
   });
 }
 
-window.__game = { BEAMLIGHT, CONTEST, DARKMAP, contestSpot, callDrone, DRONE, renderer, GALE, PULSE, GRID, MET, metShow, vorts, DVL, launchVortex, stepVortex, SWP, STRIKE, pickups, RAIN, SNOW, LAVA, WELL, BELT, QUAKE, EMP, hornets, weapons, sfx, KR, SPORE, switchTo, showWeapon, fire, WEAPONS, ORDER, state, scene, SNAP, POD, TH, assistDir, stepWeapon, ray, solids, enemyMeshes, AIMX, spreadMul, FROST, BRO3D, STORM, TIDE, VENT, BEACON, GATE, glaives, launchGlaive, LANE, laneMul, novas, launchNova, landSlam, makeBro, BRO_STYLE, makeEnemy, enemies, damageEnemy, airDash, player, spark, dropPickup, DR, ZG, ACID, RIFT, goalKill, makeLurk, lurkSeen, FL, SW, SD, LG, colliders, spawnEnemy, MEV, mevStart, deployables, bots: BOTS, spawnBot, deploy, damageEnemy, pauseGame, hurt, shareText, pvpScore, pvpDamage, pvpShot, pvpDown, pvpEnd, isPvp, hostBreak, healPulse, useAbility, CLS, STATS, weapons, camera, net: NET, state, enemies, player, fire, barrels, switchTo, setZoom, keys, startWave, openShop, pickups, save, settings, endGame, pauseGame, spawnEnemy,
+window.__game = { stepPlayer, BEAMLIGHT, CONTEST, DARKMAP, contestSpot, callDrone, DRONE, renderer, GALE, PULSE, GRID, MET, metShow, vorts, DVL, launchVortex, stepVortex, SWP, STRIKE, pickups, RAIN, SNOW, LAVA, WELL, BELT, QUAKE, EMP, hornets, weapons, sfx, KR, SPORE, switchTo, showWeapon, fire, WEAPONS, ORDER, state, scene, SNAP, POD, TH, assistDir, stepWeapon, ray, solids, enemyMeshes, AIMX, spreadMul, FROST, BRO3D, STORM, TIDE, VENT, BEACON, GATE, glaives, launchGlaive, LANE, laneMul, novas, launchNova, landSlam, makeBro, BRO_STYLE, makeEnemy, enemies, damageEnemy, airDash, player, spark, dropPickup, DR, ZG, ACID, RIFT, goalKill, makeLurk, lurkSeen, FL, SW, SD, LG, colliders, spawnEnemy, MEV, mevStart, deployables, bots: BOTS, spawnBot, deploy, damageEnemy, pauseGame, hurt, shareText, pvpScore, pvpDamage, pvpShot, pvpDown, pvpEnd, isPvp, hostBreak, healPulse, useAbility, CLS, STATS, weapons, camera, net: NET, state, enemies, player, fire, barrels, switchTo, setZoom, keys, startWave, openShop, pickups, save, settings, endGame, pauseGame, spawnEnemy,
   hurt, skipToWave(n) { enemies.splice(0).forEach((e) => { scene.remove(e.root); if (e.laser) scene.remove(e.laser); }); enemyMeshes.length = 0; state.wave = n - 1; state.toSpawn = 0; state.bossPending = false; state.waveClear = false; startWave(); },
   killAll() { enemies.filter((e) => !e.dead).forEach((e) => damageEnemy(e, 99999, false, e.root.position.clone().setY(1.2))); }, MUS, getMusicGain: () => musicGain, getAC: () => AC, ghost: () => GHOST };
 
