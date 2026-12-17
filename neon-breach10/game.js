@@ -2558,6 +2558,8 @@ function makeEnemy(type, x, z, wave) {
     box(0.08 * s, 0.3 * s, 0.42 * s, vm, 0, 1.74 * s, -0.6 * s, root);                // tail fin
     const th = new THREE.Sprite(new THREE.SpriteMaterial({ map: glowTex, color: 0x8ae0ff, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, opacity: 0.75 }));
     th.scale.set(1.5, 1.5, 1); th.position.set(0, 1.42 * s, -0.5 * s); root.add(th);
+    const tellR = new THREE.Mesh(new THREE.RingGeometry(0.95, 1.2, 26), new THREE.MeshBasicMaterial({ color: 0x8ae0ff, transparent: true, opacity: 0.9, side: THREE.DoubleSide, blending: THREE.AdditiveBlending, depthWrite: false, fog: false }));
+    tellR.rotation.x = -Math.PI / 2; tellR.visible = false; root.add(tellR); protoE.tellR = tellR;
     protoE.fans = [fanL, fanR];
   } else if (ROBOT) { buildRobot(protoE, type, T, s); bm = protoE.mat; root.add(protoE.model); } else {
   bm = eMat(T.body); const dm = eMat(0x1a1f2e), vm = new THREE.MeshBasicMaterial({ color: T.visor });
@@ -2599,7 +2601,7 @@ const hpv = type === 'boss' ? (isRush() ? 1100 + wave * 320 : wave >= 15 ? 6500 
   const bg = new THREE.Mesh(new THREE.PlaneGeometry(bw + 0.08, 0.21), new THREE.MeshBasicMaterial({ color: 0x000000, transparent: true, opacity: 0.8, depthTest: false })); bg.renderOrder = 998;
   const fg = new THREE.Mesh(new THREE.PlaneGeometry(bw, 0.14), new THREE.MeshBasicMaterial({ color: type === 'boss' ? 0xff4fd8 : 0xff5e62, depthTest: false })); fg.renderOrder = 999; fg.position.z = 0.001;
   bar.add(bg); bar.add(fg); root.add(bar); e.bar = bar; e.barFg = fg; e.barW = bw; bar.visible = false;
-  if (type === 'skimmer') { e.fly = true; e.skim = true; e.hoverY = 3.0 + Math.random() * 1.2; root.position.y = e.hoverY; e.fans = protoE.fans; e.spin = 0; e.diveT = 2.5 + Math.random() * 2; e.dive = 0; e.tell = 0; e.ring = 10.5; }
+  if (type === 'skimmer') { e.fly = true; e.skim = true; e.hoverY = 3.0 + Math.random() * 1.2; root.position.y = e.hoverY; e.fans = protoE.fans; e.tellR = protoE.tellR; e.spin = 0; e.diveT = 2.5 + Math.random() * 2; e.dive = 0; e.tell = 0; e.ring = 10.5; }
   if (type === 'drone') { e.fly = true; e.hoverY = 3.4 + Math.random() * 1.6; root.position.y = e.hoverY;
     const rot = new THREE.Mesh(new THREE.TorusGeometry(0.75, 0.05, 6, 24), new THREE.MeshBasicMaterial({ color: 0xff4fd8 })); rot.rotation.x = Math.PI / 2; rot.position.y = 1.9; root.add(rot); e.rotor = rot;
     const th = new THREE.Sprite(new THREE.SpriteMaterial({ map: glowTex, color: 0x66e0ff, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, opacity: 0.9 })); th.scale.set(1.3, 1.3, 1); th.position.y = 0.1; root.add(th); }
@@ -2981,6 +2983,7 @@ function stepEnemies(dt) {
     } else if (e.type === 'skimmer') {
       // flying hunter: holds a ring and strafes, spins its rotors up as a tell, then dives.
       // A hit during the dive breaks it off and it climbs back out.
+      if (e.tellR) e.tellR.visible = false;
       e.orb = (e.orb === undefined ? Math.random() * 6.283 : e.orb) + dt * 0.62 * e.strafe;
       if (e.dive > 0) {
         stepToward(e, player.pos.x, player.pos.z, e.speed * 3.6, dt); moving = true;
@@ -2991,6 +2994,7 @@ function stepEnemies(dt) {
       } else if (e.tell > 0) {
         e.tell -= dt;
         e.root.position.y = e.hoverY + 0.55 + Math.sin(e.t * 42) * 0.07;
+        if (e.tellR) { const _k = 1 - Math.max(0, e.tell) / 0.6; e.tellR.visible = true; e.tellR.scale.setScalar(0.55 + _k * 1.7); e.tellR.material.opacity = 0.95 - _k * 0.45; }
         if (e.tell <= 0) { e.dive = 1.5; sfx('lock', 0.45); }
       } else {
         const want = e.ring + Math.sin(e.t * 0.7) * 2.5;
