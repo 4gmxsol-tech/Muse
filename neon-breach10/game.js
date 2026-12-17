@@ -5423,7 +5423,12 @@ function buffChip() { const el = $('buffChip'); if (!el) return; const a = []; i
 function netChip(t, warn) { const el = $('netChip'); if (!el) return; el.style.display = t ? 'block' : 'none'; el.textContent = t; el.classList.toggle('warn', !!warn); }
 function netUi() {
   if (NET.mode === 'host') netChip('CO-OP HOST - direct ' + relayUi.direct + ' | relay ' + relayUi.relay, relayUi.direct !== 'ok' && relayUi.relay.indexOf('ok') !== 0);
-  else if (NET.mode === 'client') netChip(NET.reconn > 0 ? 'CO-OP: connection lost, auto-reconnecting (try ' + NET.reconn + ')...' : 'CO-OP: ' + (NET.via || 'connecting') + (NET.snapRate ? ' | ' + NET.snapRate + ' per second' : '') + (NET.rtt ? ' | ' + NET.rtt + ' ms' : ''), NET.reconn > 0);
+  else if (NET.mode === 'client') { const _quiet = performance.now() - (NET.lastSnap || 0);
+    // v12e270: a silent connection is not a healthy one. If no frames have arrived for 3 s, say that
+    // instead of showing a stale snapshot rate and ping as if everything were fine.
+    if (NET.reconn > 0) netChip('CO-OP: connection lost, auto-reconnecting (try ' + NET.reconn + ')...', true);
+    else if (_quiet > 3000) netChip('CO-OP: no data from the host for ' + Math.round(_quiet / 1000) + 's', true);
+    else netChip('CO-OP: ' + (NET.via || 'connecting') + (NET.snapRate ? ' | ' + NET.snapRate + ' per second' : '') + (NET.rtt ? ' | ' + NET.rtt + ' ms' : ''), false); }
   else netChip(NET.joining ? 'CO-OP: connecting...' : '', false);
 }
 function diagStr() { return NET.diag.slice(-5).join(' | '); }
@@ -6067,11 +6072,12 @@ setInterval(() => {
 // of leaving a frozen arena that looks like a slow phone.
 let _nbSnapWarn = null;
 setInterval(() => {
-  if (NET.mode !== 'client' || !NET.started || state.over) { if (_nbSnapWarn) _nbSnapWarn.style.display = 'none'; return; }
+  if (NET.mode !== 'client' || state.over) { if (_nbSnapWarn) _nbSnapWarn.style.display = 'none'; return; }
   const quiet = performance.now() - (NET.lastSnap || 0);
   if (quiet < 4000) { if (_nbSnapWarn) _nbSnapWarn.style.display = 'none'; return; }
   if (!_nbSnapWarn) { _nbSnapWarn = document.createElement('div'); _nbSnapWarn.id = 'nbSnapWarn'; _nbSnapWarn.style.cssText = 'position:fixed;bottom:104px;left:50%;transform:translateX(-50%);z-index:9998;background:rgba(40,10,10,.92);border:1px solid #ff6a4a;color:#ffd0c4;padding:8px 14px;border-radius:12px;font:600 13px system-ui;max-width:88vw;text-align:center;pointer-events:none'; document.body.appendChild(_nbSnapWarn); }
   _nbSnapWarn.textContent = 'No game data from the host for ' + Math.round(quiet / 1000) + 's. This connection is not carrying the room.';
+  try { netUi(); } catch (e) {}
   _nbSnapWarn.style.display = 'block';
 }, 1000);
 function finishOk(c, how) {
