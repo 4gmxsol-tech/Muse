@@ -5126,6 +5126,14 @@ function frame() {
   lights.forEach((l, i) => { l.intensity = 28 + Math.sin(t * 1.5 + i) * 4; });
   lavaMat.emissiveIntensity = 1.1 + Math.sin(t * 2.2) * 0.25;
   { const sp = Math.hypot(player.vel.x, player.vel.z); const k = 1 + Math.min(0.6, sp * 0.045) + AIMX.bloom * 0.3 + weaponKick * 0.2; $('cross').style.transform = 'scale(' + k.toFixed(2) + ')'; }
+  // the reticle says when a shot has a target: throttled raycast, red bars over an enemy
+  { AIMX.tickN = (AIMX.tickN || 0) + 1;
+    if (AIMX.tickN % 3 === 0 && state.alive && !state.over) {
+      camera.getWorldDirection(_fw); ray.set(camera.position, _fw); ray.far = 80;
+      let onT = false; const hs = ray.intersectObjects(enemyMeshes, false);
+      for (const h of hs) { const e = h.object.userData.enemy; if (e && !e.dead) { onT = true; break; } }
+      const cx = $('cross'); if (cx) cx.classList.toggle('onT', onT);
+    } }
   hudT -= dt; if (hudT <= 0) { updateHud(); hudT = 0.2; }
   if (CORE.grp && CORE.grp.visible) { CORE.inner.rotation.y += dt * 0.8; CORE.flash = Math.max(0, CORE.flash - dt); CORE.mat.emissiveIntensity = 0.8 + Math.sin(t * 3) * 0.25 + CORE.flash * 4; }
   laserTick(dt, t); swTick(dt, t); stepGlaives(dt); stepNovas(dt); FL.tick(dt); ACID.upd(dt, t); RIFT.upd(dt, t); ZG.upd(t); BRO3D.tick(t, dt); for (const e of enemies) if (e.bro && e.broHead && !e.dead) { e.broHead.material.rotation = Math.sin(t * 7 + (e.id || 0)) * 0.07; const bb = 1 + Math.abs(Math.sin(t * 7 + (e.id || 0))) * 0.05; e.broHead.scale.set(1.5 * e.broK, 2.63 * e.broK * bb, 1); if (e.flash > 0) e.broHead.material.color.setRGB(1, 0.45, 0.45); else e.broHead.material.color.setRGB(1, 1, 1); e.tauntT = (e.tauntT == null ? 3 : e.tauntT) - dt; if (e.tauntT <= 0 && NET.mode !== 'client') { e.tauntT = 7 + Math.random() * 5; toast((e.bigBro ? 'Big Bro: ' : 'Little Bro: ') + BRO_LINES[(Math.random() * BRO_LINES.length) | 0]); } } DR.upd(dt, t); LAMPGLOW.forEach((g, i) => { g.material.opacity = 0.62 + Math.sin(t * 1.7 + i * 2.1) * 0.12; }); if (TIDE.mesh) { const wl = 0.5 + 0.5 * Math.sin(state.time * 0.2 - 1); TIDE.wl = wl; TIDE.mesh.visible = wl > 0.04; TIDE.mesh.position.y = Math.max(0.02, wl); TIDE.mesh.material.opacity = 0.5 + Math.sin(t * 1.3) * 0.05; TIDE.inW = state.phase === 'play' && wl > 0.2 && player.pos.y - 1.7 < wl - 0.12; const hi = wl > 0.6; if (hi !== TIDE.hi && state.phase === 'play') { TIDE.hi = hi; toast(hi ? 'HIGH TIDE: water slows you. Climb the stone.' : 'Tide is falling'); } }

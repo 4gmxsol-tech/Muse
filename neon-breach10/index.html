@@ -8,6 +8,7 @@ canvas{display:block}
 #cross{position:absolute;left:50%;top:50%;width:26px;height:26px;margin:-13px 0 0 -13px}
 #cross i{position:absolute;background:#fff;opacity:.9;box-shadow:0 0 3px #000}
 #cross .h{left:0;top:12px;width:26px;height:2px}#cross .v{left:12px;top:0;width:2px;height:26px}
+#cross.onT i{background:#ff5a4a;opacity:1;box-shadow:0 0 6px #ff5a4a}
 #btnRel.lowmag{box-shadow:0 0 0 2px #ffb04a,0 0 14px 2px #ffb04acc!important;animation:lowpulse 1s ease-in-out infinite}#btnRel.nomag{box-shadow:0 0 0 3px #ff4d4d,0 0 18px 4px #ff4d4dcc!important;animation:lowpulse .5s ease-in-out infinite}@keyframes lowpulse{50%{filter:brightness(1.5)}}#arN{font-size:15px;color:#6fd0ff;font-weight:800;margin-left:4px;vertical-align:middle}#hpbar.lowhp{animation:lowpulse .7s ease-in-out infinite}#hit{position:absolute;left:50%;top:50%;width:34px;height:34px;margin:-17px 0 0 -17px;border:2px solid #ff4d4d;border-radius:50%;opacity:0;transition:opacity .12s}#hitRing{position:absolute;left:50%;top:50%;width:40px;height:40px;margin:-20px 0 0 -20px;border:2px solid #fff;border-radius:50%;opacity:0;pointer-events:none;z-index:2}#hitRing.go{animation:hitpulse .34s ease-out}
 #hitT{position:absolute;left:50%;top:50%;width:46px;height:46px;margin:-23px 0 0 -23px;opacity:0;pointer-events:none;z-index:3}
 #hitT i{position:absolute;width:10px;height:2px;background:#fff;box-shadow:0 0 4px rgba(0,0,0,.85);border-radius:1px}
@@ -374,33 +375,33 @@ body.touch #wl{bottom:calc(0px + env(safe-area-inset-bottom))!important;display:
 </div></div>
 <button id="abBtn" type="button"><span class="ak">Q</span><span><b id="abName">ABILITY</b><small id="abCd">READY</small></span></button>
 <div id="revP"><b>Hold E to revive</b><div class="rbar"><i></i></div></div><button id="revBtn" type="button">HOLD TO REVIVE</button>
-<div id="toast"></div><div id="snapFlash"></div><img id="snapThumb" alt=""><button id="camBtn" type="button" aria-label="Photo (P)">&#128247;</button><button id="swapBtn" type="button" aria-label="Swap weapon (X)">&#8644;</button><button id="hudGear" type="button"><span data-i="move"></span><span class="lf">Move &amp; resize</span><span class="ls">Layout</span></button><button id="hudSet" type="button"><span data-i="gear"></span><span class="lf">Settings</span><span class="ls">Settings</span></button><div id="musInd"><i></i><i></i><i></i></div><div id="mutPill"></div><div id="verTag">NB10 v12e249</div><div id="netChip"></div><div id="buffChip"></div><div id="emoFeed"></div><div id="emoBar"></div><button id="fsBtn" type="button" aria-label="Fullscreen"><span data-i="full"></span></button><button id="pwaBtn" type="button" class="chip" style="display:none;position:fixed;left:10px;bottom:10px;z-index:70">Install app</button>
+<div id="toast"></div><div id="snapFlash"></div><img id="snapThumb" alt=""><button id="camBtn" type="button" aria-label="Photo (P)">&#128247;</button><button id="swapBtn" type="button" aria-label="Swap weapon (X)">&#8644;</button><button id="hudGear" type="button"><span data-i="move"></span><span class="lf">Move &amp; resize</span><span class="ls">Layout</span></button><button id="hudSet" type="button"><span data-i="gear"></span><span class="lf">Settings</span><span class="ls">Settings</span></button><div id="musInd"><i></i><i></i><i></i></div><div id="mutPill"></div><div id="verTag">NB10 v12e250</div><div id="netChip"></div><div id="buffChip"></div><div id="emoFeed"></div><div id="emoBar"></div><button id="fsBtn" type="button" aria-label="Fullscreen"><span data-i="full"></span></button><button id="pwaBtn" type="button" class="chip" style="display:none;position:fixed;left:10px;bottom:10px;z-index:70">Install app</button>
 <div id="micWrap"><button id="micBtn" type="button"><span class="mi">MIC</span><span><b id="micTxt">VOICE</b><small id="micN"></small></span></button><button id="micMode" type="button" title="Switch between open mic and push-to-talk (hold V)">OPEN</button></div>
-<script defer src="lib/peerjs.min.js?v=v12e249"></script>
-<script type="module" src="game.js?v=v12e249"></script>
-<script type="module" src="ui10.js?v=v12e249"></script>
-<script type="module" src="shell.js?v=v12e249"></script>
-<script type="module" src="loadout.js?v=v12e249"></script>
-<script defer src="native.js?v=v12e249"></script>
-<script defer src="killfeed.js?v=v12e249"></script>
-<script defer src="nbhome.js?v=v12e249"></script>
-<script defer src="skins.js?v=v12e249"></script>
-<script defer src="crosshair.js?v=v12e249"></script>
-<script defer src="camview.js?v=v12e249"></script><script defer src="chars.js?v=v12e249"></script>
-<script defer src="scoreboard.js?v=v12e249"></script>
-<script defer src="career.js?v=v12e249"></script>
-<script defer src="mastery.js?v=v12e249"></script>
-<script defer src="duel.js?v=v12e249"></script>
-<script defer src="perf.js?v=v12e249"></script>
-<script defer src="arena.js?v=v12e249"></script><script defer src="arenapick.js?v=v12e249"></script>
-<script defer src="login.js?v=v12e249"></script>
-<script defer src="link.js?v=v12e249"></script>
-<script defer src="rules.js?v=v12e249"></script>
-<script defer src="kit.js?v=v12e249"></script>
-<script defer src="edit.js?v=v12e249"></script>
-<script defer src="board.js?v=v12e249"></script>
-<script defer src="announcer.js?v=v12e249"></script>
-<script defer src="clean.js?v=v12e249"></script>
-<script defer src="audio/nb-synth.js?v=v12e249"></script>
-<script defer src="audio/nb-audio.js?v=v12e249"></script>
+<script defer src="lib/peerjs.min.js?v=v12e250"></script>
+<script type="module" src="game.js?v=v12e250"></script>
+<script type="module" src="ui10.js?v=v12e250"></script>
+<script type="module" src="shell.js?v=v12e250"></script>
+<script type="module" src="loadout.js?v=v12e250"></script>
+<script defer src="native.js?v=v12e250"></script>
+<script defer src="killfeed.js?v=v12e250"></script>
+<script defer src="nbhome.js?v=v12e250"></script>
+<script defer src="skins.js?v=v12e250"></script>
+<script defer src="crosshair.js?v=v12e250"></script>
+<script defer src="camview.js?v=v12e250"></script><script defer src="chars.js?v=v12e250"></script>
+<script defer src="scoreboard.js?v=v12e250"></script>
+<script defer src="career.js?v=v12e250"></script>
+<script defer src="mastery.js?v=v12e250"></script>
+<script defer src="duel.js?v=v12e250"></script>
+<script defer src="perf.js?v=v12e250"></script>
+<script defer src="arena.js?v=v12e250"></script><script defer src="arenapick.js?v=v12e250"></script>
+<script defer src="login.js?v=v12e250"></script>
+<script defer src="link.js?v=v12e250"></script>
+<script defer src="rules.js?v=v12e250"></script>
+<script defer src="kit.js?v=v12e250"></script>
+<script defer src="edit.js?v=v12e250"></script>
+<script defer src="board.js?v=v12e250"></script>
+<script defer src="announcer.js?v=v12e250"></script>
+<script defer src="clean.js?v=v12e250"></script>
+<script defer src="audio/nb-synth.js?v=v12e250"></script>
+<script defer src="audio/nb-audio.js?v=v12e250"></script>
 </body></html>
