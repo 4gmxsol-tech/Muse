@@ -105,9 +105,14 @@ body.nbmore #fsBtn{display:none!important}
     '#nbHome .dock .sv{font-size:14px!important}',
     '}',
     '@media (max-width:560px){#nbHome .dock{grid-template-columns:repeat(3,minmax(0,1fr))!important}body.nbh #nbHome{padding-bottom:calc(96px + env(safe-area-inset-bottom))!important}}',
-    '@media (max-width:560px){#nbHome .dock button:last-child{grid-column:1/-1}}'
+    '@media (max-width:560px){#nbHome .dock button:last-child{grid-column:1/-1}}',
+    // v12e262: the dock grows a row on narrow screens (3 buttons per row, then a full-width one),
+    // so a hardcoded bottom padding left the Difficulty card underneath it. Pad by the measured height.
+    'body.nbh #nbHome{padding-bottom:calc(var(--dockH,96px) + 14px + env(safe-area-inset-bottom))!important}'
   ].join('\n');
   document.head.appendChild(fit2);
+  { const setDock = () => { const d = document.querySelector('#nbHome .dock'); if (d) { const hh = Math.round(d.getBoundingClientRect().height); if (hh > 0) document.documentElement.style.setProperty('--dockH', hh + 'px'); } };
+    setDock(); setTimeout(setDock, 300); setTimeout(setDock, 900); addEventListener('resize', setDock); addEventListener('orientationchange', () => setTimeout(setDock, 260)); }
   const SV = (p) => '<svg class="sv" viewBox="0 0 24 24" width="1em" height="1em" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">' + p + '</svg>';
   const I = {
     load: SV('<path d="M12 3l2.7 5.6 6.1.9-4.4 4.3 1 6.1L12 17l-5.4 2.9 1-6.1L3.2 9.5l6.1-.9z"/>'),
