@@ -3480,6 +3480,7 @@ function drawRadar() {
   [[-R, -R], [R, -R], [R, R], [-R, R]].forEach(([x, z], i) => { const [a, b] = tr(x, z); i ? rg.lineTo(a, b) : rg.moveTo(a, b); }); rg.closePath(); rg.stroke();
   rg.fillStyle = 'rgba(190,190,210,.38)'; COVERS.forEach((cv) => { const [a, b] = tr((cv.minX + cv.maxX) / 2, (cv.minZ + cv.maxZ) / 2); rg.fillRect(a - 2.5, b - 2.5, 5, 5); });
   pickups.forEach((p) => { const [a, b] = tr(p.m.position.x, p.m.position.z); rg.fillStyle = '#' + PK[p.kind].col.toString(16).padStart(6, '0'); const _ps = (p.kind === 'nuke' || p.kind === 'magnet' || p.kind === 'surge') ? 3.2 + Math.sin(p.t * 7) * 1.2 : p.kind === 'ammo' ? 2.5 + Math.sin(p.t * 6) : 1.5; rg.fillRect(a - _ps, b - _ps, _ps * 2, _ps * 2); });
+  if (CONTEST && CONTEST.live && CONTEST.at) { const [a, b] = tr(CONTEST.at.x, CONTEST.at.z); rg.strokeStyle = '#ffd23f'; rg.lineWidth = 2; rg.beginPath(); rg.arc(a, b, 6 + Math.sin(performance.now() / 160) * 2, 0, 7); rg.stroke(); }
   POD.list.forEach((p) => { const [a, b] = tr(p.x, p.z); rg.strokeStyle = '#7affa8'; rg.lineWidth = 2; rg.beginPath(); rg.arc(a, b, 4 + (performance.now() / 120 % 4), 0, 7); rg.stroke(); });
   if (SD.grp.visible) { let [a, b] = tr(SD.x, SD.z); const d = Math.hypot(a - c, b - c), lim = c - 7; if (d > lim) { a = c + (a - c) / d * lim; b = c + (b - c) / d * lim; } rg.fillStyle = '#39ff7a'; rg.strokeStyle = '#ffffff'; rg.lineWidth = 1; rg.beginPath(); rg.rect(a - 4, b - 4, 8, 8); rg.fill(); rg.stroke(); }
   enemies.forEach((e) => {
