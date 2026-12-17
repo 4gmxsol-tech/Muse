@@ -6130,8 +6130,8 @@ async function drawQr(cv, text) {
     // v12e264: a QR that fails to draw left an empty white square in the party panel
     { const px0 = x.getImageData(0, 0, Math.max(1, sz), Math.max(1, sz)).data; let dark0 = 0; for (let i = 0; i < px0.length; i += 4) { if (px0[i] < 128 && px0[i + 3] > 0) { dark0++; if (dark0 > 40) break; } }
       if (dark0 <= 40) { cv.style.display = 'none'; return; } }
-    cv.style.display = 'block'; cv.style.width = cv.style.height = '180px'; cv.style.imageRendering = 'pixelated';
-  } catch (e) { cv.style.display = 'none'; }
+    cv.style.background = '#fff'; cv.style.display = 'block'; cv.style.width = cv.style.height = '180px'; cv.style.imageRendering = 'pixelated';
+  } catch (e) { cv.style.display = 'none'; cv.style.background = 'transparent'; }
 }
 async function lanShowQr() {
   const cv = $('lanQr'), v = $('lanOut').value; if (!cv) return;
