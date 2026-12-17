@@ -1301,6 +1301,7 @@ if (MAP === 'glacier') {
 // ---- Beacon Point: the lighthouse that sweeps this coast, and the rocks it stands on ----
 // The tower, the beam and the spray all stand beyond the north wall and none of it is added to
 // colliders, so the field plays exactly as its layout data says.
+const BEAMLIGHT = { at: 0, on: false, patch: null };
 if (MAP === 'beacon') {
   const low = settings.quality === 'low';
   const rig = new THREE.Group(); scene.add(rig);
@@ -1354,7 +1355,17 @@ if (MAP === 'beacon') {
   });
   // the beam lands somewhere on the water: a lit patch that travels with it
   const patch = new THREE.Sprite(new THREE.SpriteMaterial({ map: GLOWTEX, color: 0xd8f4ff, transparent: true, opacity: 0.22, blending: THREE.AdditiveBlending, depthWrite: false, fog: false }));
-  patch.scale.set(26, 16, 1); rig.add(patch);
+  patch.scale.set(26, 16, 1); rig.add(patch); BEAMLIGHT.patch = patch;
+  BEAMLIGHT.x = X0; BEAMLIGHT.z = Z0;
+  // the sweep drawn on the ground: a long lit wedge under each beam
+  [0, Math.PI].forEach((spin) => {
+    const w = new THREE.Mesh(new THREE.PlaneGeometry(9, 56), new THREE.MeshBasicMaterial({ color: 0xbfe8ff, transparent: true, opacity: 0.055, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide, fog: false }));
+    w.rotation.x = -Math.PI / 2; w.rotation.z = -spin;
+    w.position.set(X0 + Math.cos(spin) * 28, 0.07, Z0 - Math.sin(spin) * 28);
+    rig.add(w);
+    BEAMLIGHT.wedges = BEAMLIGHT.wedges || [];
+    BEAMLIGHT.wedges.push(w);
+  });
   // sea mist rolling across the rocks
   const mist = [];
   for (let i = 0; i < (low ? 6 : 12); i++) {
@@ -1368,7 +1379,7 @@ if (MAP === 'beacon') {
   (function tick() {
     const t = (performance.now() - t0) / 1000;
     const a = t * 0.42;                                   // one full sweep every 15 s
-    beamRig.rotation.y = a;
+    beamRig.rotation.y = a; BEAMLIGHT.a = a;
     lampGlow.material.opacity = 0.55 + 0.06 * Math.sin(t * 2.2);
     halo.material.opacity = 0.16 + 0.03 * Math.sin(t * 1.4);
     for (let i = 0; i < beams.length; i++) {
@@ -1378,7 +1389,7 @@ if (MAP === 'beacon') {
     // the patch follows the beam's leading edge across the water in front of the tower
     const rr = 30;
     patch.position.set(X0 + Math.sin(a) * rr, 0.5, Z0 + Math.cos(a) * rr);
-    patch.material.opacity = 0.04 + 0.10 * Math.max(0, Math.cos(a - Math.PI * 0.5));
+    patch.material.opacity = (BEAMLIGHT.on ? 0.34 : 0.04) + 0.10 * Math.max(0, Math.cos(a - Math.PI * 0.5));
     for (let i = 0; i < mist.length; i++) {
       const m = mist[i];
       m.position.x += m.userData.v * 0.012;
@@ -3533,7 +3544,7 @@ function coreShopTxt() { const el = $('coreShop'); if (el) el.textContent = isDe
 $('nextWave').addEventListener('click', () => { audioInit(); if (AC && AC.state === 'suspended') AC.resume(); $('shop').style.display = 'none'; state.alive = !state.down; state.phase = 'play'; if (!IS_TOUCH && renderer.domElement.requestPointerLock) renderer.domElement.requestPointerLock(); if (NET.mode === 'solo') startWave(); else if (NET.mode === 'client') netSend({ t: 'ready' }); else NET.hostReady = true; });
 
 // ---------- shooting ----------
-function dmgMul() { return (BEACON.all === state.wave && state.wave > 0 ? 1.2 : 1) * (state.mods && state.mods.barrel ? 1.15 : 1) * (1 + 0.15 * state.dmgLvl) * (state.rageT > 0 ? ((state.skills && state.skills.sniper_pow) ? 2.5 : 2) : 1) * (state.perfT > 0 ? 1.1 : 1) * (1 + 0.04 * save.meta.perm.dmg) * (state.odT > 0 ? 1.5 : 1) * (CLS[state.cls] || CLS.assault).dmg; }
+function dmgMul() { return (BEACON.all === state.wave && state.wave > 0 ? 1.2 : 1) * (state.mods && state.mods.barrel ? 1.15 : 1) * (1 + 0.15 * state.dmgLvl) * (state.rageT > 0 ? ((state.skills && state.skills.sniper_pow) ? 2.5 : 2) : 1) * (state.perfT > 0 ? 1.1 : 1) * (1 + 0.04 * save.meta.perm.dmg) * (state.odT > 0 ? 1.5 : 1) * (performance.now() - BEAMLIGHT.at < 900 ? 1.35 : 1) * (CLS[state.cls] || CLS.assault).dmg; }
 const ray = new THREE.Raycaster();
 let pendingWeapon = null, weaponKick = 0, flashT = 0;
 const AIMX = { bloom: 0, last: 0, assistN: 0 };
@@ -4422,7 +4433,7 @@ function damageEnemy(e, dmg, head, point, quiet) {
 function reload() { const a = state.ammo[state.cur], W = WEAPONS[state.cur];
   if (state.reloadT > 0 && state.reloadMax > 0 && !state.reloadDone) { const pr = 1 - state.reloadT / state.reloadMax; if (pr >= 0.55 && pr <= 0.75) { state.reloadDone = true; state.reloadT = 0; finishReload(); state.perfT = 4; state.perfects = (state.perfects || 0) + 1; toast('PERFECT RELOAD +10% damage'); sfx('coin', 0.8); } return; } if (state.reloadT > 0 || a.mag >= effMag(state.cur) || a.res <= 0) return; state.reloadT = W.reload * Math.max(0.4, 1 - 0.06 * (save.meta.perm.rld || 0)); state.reloadMax = state.reloadT; state.reloadDone = false; sfx('reload'); updateHud(); }
 function finishReload() { const a = state.ammo[state.cur], W = WEAPONS[state.cur]; const take = Math.min(effMag(state.cur) - a.mag, a.res); a.mag += take; a.res -= take; updateHud(); }
-function switchTo(k) { if (k === state.cur || state.switchT > 0) return; if (!state.unlocked[k]) { say(WEAPONS[k].name + ' is locked', 1.2, 'Buy it in the shop (' + WEAPONS[k].cost + ' coins)'); sfx('deny', 0.5); return; } state.reloadT = 0; setZoom(false); state.prevW = state.cur; pendingWeapon = k; state.switchT = 0.35; }
+function switchTo(k) { if (k === state.cur || state.switchT > 0) return; if (!state.unlocked[k]) { say(WEAPONS[k].name + ' is locked', 1.2, 'Buy it in the shop (' + WEAPONS[k].cost + ' coins)'); sfx('deny', 0.5); return; } state.reloadT = 0; setZoom(false); state.prevW = state.cur; pendingWeapon = k; state.switchT = 0.26; }
 function cycleWeapon() { let n = ORDER.indexOf(state.cur); for (let k = 0; k < ORDER.length; k++) { n = (n + 1) % ORDER.length; if (state.unlocked[ORDER[n]]) { switchTo(ORDER[n]); return; } } }
 function setZoom(on) {
   const W = WEAPONS[state.cur]; if (on && !W.zoom) return;
@@ -4822,13 +4833,50 @@ const clock = new THREE.Clock(); let t = 0;
 function stepPlayer(dt) {
   let f = (keys[BINDS.fwd] ? 1 : 0) - (keys[BINDS.back] ? 1 : 0), s = (keys[BINDS.right] ? 1 : 0) - (keys[BINDS.left] ? 1 : 0);
   if (tc.joyId !== null) { f = -tc.mz; s = tc.mx; }
-  const sprint = ((keys[BINDS.sprint] && f > 0) || Math.hypot(tc.mx, tc.mz) > 0.92) ? 1.55 : 1, sp = 6.2 * (1 + 0.03 * save.meta.perm.spd) * (CLS[state.cls] || CLS.assault).spd * sprint * (state.zoomed ? 0.55 : 1) * (state.hasteT > 0 ? ((state.skills && state.skills.assault_pow) ? 1.4 : 1.25) : 1) * (state.cloakT > 0 && state.skills && state.skills.ghost_pow ? 1.3 : 1) * (TIDE.inW ? 0.6 : 1) * (performance.now() - AIMX.last < 170 && sprint === 1 ? 0.9 : 1) * laneMul(player.pos.x, player.pos.z, player.yaw, f, s) * (state.anchorT > 0 ? 0.55 : 1) * (state.stormT > 0 ? 1.4 : 1) * (state.harvT > 0 ? 1.2 : 1);
+  const sprint = ((keys[BINDS.sprint] && f > 0) || Math.hypot(tc.mx, tc.mz) > 0.92) ? 1.62 : 1, sp = 6.55 * (1 + 0.03 * save.meta.perm.spd) * (CLS[state.cls] || CLS.assault).spd * sprint * (state.zoomed ? 0.55 : 1) * (state.hasteT > 0 ? ((state.skills && state.skills.assault_pow) ? 1.4 : 1.25) : 1) * (state.cloakT > 0 && state.skills && state.skills.ghost_pow ? 1.3 : 1) * (TIDE.inW ? 0.6 : 1) * (performance.now() - AIMX.last < 170 && sprint === 1 ? 0.9 : 1) * laneMul(player.pos.x, player.pos.z, player.yaw, f, s) * (state.anchorT > 0 ? 0.55 : 1) * (state.stormT > 0 ? 1.4 : 1) * (state.harvT > 0 ? 1.2 : 1);
   player.sprint = sprint > 1 && (f !== 0 || s !== 0);
+  // Beacon Point: the lighthouse sweep lands on the field. Stand in it and you hit 35% harder.
+  if (BEAMLIGHT.patch && BEAMLIGHT.a !== undefined) {
+    const _dx = player.pos.x - BEAMLIGHT.x, _dz = player.pos.z - BEAMLIGHT.z, _dl = Math.hypot(_dx, _dz);
+    let _d = Math.abs((Math.atan2(_dx, _dz) - BEAMLIGHT.a - Math.PI / 2) % Math.PI);
+    if (_d > Math.PI / 2) _d = Math.PI - _d;
+    const _in = state.alive && !state.over && _dl > 4 && _dl < 56 && _d < 0.15;
+    if (_in && performance.now() - BEAMLIGHT.at > 1600) say('BEACON LIGHT', 1.5, '+35% damage while you stand in the sweep');
+    BEAMLIGHT.on = _in;
+    if (_in) BEAMLIGHT.at = performance.now();
+    if (BEAMLIGHT.wedges) for (const w of BEAMLIGHT.wedges) w.material.opacity = _in ? 0.13 : 0.055;
+  }
   const sin = Math.sin(player.yaw), cos = Math.cos(player.yaw);
   const wish = new THREE.Vector3(-sin * f + cos * s, 0, -cos * f - sin * s); if (wish.lengthSq() > 0) wish.normalize().multiplyScalar(sp);
-  FROST.on = TH.ice && player.onGround && onIce(player.pos.x, player.pos.z); const fr = FROST.on ? (wish.lengthSq() > 0 ? 1.7 : 0.45) : 11; player.vel.x += (wish.x - player.vel.x) * Math.min(1, dt * fr); player.vel.z += (wish.z - player.vel.z) * Math.min(1, dt * fr);
+  FROST.on = TH.ice && player.onGround && onIce(player.pos.x, player.pos.z);
+  // Quake-style movement: friction, then acceleration toward the wish direction. On the
+  // ground the wish speed caps you; in the air the projection is clamped low, so steering
+  // into a strafe adds speed instead of fighting the cap.
+  {
+    const hspd = Math.hypot(player.vel.x, player.vel.z);
+    const wl = Math.hypot(wish.x, wish.z), ux = wl > 0 ? wish.x / wl : 0, uz = wl > 0 ? wish.z / wl : 0;
+    if (player.onGround) {
+      const fr = FROST.on ? (wl > 0 ? 1.6 : 0.4) : 9.5;                 // ice barely grips
+      const drop = Math.max(0, hspd - sp * 0.02) * Math.min(1, dt * fr);
+      if (hspd > 0.001) { player.vel.x -= (player.vel.x / hspd) * drop; player.vel.z -= (player.vel.z / hspd) * drop; }
+      const cur = player.vel.x * ux + player.vel.z * uz, add = Math.max(0, sp - cur);
+      const acc = Math.min(1, dt * (FROST.on ? 4 : 12));
+      player.vel.x += ux * add * acc; player.vel.z += uz * add * acc;
+    } else {
+      const cur = player.vel.x * ux + player.vel.z * uz, add = Math.max(0, Math.min(sp, 1.5) - cur);
+      const acc = Math.min(1, dt * 7);
+      player.vel.x += ux * add * acc; player.vel.z += uz * add * acc;
+    }
+  }
   if (FROST.on) { FROST.ramT -= dt; const spd = Math.hypot(player.vel.x, player.vel.z); if (spd > 8.5 && FROST.ramT <= 0 && state.phase === 'play' && state.alive) { let hit = false; for (const e of enemies) if (!e.dead && Math.hypot(e.root.position.x - player.pos.x, e.root.position.z - player.pos.z) < 1.5) hit = true; if (hit) { FROST.ramT = 0.6; hazardHit(player.pos.x, player.pos.z, 1.5, 40); spark(player.pos.clone().setY(1), 0xbff0ff, 10, 5); sfx('hit', 0.6); say('ICE RAM', 0.8, '40 damage'); } } }
-  if (keys[BINDS.jump] && player.onGround) { player.vel.y = 6.4; player.onGround = false; }
+  // jump with a buffer and coyote time: a press just before landing still counts
+  { const _now = performance.now();
+    if (keys[BINDS.jump]) player.jumpAt = _now;
+    if (player.onGround) { player.groundAt = _now; player.jumped = false; }
+    const _buf = player.jumpAt && _now - player.jumpAt < 140;
+    const _coy = player.groundAt && _now - player.groundAt < 110;
+    if (_buf && (player.onGround || (_coy && !player.jumped && player.vel.y <= 0.001))) { player.vel.y = 6.4; player.onGround = false; player.jumped = true; player.jumpAt = 0; }
+  }
   player.vel.y -= (ZG.inZ(player.pos.x, player.pos.z) ? 6 : 18) * (TH.lowg || 1) * dt; player.pos.x += player.vel.x * dt; player.pos.z += player.vel.z * dt; player.pos.y += player.vel.y * dt;
   const _gy = 1.7 + (PADS.length || TH.plats ? platTop(player.pos.x, player.pos.z, player.pos.y - 1.7) : 0);
   if (player.pos.y <= _gy && player.vel.y <= 0.001) { if (!player.onGround && -player.vel.y > 2.5) { player.landDip = Math.min(0.2, -player.vel.y * 0.024); player.shake = Math.max(player.shake, Math.min(0.22, -player.vel.y * 0.018)); } if (player.dashed && !player.onGround) landSlam(); player.pos.y = _gy; player.vel.y = 0; player.onGround = true; player.dashed = false; } else if (player.pos.y > _gy + 0.02) player.onGround = false;
@@ -4875,7 +4923,7 @@ function stepWeapon(dt) {
   if (state.reloadT > 0) { state.reloadT -= dt; if (state.reloadT <= 0) finishReload(); }
   if (state.perfT > 0) state.perfT -= dt; if (state.clearVacT > 0) state.clearVacT -= dt;
   { const rb = document.getElementById('rlBar'); if (rb) { const on = state.reloadT > 0 && state.reloadMax > 0.5 && !state.reloadDone; rb.style.display = on ? 'block' : 'none'; if (on) { const pr = 1 - state.reloadT / state.reloadMax; rb.firstChild.style.width = (pr * 100) + '%'; rb.children[1].style.background = pr >= 0.55 && pr <= 0.75 ? '#7dffa0' : '#ffffff55'; } } }
-  if (state.switchT > 0) { state.switchT -= dt; if (state.switchT <= 0.175 && pendingWeapon) { state.cur = pendingWeapon; pendingWeapon = null; showWeapon(); updateHud(); } }
+  if (state.switchT > 0) { state.switchT -= dt; if (state.switchT <= 0.13 && pendingWeapon) { state.cur = pendingWeapon; pendingWeapon = null; showWeapon(); updateHud(); } }
   weaponKick = Math.max(0, weaponKick - dt * 9); player.kick *= Math.pow(0.0004, dt); player.yawKick = (player.yawKick || 0) * Math.pow(0.0008, dt); player.fovPunch = Math.max(0, (player.fovPunch || 0) - dt * 26); player.landDip = Math.max(0, (player.landDip || 0) - dt * 0.85); AIMX.bloom = Math.max(0, AIMX.bloom - dt * 3.2); if (player.rcl > 0) { const dp = Math.min(player.rcl, player.rcl * Math.min(1, dt * (performance.now() - AIMX.last > 90 ? 6 : 1.6)) + 0.0002); player.pitch -= dp; player.rcl -= dp; }
   const W = WEAPONS[state.cur]; const spd = Math.hypot(player.vel.x, player.vel.z);
   // v12e210: weight. Walk bob with a roll, idle breathing, run-carry and landing lag, all cosmetic.
@@ -4888,7 +4936,7 @@ function stepWeapon(dt) {
   const runK = VM.sprint;
   let rx = 0, ry = 0, rz = 0;
   if (state.reloadT > 0) { const k = 1 - state.reloadT / W.reload, e = Math.sin(k * Math.PI); const RK = { pistol: 0.45, smg: 0.8, rifle: 1, shotgun: 0.4, sniper: 0.7, gl: 0.6, flame: 0.7 }[state.cur] || 1; ry -= 0.26 * e * RK; rx = -0.95 * e * RK + Math.sin(k * Math.PI * 4) * 0.04; rz = 0.5 * e * RK; weaponRoot.rotation.z += (0.55 * e - weaponRoot.rotation.z) * Math.min(1, dt * 14); }
-  if (state.switchT > 0) { const k = 1 - state.switchT / 0.35, e = Math.sin(k * Math.PI); ry -= 0.45 * e; rx = -0.8 * e; }
+  if (state.switchT > 0) { const k = 1 - state.switchT / 0.26, e = Math.sin(k * Math.PI); ry -= 0.45 * e; rx = -0.8 * e; }
   // sway from look movement
   player.lookDX *= Math.pow(0.001, dt); player.lookDY *= Math.pow(0.001, dt);
   const swayX = Math.max(-0.028, Math.min(0.028, -player.lookDX * 0.00075)), swayY = Math.max(-0.021, Math.min(0.021, player.lookDY * 0.00075));
@@ -4981,8 +5029,13 @@ function frame() {
   if (msgT > 0) { msgT -= dt; if (msgT <= 0) { $('msg').style.opacity = 0; $('sub').style.opacity = 0; document.body.classList.remove('bn'); } }
   if (RP) stepReplay(dt);
   player.shake = Math.max(0, player.shake - dt);
-  if (!RP) { camera.position.set(player.pos.x, player.pos.y + Math.abs(Math.cos(player.bob)) * 0.035 - (player.landDip || 0) + (Math.random() - 0.5) * player.shake * 0.12, player.pos.z);
-  camera.rotation.set(player.pitch + player.kick, player.yaw + (player.yawKick || 0) + (Math.random() - 0.5) * player.shake * 0.03 * (settings.shake ? 1 : 0), Math.sin(player.bob) * 0.004);
+  if (!RP) {
+  // shake is a smooth time-sampled wobble, not per-frame noise: no jitter, and it reads as one hit
+  const _sk = settings.shake ? player.shake : 0, _tn = performance.now() * 0.001;
+  const _nx = Math.sin(_tn * 41.3) * 0.62 + Math.sin(_tn * 67.7 + 1.1) * 0.38;
+  const _ny = Math.sin(_tn * 47.9 + 2.3) * 0.62 + Math.sin(_tn * 73.1 + 0.7) * 0.38;
+  camera.position.set(player.pos.x + _nx * _sk * 0.1, player.pos.y + Math.abs(Math.cos(player.bob)) * 0.035 - (player.landDip || 0) + _ny * _sk * 0.12, player.pos.z);
+  camera.rotation.set(player.pitch + player.kick + _ny * _sk * 0.016, player.yaw + (player.yawKick || 0) + _nx * _sk * 0.03, Math.sin(player.bob) * 0.004);
   if (settings.cam && settings.cam !== 'fp') thirdCam(settings.cam); else if (TPC.av) thirdCam('fp'); }
   lights.forEach((l, i) => { l.intensity = 28 + Math.sin(t * 1.5 + i) * 4; });
   lavaMat.emissiveIntensity = 1.1 + Math.sin(t * 2.2) * 0.25;
@@ -6221,7 +6274,7 @@ $('shareBtn').addEventListener('click', () => {
   if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(t).then(done, () => { window.prompt('Copy your result:', t); });
   else window.prompt('Copy your result:', t);
 });
-window.__game = { callDrone, DRONE, renderer, GALE, PULSE, GRID, MET, metShow, vorts, DVL, launchVortex, stepVortex, SWP, STRIKE, pickups, RAIN, SNOW, LAVA, WELL, BELT, QUAKE, EMP, hornets, weapons, sfx, KR, SPORE, switchTo, showWeapon, fire, WEAPONS, ORDER, state, scene, SNAP, POD, TH, assistDir, stepWeapon, ray, solids, enemyMeshes, AIMX, spreadMul, FROST, BRO3D, STORM, TIDE, VENT, BEACON, GATE, glaives, launchGlaive, LANE, laneMul, novas, launchNova, landSlam, makeBro, BRO_STYLE, makeEnemy, enemies, damageEnemy, airDash, player, spark, dropPickup, DR, ZG, ACID, RIFT, goalKill, makeLurk, lurkSeen, FL, SW, SD, LG, colliders, spawnEnemy, MEV, mevStart, deployables, bots: BOTS, spawnBot, deploy, damageEnemy, pauseGame, hurt, shareText, pvpScore, pvpDamage, pvpShot, pvpDown, pvpEnd, isPvp, hostBreak, healPulse, useAbility, CLS, STATS, weapons, camera, net: NET, state, enemies, player, fire, barrels, switchTo, setZoom, keys, startWave, openShop, pickups, save, settings, endGame, pauseGame, spawnEnemy,
+window.__game = { BEAMLIGHT, callDrone, DRONE, renderer, GALE, PULSE, GRID, MET, metShow, vorts, DVL, launchVortex, stepVortex, SWP, STRIKE, pickups, RAIN, SNOW, LAVA, WELL, BELT, QUAKE, EMP, hornets, weapons, sfx, KR, SPORE, switchTo, showWeapon, fire, WEAPONS, ORDER, state, scene, SNAP, POD, TH, assistDir, stepWeapon, ray, solids, enemyMeshes, AIMX, spreadMul, FROST, BRO3D, STORM, TIDE, VENT, BEACON, GATE, glaives, launchGlaive, LANE, laneMul, novas, launchNova, landSlam, makeBro, BRO_STYLE, makeEnemy, enemies, damageEnemy, airDash, player, spark, dropPickup, DR, ZG, ACID, RIFT, goalKill, makeLurk, lurkSeen, FL, SW, SD, LG, colliders, spawnEnemy, MEV, mevStart, deployables, bots: BOTS, spawnBot, deploy, damageEnemy, pauseGame, hurt, shareText, pvpScore, pvpDamage, pvpShot, pvpDown, pvpEnd, isPvp, hostBreak, healPulse, useAbility, CLS, STATS, weapons, camera, net: NET, state, enemies, player, fire, barrels, switchTo, setZoom, keys, startWave, openShop, pickups, save, settings, endGame, pauseGame, spawnEnemy,
   hurt, skipToWave(n) { enemies.splice(0).forEach((e) => { scene.remove(e.root); if (e.laser) scene.remove(e.laser); }); enemyMeshes.length = 0; state.wave = n - 1; state.toSpawn = 0; state.bossPending = false; state.waveClear = false; startWave(); },
   killAll() { enemies.filter((e) => !e.dead).forEach((e) => damageEnemy(e, 99999, false, e.root.position.clone().setY(1.2))); }, MUS, getMusicGain: () => musicGain, getAC: () => AC, ghost: () => GHOST };
 
