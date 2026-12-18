@@ -6336,7 +6336,11 @@ function clientStep(dt) {
   const k = Math.min(1, dt * 12); let boss = null;
   for (const e of enemies.slice()) {
     if (e.id == null) continue; const n = e.net; if (!n) continue;
-    if (e.dead) { e.deadT += dt; if (e.anim) { e.anim.mixer.update(dt); e.anim.gun.visible = e.deadT < 0.6; e.mat.emissive.setHex(e.deadT < 0.25 ? 0xff5a20 : 0x000000); } if (e.deadT > 1.6) e.root.position.y -= (e.deadT - 1.6) * 1.5; if (e.deadT > 3) removeEnemy(e); continue; }
+    if (e.dead) { e.deadT += dt; if (e.anim) { e.anim.mixer.update(dt); e.anim.gun.visible = e.deadT < 0.6; e.mat.emissive.setHex(e.deadT < 0.25 ? 0xff5a20 : 0x000000); }
+      // v12e272: the host path topples a dead box enemy but this path, which is the one solo play uses,
+      // left it standing upright for a second and a half and then sank it. Same animation here.
+      else if (!e.fly) { const _k2 = Math.min(1, e.deadT / 0.5); e.root.rotation.x = -_k2 * 1.5; e.root.rotation.y += dt * (1 - _k2) * 3; e.root.position.y = -_k2 * 0.25; }
+      if (e.deadT > 1.6) e.root.position.y -= (e.deadT - 1.6) * 1.5; if (e.deadT > 3) removeEnemy(e); continue; }
     if (e.type === 'boss') boss = e;
     const p = e.root.position; p.x += (n.x - p.x) * k; p.z += (n.z - p.z) * k; if (n.y !== undefined) p.y += (n.y - p.y) * k; let da = n.ry - e.root.rotation.y; da = Math.atan2(Math.sin(da), Math.cos(da)); e.root.rotation.y += da * k;
     if (e.anim) {
