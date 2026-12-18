@@ -5364,14 +5364,23 @@ function netTo(pid, m) { const c = NET.conns.get(pid); if (c && c.open) { try { 
 // the first copy that arrives and drops the rest by the sequence number stamped on the frame.
 function netBroadcastSnap(s) {
   if (NET.mode !== 'host') return;
-  s.sq = (NET.sq = (NET.sq || 0) + 1);
-  let txt = null, anyRelay = false;
+  const sq = (NET.sq = (NET.sq || 0) + 1);
+  let base = null;
+  try { base = JSON.stringify(s); } catch (e) { return; }
+  // v12e271: serialise once without the sequence number so two frames that carry the same world can
+  // be compared. If nothing changed, the relay publish is skipped - but never for longer than 400 ms,
+  // because the client's liveness watchdog would then call the link dead.
+  const _now = performance.now();
+  const _dupe = (NET._lastBase === base) && (_now - (NET._lastPub || 0) < 400);
+  NET._lastBase = base; 
+  const txt = base.length > 2 ? base.slice(0, -1) + ',"sq":' + sq + '}' : '{"sq":' + sq + '}';
+  let anyRelay = false;
   for (const c of NET.conns.values()) if (c.open) {
     if (c.relay) anyRelay = true;
-    else { if (txt === null) { try { txt = JSON.stringify(s); } catch (e) { return; } } try { c.send(txt); } catch (e) {} }
+    else { try { c.send(txt); } catch (e) {} }
   }
-  if (!anyRelay || !RELAY.host) return;
-  if (txt === null) { try { txt = JSON.stringify(s); } catch (e) { return; } }
+  if (!anyRelay || !RELAY.host || _dupe) return;
+  NET._lastPub = _now;
   const topic = 'nb7/' + RELAY.host.code + '/b';
   for (const m of relaySnapTargets()) { try { m.publish(topic, txt); } catch (e) {} }
 }
@@ -5950,7 +5959,12 @@ function hostSnapshot() {
   for (const p of NET.players.values()) pl.push([p.pid, r1(p.pos.x), r1(p.pos.y), r1(p.pos.z), r1(p.yaw), r1(p.pitch), Math.round(p.hp), p.alive ? 1 : 0, p.mv, p.cur]);
   const dp = deployables.map((d) => [d.id, { mine: 0, turret: 1, wall: 2, spikes: 3, slow: 4 }[d.kind] || 0, r1(d.x), r1(d.z), Math.round(d.life)]);
   const bt = BOTS.map((b) => [r1(b.grp.position.x), r1(b.grp.position.z), r1(b.grp.rotation.y), Math.max(0, Math.round(b.hp / b.maxHp * 100))]);
-  return { t: 's', qk: TH.quake ? [+QUAKE.t.toFixed(2), +QUAKE.r.toFixed(2), +QUAKE.warn.toFixed(2)] : 0, mt: TH.meteor ? MET.list.filter((m) => m.t > 0).map((m) => [Math.round(m.x * 10) / 10, Math.round(m.z * 10) / 10, +m.t.toFixed(2)]) : 0, sw: TH.sweep ? [+SWP.a.toFixed(2), +SWP.spd.toFixed(2)] : 0, dv: TH.cyclone ? DVL.list.map((d) => [Math.round(d.x * 10) / 10, Math.round(d.z * 10) / 10]) : 0, ep: TH.nexus ? [+EMP.t.toFixed(2), +EMP.warn.toFixed(2), +EMP.down.toFixed(2)] : 0, sk: STRIKE.list.filter((q) => !q.beam).map((q) => [Math.round(q.x * 10) / 10, Math.round(q.z * 10) / 10, +q.t.toFixed(2)]), mp: [LAVA.ph, +LAVA.t.toFixed(2), WELL.sign, +WELL.t.toFixed(2), +BELT.t.toFixed(2), BELT.list.length ? BELT.list[0].dir : 1], w: state.wave, sc: state.score, ts: state.toSpawn + (state.bossPending ? 1 : 0), brk: state.waveBreak ? 1 : 0, ch: isDefense() ? Math.round(state.coreHp) : -1, en, bo, pk, pl, dp, bt, lg: [+LG.cyc.toFixed(2), +LG.ph.toFixed(2)], ac: ACID.pools.map((p) => [p.x, p.z]), rf: RIFT.pools.map((p) => [p.x, p.z]), zg: ZG.zones.map((p) => [p.x, p.z]), gl: state.goal ? [state.goal.n, state.goal.v, state.goal.t, state.goal.done ? 1 : 0] : 0 };
+  const _snap = { t: 's', qk: TH.quake ? [+QUAKE.t.toFixed(2), +QUAKE.r.toFixed(2), +QUAKE.warn.toFixed(2)] : 0, mt: TH.meteor ? MET.list.filter((m) => m.t > 0).map((m) => [Math.round(m.x * 10) / 10, Math.round(m.z * 10) / 10, +m.t.toFixed(2)]) : 0, sw: TH.sweep ? [+SWP.a.toFixed(2), +SWP.spd.toFixed(2)] : 0, dv: TH.cyclone ? DVL.list.map((d) => [Math.round(d.x * 10) / 10, Math.round(d.z * 10) / 10]) : 0, ep: TH.nexus ? [+EMP.t.toFixed(2), +EMP.warn.toFixed(2), +EMP.down.toFixed(2)] : 0, sk: STRIKE.list.filter((q) => !q.beam).map((q) => [Math.round(q.x * 10) / 10, Math.round(q.z * 10) / 10, +q.t.toFixed(2)]), mp: [LAVA.ph, +LAVA.t.toFixed(2), WELL.sign, +WELL.t.toFixed(2), +BELT.t.toFixed(2), BELT.list.length ? BELT.list[0].dir : 1], w: state.wave, sc: state.score, ts: state.toSpawn + (state.bossPending ? 1 : 0), brk: state.waveBreak ? 1 : 0, ch: isDefense() ? Math.round(state.coreHp) : -1, en, bo, pk, pl, dp, bt, lg: [+LG.cyc.toFixed(2), +LG.ph.toFixed(2)], ac: ACID.pools.map((p) => [p.x, p.z]), rf: RIFT.pools.map((p) => [p.x, p.z]), zg: ZG.zones.map((p) => [p.x, p.z]), gl: state.goal ? [state.goal.n, state.goal.v, state.goal.t, state.goal.done ? 1 : 0] : 0 };
+  // v12e271: the field-omission idea was tested and dropped: several of these keys are map constants
+  // the client only learns from the first frame it receives, so leaving them out would leave a late
+  // joiner without the quake, meteor or lava effect for the whole match. The saving is 30 bytes; the
+  // frame-rate saving below is what actually matters.
+  return _snap;
 }
 function hostTick(dt) {
   if (NET.pvp && NET.started && !state.over && performance.now() > NET.pvp.end) { const L = pvpLeader(); if (L.team != null) pvpEnd(null, L.team); else pvpEnd(L.pid); }
