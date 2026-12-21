@@ -166,6 +166,20 @@ details.panel summary:after{content:" +";opacity:.6}details.panel[open] summary:
   body.touch #wl{display:flex;bottom:6px}#wl span{padding:4px 7px;font-size:10px}#wl kbd{display:none}
 }
 @media (max-width:700px){#msg{font-size:24px}#wl{display:flex}}
+@media (max-width:520px){
+  /* v12e273: on a 390px phone the two top panels were 190px wide each with a 186px min-width,
+     so they overlapped by 60px in the middle and the wave panel stood 212px tall (a quarter of
+     the screen) because the radar sat inside it. Panels now fit the width with a real gap and
+     the radar is smaller, which hands the top of the screen back to the arena. */
+  .tl,.tr{min-width:0;width:calc(50vw - 56px);box-sizing:border-box;padding:6px 9px 6px 34px}
+  .big{font-size:26px}#radar{width:72px;height:72px;margin-top:5px}
+  .tl .sm,.tr .sm{font-size:9px;letter-spacing:.10em}
+  /* v12e273: the reload and swap buttons sat on the fire button by 13px on a 390px phone,
+     so a thumb going for fire could catch reload. Both now clear it. */
+  body.touch #btnRel{transform:translateY(-26px)}
+  body.touch #btnSwap{transform:translateY(-26px)}
+}
+
 @media (hover:none){#wl span{padding:7px 10px}}
 body.touch{padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left)}
 body.touch .chip{min-height:44px;padding:12px 22px;font-size:15px;border-radius:22px}
