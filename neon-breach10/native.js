@@ -87,6 +87,15 @@ body.menuopen #nbParty{display:flex}
 #nbSheet .players{width:100%;max-width:420px;display:flex;flex-wrap:wrap;gap:6px;justify-content:center;margin-top:2px}
 #nbSheet .players b{font:700 12px system-ui;padding:7px 10px;border-radius:10px;background:rgba(124,232,255,.12);border:1px solid rgba(124,232,255,.28);color:#dff2ff;max-width:46vw;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 #nbSheet .players b.host{background:rgba(255,178,90,.16);border-color:rgba(255,178,90,.4);color:#ffd9a0}
+#nbSheet .players{flex-direction:column;align-items:stretch;gap:5px}
+#nbSheet .pl{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:8px 10px;border-radius:10px;background:rgba(255,255,255,.05);border:1px solid rgba(124,232,255,.18)}
+#nbSheet .pl .nm{font:700 13px system-ui;color:#e8f4ff;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#nbSheet .pl .bd{flex:0 0 auto;font:800 10px system-ui;letter-spacing:.1em;padding:3px 7px;border-radius:7px;background:rgba(124,232,255,.14);color:#9fe8ff;border:1px solid rgba(124,232,255,.3)}
+#nbSheet .pl .bd.host{background:rgba(255,178,90,.18);color:#ffd9a0;border-color:rgba(255,178,90,.42)}
+#nbSheet .pl .bd.relay{background:rgba(255,178,90,.12);color:#ffc98a;border-color:rgba(255,178,90,.3)}
+#nbSheet .pl .bd.you{background:rgba(125,255,176,.14);color:#a9ffcb;border-color:rgba(125,255,176,.35)}
+#nbSheet .pl .bd.bad{background:rgba(255,90,70,.18);color:#ffb3a6;border-color:rgba(255,90,70,.5)}
+#nbSheet .hint{font:600 12px system-ui;color:#9db2d0;text-align:center;max-width:420px;line-height:1.35}
 #nbSheet .stat{font:600 12px system-ui;color:#9db2d0;text-align:center;max-width:420px;min-height:16px}
 #nbSheet .start{width:100%;max-width:420px;font:900 15px system-ui;letter-spacing:.1em;color:#0b1a0f;background:linear-gradient(180deg,#7dffb0,#35d97a);border:0;border-radius:14px;padding:14px;min-height:54px;box-shadow:0 4px 0 #1c7a44;cursor:pointer}
 #nbSheet .start[disabled]{opacity:.45;box-shadow:none}
@@ -99,6 +108,7 @@ body.menuopen #nbParty{display:flex}
   sh.id = 'nbSheet';
   sh.innerHTML = '<button class="x" type="button" id="nbShut">&times;</button><h2>YOUR PARTY</h2>' +
     '<div class="sub">Room code</div><div class="code" id="nbShCode">----</div>' +
+    '<div class="hint" id="nbShHint">Send this link to your friends. Each one shows up below when they are in.</div>' +
     '<canvas id="nbShQr" width="200" height="200"></canvas>' +
     '<div class="row"><input id="nbShLink" readonly><button class="act" type="button" id="nbShCopy">COPY</button><button class="act sec" type="button" id="nbShShare">SHARE</button></div>' +
     '<div class="sub">Players</div><div class="players" id="nbShPlayers"></div>' +
@@ -132,15 +142,43 @@ body.menuopen #nbParty{display:flex}
     $('nbShCode').textContent = c || '----';
     const l = link();
     if (l) { $('nbShLink').value = l; drawQr(l); }
-    const host = net() ? net().mode === 'host' : true;
-    const names = [...($('plist') ? $('plist').querySelectorAll('b') : [])].map((b) => b.textContent.trim()).filter(Boolean);
-    const pl = $('nbShPlayers');
-    pl.innerHTML = names.length ? names.map((n, i) => '<b class="' + (i === 0 || /\(host\)/.test(n) ? 'host' : '') + '">' + n.replace(/[<>&]/g, '') + '</b>').join('') : '<b>waiting for players</b>';
-    $('nbShStat').textContent = ($('mpStatus') ? $('mpStatus').textContent : '').slice(0, 120);
+    const n = net();
+    const host = n ? n.mode === 'host' : true;
+    // Each player with the state that actually matters before a game: are they in, are they on the
+    // direct link or the relay, and has anything arrived from them lately. A name alone cannot tell
+    // a host whether the tenth phone is really connected.
+    const esc = (t) => String(t || '').replace(/[<>&]/g, '');
+    const row = (name, badge, cls) => '<div class="pl"><span class="nm">' + esc(name) + '</span>' + (badge ? '<span class="bd ' + (cls || '') + '">' + esc(badge) + '</span>' : '') + '</div>';
+    let html = '', here = 0, nRelay = 0, nDirect = 0, nSilent = 0;
+    if (!n || (!n.room && !code())) {
+      html = '<div class="pl"><span class="nm">No room yet</span></div>';
+    } else if (n.mode === 'host') {
+      here = 1; html += row(n.name || 'You', 'HOST', 'host');
+      for (const [pid, pl2] of n.players) {
+        const cn = n.conns.get(pid);
+        const quiet = cn ? Math.round((performance.now() - (cn.__seen || 0)) / 1000) : -1;
+        here++;
+        if (cn && cn.relay) nRelay++; else if (cn) nDirect++;
+        if (quiet > 4) { nSilent++; html += row(pl2.name, 'NO DATA ' + quiet + 's', 'bad'); }
+        else html += row(pl2.name, cn ? (cn.relay ? 'RELAY' : 'DIRECT') : 'JOINING', cn ? (cn.relay ? 'relay' : '') : 'relay');
+      }
+      if (here === 1) html += '<div class="pl"><span class="nm">Waiting for the first player to join</span></div>';
+    } else {
+      const ps = [...n.players.values()].sort((a, b) => a.pid - b.pid);
+      for (const pl2 of ps) html += row(pl2.name + (pl2.pid === 0 ? ' (host)' : ''), pl2.pid === 0 ? 'HOST' : '', 'host');
+      here = ps.length + 1;
+      html += row(n.name || 'You', 'YOU' + (n.via ? ' · ' + String(n.via).toUpperCase() : ''), 'you');
+    }
+    $('nbShPlayers').innerHTML = html;
+    const bits = [here + ' here'];
+    if (nDirect) bits.push(nDirect + ' direct');
+    if (nRelay) bits.push(nRelay + ' relay');
+    if (nSilent) bits.push(nSilent + ' silent');
+    $('nbShStat').textContent = bits.join(' · ') + (nSilent ? ' - check those players before you start' : '');
     const st2 = $('nbShStart');
     st2.style.display = host ? 'block' : 'none';
-    st2.disabled = names.length < 1;
-    st2.textContent = 'START GAME' + (names.length ? ' (' + names.length + ')' : '');
+    st2.disabled = here < 1;
+    st2.textContent = 'START GAME' + (here ? ' (' + here + ')' : '');
   };
 
   const open = () => { sh.classList.add('on'); render(); };
