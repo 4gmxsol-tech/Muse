@@ -2554,6 +2554,11 @@ function makeElite(e) { if (e.eliteGl) return; e.elite = true; if (e.barFg) e.ba
 function makeEnemy(type, x, z, wave) {
   const T = TYPES[type], s = T.s;
   const root = new THREE.Group(); root.position.set(x, 0, z);
+  // v12e274: at low quality the shadow map is off, so an enemy had nothing tying it to the floor and
+  // read as a floating sprite on a phone. A soft disc under each grounded enemy fixes that for one
+  // extra draw call. It is a child of the root, so it follows the enemy for free, and a circle does not
+  // care about the enemy turning.
+  if (!T.fly) { const sh = new THREE.Mesh(new THREE.CircleGeometry(1.15 * T.s, 18), new THREE.MeshBasicMaterial({ map: GLOWTEX, color: 0x000000, transparent: true, opacity: 0.78, depthWrite: false })); sh.rotation.x = -Math.PI / 2; sh.position.y = 0.02; sh.renderOrder = 2; root.add(sh); root.userData.sh = sh; }
   let bm = eMat(T.body); const legL = new THREE.Group(), legR = new THREE.Group(), armL = new THREE.Group(), armR = new THREE.Group();
   const protoE = {};
   if (type === 'skimmer') {
@@ -2951,6 +2956,7 @@ function stepEnemies(dt) {
   for (let i = enemies.length - 1; i >= 0; i--) {
     const e = enemies[i];
     if (e.dead) {
+      if (e.root.userData.sh) e.root.userData.sh.visible = false;
       e.deadT += dt; const k = Math.min(1, e.deadT / 0.5); if (e.fly) e.root.position.y = Math.max(0, e.root.position.y - 9 * dt);
       if (e.anim) { e.anim.mixer.update(dt); e.anim.gun.visible = e.deadT < 0.6; e.mat.emissive.setHex(e.deadT < 0.25 ? 0xff5a20 : 0x000000); }
       else { e.root.rotation.x = -k * 1.5; e.root.rotation.y += dt * (1 - k) * 3; e.root.position.y = -k * 0.25; }
@@ -6340,7 +6346,7 @@ function clientStep(dt) {
   const k = Math.min(1, dt * 12); let boss = null;
   for (const e of enemies.slice()) {
     if (e.id == null) continue; const n = e.net; if (!n) continue;
-    if (e.dead) { e.deadT += dt; if (e.anim) { e.anim.mixer.update(dt); e.anim.gun.visible = e.deadT < 0.6; e.mat.emissive.setHex(e.deadT < 0.25 ? 0xff5a20 : 0x000000); }
+    if (e.dead) { if (e.root.userData.sh) e.root.userData.sh.visible = false; e.deadT += dt; if (e.anim) { e.anim.mixer.update(dt); e.anim.gun.visible = e.deadT < 0.6; e.mat.emissive.setHex(e.deadT < 0.25 ? 0xff5a20 : 0x000000); }
       // v12e272: the host path topples a dead box enemy but this path, which is the one solo play uses,
       // left it standing upright for a second and a half and then sank it. Same animation here.
       else if (!e.fly) { const _k2 = Math.min(1, e.deadT / 0.5); e.root.rotation.x = -_k2 * 1.5; e.root.rotation.y += dt * (1 - _k2) * 3; e.root.position.y = -_k2 * 0.25; }
