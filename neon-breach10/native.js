@@ -90,6 +90,8 @@ body.menuopen #nbParty{display:flex}
 #nbSheet .players{flex-direction:column;align-items:stretch;gap:5px}
 #nbSheet .pl{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:8px 10px;border-radius:10px;background:rgba(255,255,255,.05);border:1px solid rgba(124,232,255,.18)}
 #nbSheet .pl .nm{font:700 13px system-ui;color:#e8f4ff;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#nbSheet .pl .rt{font:700 11px system-ui;color:#8fb8d0;margin-left:auto;margin-right:8px;font-variant-numeric:tabular-nums}
+#nbSheet .pl .rt.low{color:#ff9a8a}
 #nbSheet .pl .bd{flex:0 0 auto;font:800 10px system-ui;letter-spacing:.1em;padding:3px 7px;border-radius:7px;background:rgba(124,232,255,.14);color:#9fe8ff;border:1px solid rgba(124,232,255,.3)}
 #nbSheet .pl .bd.host{background:rgba(255,178,90,.18);color:#ffd9a0;border-color:rgba(255,178,90,.42)}
 #nbSheet .pl .bd.relay{background:rgba(255,178,90,.12);color:#ffc98a;border-color:rgba(255,178,90,.3)}
@@ -148,7 +150,7 @@ body.menuopen #nbParty{display:flex}
     // direct link or the relay, and has anything arrived from them lately. A name alone cannot tell
     // a host whether the tenth phone is really connected.
     const esc = (t) => String(t || '').replace(/[<>&]/g, '');
-    const row = (name, badge, cls) => '<div class="pl"><span class="nm">' + esc(name) + '</span>' + (badge ? '<span class="bd ' + (cls || '') + '">' + esc(badge) + '</span>' : '') + '</div>';
+    const row = (name, badge, cls, rate) => '<div class="pl"><span class="nm">' + esc(name) + '</span>' + (rate != null ? '<span class="rt' + (rate < 8 ? ' low' : '') + '">' + rate + '/s</span>' : '') + (badge ? '<span class="bd ' + (cls || '') + '">' + esc(badge) + '</span>' : '') + '</div>';
     let html = '', here = 0, nRelay = 0, nDirect = 0, nSilent = 0;
     if (!n || (!n.room && !code())) {
       html = '<div class="pl"><span class="nm">No room yet</span></div>';
@@ -159,8 +161,8 @@ body.menuopen #nbParty{display:flex}
         const quiet = cn ? Math.round((performance.now() - (cn.__seen || 0)) / 1000) : -1;
         here++;
         if (cn && cn.relay) nRelay++; else if (cn) nDirect++;
-        if (quiet > 4) { nSilent++; html += row(pl2.name, 'NO DATA ' + quiet + 's', 'bad'); }
-        else html += row(pl2.name, cn ? (cn.relay ? 'RELAY' : 'DIRECT') : 'JOINING', cn ? (cn.relay ? 'relay' : '') : 'relay');
+        if (quiet > 4) { nSilent++; html += row(pl2.name, 'NO DATA ' + quiet + 's', 'bad', cn ? (cn.__rate || 0) : null); }
+        else html += row(pl2.name, cn ? (cn.relay ? 'RELAY' : 'DIRECT') : 'JOINING', cn ? (cn.relay ? 'relay' : '') : 'relay', cn ? (cn.__rate || 0) : null);
       }
       if (here === 1) html += '<div class="pl"><span class="nm">Waiting for the first player to join</span></div>';
     } else {

@@ -5825,6 +5825,7 @@ function hostAccept(c) {
   let pid = 0;
   c.__seen = performance.now();
   c.on('data', (m) => {
+    c.__n = (c.__n || 0) + 1;
     if (!m || typeof m !== 'object') return;
     c.__seen = performance.now();
     if (pid) { const pv = NET.players.get(pid); if (pv && pv.gone) { pv.gone = 0; if (pv.goneAlive) pv.alive = true; pv.goneAlive = 0; say(pv.name + ' is back', 2); netBroadcast({ t: 'back', pid, name: pv.name }); refreshLobby(); } }
@@ -6069,6 +6070,9 @@ function nbReconShow(on, txt) { if (!_nbRecon) { _nbRecon = document.createEleme
 // The host side of the same silence. A guest whose link dies stops sending, so their character just
 // stands there while the host keeps playing: the host has no idea the other person is frozen. Name
 // them on screen for as long as they are quiet, and say so when the relay itself is gone.
+// Packets per second from each player. A phone on a dying link starts dropping packets long before
+// it goes completely silent, so the party sheet can show that instead of waiting for the freeze.
+setInterval(() => { for (const c of NET.conns.values()) { c.__rate = c.__n || 0; c.__n = 0; } }, 1000);
 let _nbHostWarn = null;
 setInterval(() => {
   if (NET.mode !== 'host' || !NET.started || state.over) { if (_nbHostWarn) _nbHostWarn.style.display = 'none'; return; }
