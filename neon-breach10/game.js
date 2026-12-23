@@ -2558,6 +2558,15 @@ function makeEnemy(type, x, z, wave) {
   // read as a floating sprite on a phone. A soft disc under each grounded enemy fixes that for one
   // extra draw call. It is a child of the root, so it follows the enemy for free, and a circle does not
   // care about the enemy turning.
+  // v12e275: a damaged enemy shows a small health bar over its head. On a phone the drone is a few
+  // pixels tall at range, so the only read on how close it is to dying was a floating damage number.
+  // Sprites billboard themselves, so this costs no per-frame code.
+  { const _w = 1.5, _h = 0.17, _y = 1.92 * T.s;
+    const _bg = new THREE.Sprite(new THREE.SpriteMaterial({ color: 0x0a0a12, transparent: true, opacity: 0.75, depthWrite: false, depthTest: false }));
+    _bg.scale.set(_w, _h, 1); _bg.position.y = _y; _bg.renderOrder = 6; _bg.visible = false; root.add(_bg);
+    const _fg = new THREE.Sprite(new THREE.SpriteMaterial({ color: 0x6cff9a, transparent: true, depthWrite: false, depthTest: false }));
+    _fg.center.set(0, 0.5); _fg.scale.set(_w, _h * 0.72, 1); _fg.position.set(-_w / 2, _y, 0.001); _fg.renderOrder = 7; _fg.visible = false; root.add(_fg);
+    root.userData.hbBg = _bg; root.userData.hbFg = _fg; root.userData.hbW = _w; }
   if (!T.fly) { const sh = new THREE.Mesh(new THREE.CircleGeometry(1.15 * T.s, 18), new THREE.MeshBasicMaterial({ map: GLOWTEX, color: 0x000000, transparent: true, opacity: 0.78, depthWrite: false })); sh.rotation.x = -Math.PI / 2; sh.position.y = 0.02; sh.renderOrder = 2; root.add(sh); root.userData.sh = sh; }
   let bm = eMat(T.body); const legL = new THREE.Group(), legR = new THREE.Group(), armL = new THREE.Group(), armR = new THREE.Group();
   const protoE = {};
@@ -2956,7 +2965,7 @@ function stepEnemies(dt) {
   for (let i = enemies.length - 1; i >= 0; i--) {
     const e = enemies[i];
     if (e.dead) {
-      if (e.root.userData.sh) e.root.userData.sh.visible = false;
+      if (e.root.userData.sh) e.root.userData.sh.visible = false; if (e.root.userData.hbBg) { e.root.userData.hbBg.visible = false; e.root.userData.hbFg.visible = false; }
       e.deadT += dt; const k = Math.min(1, e.deadT / 0.5); if (e.fly) e.root.position.y = Math.max(0, e.root.position.y - 9 * dt);
       if (e.anim) { e.anim.mixer.update(dt); e.anim.gun.visible = e.deadT < 0.6; e.mat.emissive.setHex(e.deadT < 0.25 ? 0xff5a20 : 0x000000); }
       else { e.root.rotation.x = -k * 1.5; e.root.rotation.y += dt * (1 - k) * 3; e.root.position.y = -k * 0.25; }
@@ -4529,7 +4538,7 @@ function damageEnemy(e, dmg, head, point, quiet) {
     if (dmg < 9000) { dmg *= 1.25; if (!quiet) floatText(point, 'BACKSTAB', 'h'); }
   }
   if (NET.mode === 'host') stat(CURSRC).d += Math.round(Math.min(dmg, Math.max(e.hp, 0)));
-  e.hp -= dmg; e.flash = 0.18; e.flashHead = !!head; if (point && dmg < 9000) playSheet(puffSheet, point.clone(), head ? 0.26 : 0.19, 12, THREE.NormalBlending); e.hitK = Math.min(1, (e.hitK || 0) + Math.min(0.9, dmg / (e.type === 'boss' ? 160 : 45))); e.hitSide = Math.random() < 0.5 ? 1 : -1; { const dx = e.root.position.x - player.pos.x, dz = e.root.position.z - player.pos.z, dl = Math.hypot(dx, dz) || 1; e.hitDir = { x: dx / dl, z: dz / dl }; } if (e.anim && dmg < 9000) { e.anim.hurtSpark = 0.12; } e.flinch = e.type === 'boss' ? 0.04 : 0.18; spark(point, 0xff7a3d, head ? 9 : 5, 4); if (!quiet) { hitMarker(head); sfx(head ? 'headshot' : 'hit', 0.6); }
+  e.hp -= dmg; if (e.root.userData.hbBg) { const _f = Math.max(0, Math.min(1, e.hp / e.maxHp)), _on = e.hp > 0 && _f < 0.999; e.root.userData.hbBg.visible = _on; e.root.userData.hbFg.visible = _on; e.root.userData.hbFg.scale.x = e.root.userData.hbW * _f; e.root.userData.hbFg.material.color.setHex(_f > 0.55 ? 0x6cff9a : _f > 0.25 ? 0xffd23f : 0xff5a4a); } e.flash = 0.18; e.flashHead = !!head; if (point && dmg < 9000) playSheet(puffSheet, point.clone(), head ? 0.26 : 0.19, 12, THREE.NormalBlending); e.hitK = Math.min(1, (e.hitK || 0) + Math.min(0.9, dmg / (e.type === 'boss' ? 160 : 45))); e.hitSide = Math.random() < 0.5 ? 1 : -1; { const dx = e.root.position.x - player.pos.x, dz = e.root.position.z - player.pos.z, dl = Math.hypot(dx, dz) || 1; e.hitDir = { x: dx / dl, z: dz / dl }; } if (e.anim && dmg < 9000) { e.anim.hurtSpark = 0.12; } e.flinch = e.type === 'boss' ? 0.04 : 0.18; spark(point, 0xff7a3d, head ? 9 : 5, 4); if (!quiet) { hitMarker(head); sfx(head ? 'headshot' : 'hit', 0.6); }
   if (dmg < 9000 && !quiet) floatText(point, (_crit ? 'CRIT ' : '') + Math.round(dmg) + (head ? '!' : ''), _crit || head ? 'h' : '');
   if (e.hp <= 0) {
     e.dead = true; e.deadT = 0; if (e.laser) e.laser.visible = false; if (e.blinkRing) { scene.remove(e.blinkRing); e.blinkRing = null; } if (e.blinkDisc) { scene.remove(e.blinkDisc); e.blinkDisc = null; } e.blinkT = 0; if (e.plateMesh) e.plateMesh.visible = false; if (e.type === 'bomber' && e.defuse) { floatText(e.root.position.clone().setY(2.2 * e.scale), 'DEFUSED', 'df'); dropPickup(e.root.position.clone().setY(0.5), 'coin', 15); } else if (e.type === 'bomber') bombBlast(e); if (e.lastHead && (e.type === 'sentinel' || e.type === 'heavy')) { dropPickup(e.root.position.clone().setY(0.5), e.type === 'sentinel' ? 'ammo' : 'armor'); floatText(e.root.position.clone().setY(2.6 * e.scale), e.type === 'sentinel' ? 'AMMO LOOT' : 'ARMOR LOOT', 'df'); } if (e.anim) { animPlay(e, 'Death', 0.08, 1.2); playSheet(boomSheet, e.root.position.clone().setY(1.1 * e.scale), 2.6 * e.scale, 22, THREE.AdditiveBlending); } sfx('die', 0.8); spark(e.root.position.clone().setY(1.2), 0xffa14a, e.type === 'boss' ? 50 : 18, 6); e.bar.visible = false;
@@ -6354,7 +6363,7 @@ function clientStep(dt) {
   const k = Math.min(1, dt * 12); let boss = null;
   for (const e of enemies.slice()) {
     if (e.id == null) continue; const n = e.net; if (!n) continue;
-    if (e.dead) { if (e.root.userData.sh) e.root.userData.sh.visible = false; e.deadT += dt; if (e.anim) { e.anim.mixer.update(dt); e.anim.gun.visible = e.deadT < 0.6; e.mat.emissive.setHex(e.deadT < 0.25 ? 0xff5a20 : 0x000000); }
+    if (e.dead) { if (e.root.userData.sh) e.root.userData.sh.visible = false; if (e.root.userData.hbBg) { e.root.userData.hbBg.visible = false; e.root.userData.hbFg.visible = false; } e.deadT += dt; if (e.anim) { e.anim.mixer.update(dt); e.anim.gun.visible = e.deadT < 0.6; e.mat.emissive.setHex(e.deadT < 0.25 ? 0xff5a20 : 0x000000); }
       // v12e272: the host path topples a dead box enemy but this path, which is the one solo play uses,
       // left it standing upright for a second and a half and then sank it. Same animation here.
       else if (!e.fly) { const _k2 = Math.min(1, e.deadT / 0.5); e.root.rotation.x = -_k2 * 1.5; e.root.rotation.y += dt * (1 - _k2) * 3; e.root.position.y = -_k2 * 0.25; }
