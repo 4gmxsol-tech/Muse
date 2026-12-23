@@ -5871,7 +5871,7 @@ function hostAccept(c) {
       if (tk) NET.tk.set(tk, pid);
       refreshLobby(); if (NET.started) say(name + ' joined', 2);
     } else if (!pid) return;
-    else if (m.t === 'p') { const pl = NET.players.get(pid); if (!pl) return; pl.pos.set(Math.max(-R, Math.min(R, +m.x || 0)), +m.y || 1.7, Math.max(-R, Math.min(R, +m.z || 0))); pl.yaw = +m.yaw || 0; pl.pitch = +m.pitch || 0; pl.hp = +m.hp || 0; pl.alive = !!m.al; pl.mv = m.mv ? 1 : 0; pl.cur = m.cur || pl.cur; pl.dr = +m.dr || 0; }
+    else if (m.t === 'p') { const pl = NET.players.get(pid); if (!pl) return; pl.pos.set(Math.max(-R, Math.min(R, +m.x || 0)), +m.y || 1.7, Math.max(-R, Math.min(R, +m.z || 0))); pl.yaw = +m.yaw || 0; pl.pitch = +m.pitch || 0; pl.hp = +m.hp || 0; pl.alive = !!m.al; pl.mv = m.mv ? 1 : 0; pl.cur = m.cur || pl.cur; pl.dr = +m.dr || 0; if (+m.rt > 0) { c.__rtt = Math.min(9999, Math.round(+m.rt)); c.__rttAt = performance.now(); } }
     else if (m.t === 'hit') { const e = enemies.find((x) => x.id === m.id); if (e && !e.dead && isFinite(m.d)) { CURSRC = pid; damageEnemy(e, Math.min(Math.max(m.d, 0), 600), !!m.h, e.root.position.clone().setY((m.h ? 1.9 : 1.2) * e.scale), true); CURSRC = 0; } }
     else if (m.t === 'burn') { const e = enemies.find((x) => x.id === m.id); if (e && !e.dead) e.burn = 3; }
     else if (m.t === 'brl') { const b = barrels[m.i]; if (b && !b.dead && isFinite(m.d)) damageBarrel(b, Math.min(m.d, 200), b.pos.clone()); }
@@ -5887,8 +5887,7 @@ function hostAccept(c) {
     else if (m.t === 'pulse') { healPulse(+m.x || 0, +m.z || 0, 40); netBroadcastExcept(pid, { t: 'pulse', x: m.x, z: m.z }); }
     else if (m.t === 'vj') { if (m.on) { if (!NET.voice.has(pid) && NET.voice.size >= VOICE_MAX) { netTo(pid, { t: 'vfull' }); return; } NET.voice.add(pid); netTo(pid, { t: 'vl', list: [...NET.voice].filter((x) => x !== pid) }); } else NET.voice.delete(pid); netBroadcastExcept(pid, { t: 'vj', pid, on: m.on ? 1 : 0 }); voicePeer(pid, m.on ? 1 : 0); }
     else if (m.t === 'sig') { const to = +m.to; if (to === 0) voiceSig(pid, m.d); else if (NET.conns.has(to)) netTo(to, { t: 'sig', from: pid, d: m.d }); }
-    else if (m.t === 'pi') { try { c.send({ t: 'po', ts: m.ts }); } catch (e) {} }
-    else if (m.t === 'po') { if (m.ts) { const r = Math.max(0, Math.min(9999, Math.round(performance.now() - m.ts))); c.__rtt = (c.__rtt == null || r < c.__rtt) ? r : c.__rtt; c.__rttAt = performance.now(); } }
+    else if (m.t === 'pi') { try { c.send({ t: 'po' }); } catch (e) {} }
     else if (m.t === 'fire') { const pl = NET.players.get(pid); if (pl) { avatarFire(pl, m.cur); netBroadcastExcept(pid, { t: 'fire', pid, cur: m.cur }); } }
   });
   // Liveness: a lost phone, a sleeping tab or a dead mobile link never fires 'close', so without
@@ -6086,12 +6085,6 @@ function nbReconShow(on, txt) { if (!_nbRecon) { _nbRecon = document.createEleme
 // The host side of the same silence. A guest whose link dies stops sending, so their character just
 // stands there while the host keeps playing: the host has no idea the other person is frozen. Name
 // them on screen for as long as they are quiet, and say so when the relay itself is gone.
-// Per-player round trip in the lobby: the host asks and the phone echoes the stamp back, so the party
-// screen can show a latency for each player before the game starts rather than after it feels wrong.
-setInterval(() => {
-  if (NET.mode !== 'host' || NET.started) return;
-  for (const c of NET.conns.values()) if (c.open) { if (performance.now() - (c.__rttAt || 0) > 9000) c.__rtt = null; try { c.send({ t: 'pi', ts: performance.now() }); } catch (e) {} }
-}, 3000);
 // Packets per second from each player. A phone on a dying link starts dropping packets long before
 // it goes completely silent, so the party sheet can show that instead of waiting for the freeze.
 setInterval(() => { for (const c of NET.conns.values()) { c.__rate = c.__n || 0; c.__n = 0; } }, 1000);
@@ -6312,7 +6305,6 @@ function clientMsg(m) {
     case 'boom': { const b = barrels[m.i]; if (b) explode(b); break; }
     case 'fire': { const p = NET.players.get(m.pid); if (p) avatarFire(p, m.cur); break; }
     case 'over': if (state.over) break; NET.started = false; if (m.pvp) { state.over = true; state.alive = false; state.phase = 'over'; state.respawnT = 0; setZoom(false); if (document.exitPointerLock) document.exitPointerLock(); tc.fire = false; mouseDown = false; setMusic(false); sfx('win'); showMenu(m.wname || 'MATCH OVER', 'PvP arena - first to ' + (m.target || 10) + ' kills.<br>' + pvpTable(m.rows), 'BACK TO LOBBY', true); break; } if (window.__nbBoardRows) window.__nbBoardRows(m.rows, m.w, false); state.over = true; state.alive = false; state.phase = 'over'; setZoom(false); if (document.exitPointerLock) document.exitPointerLock(); setMusic(false); sfx(m.win ? 'win' : 'lose'); showMenu(m.win ? (isStory() ? 'CAMPAIGN COMPLETE' : 'VICTORY') : 'YOU FELL', (m.win ? (isStory() ? 'The breach is closed. The team cleared all five stages.<br>' : 'The team cleared all ' + maxWave() + ' waves.<br>') : 'The team fell on wave <b>' + m.w + '</b>.<br>') + 'Team score <b>' + m.sc + '</b><br><b>+' + awardCores(m.win, m.w, m.sc) + ' cores</b>' + sbTable(m.rows), 'BACK TO LOBBY', true); break;
-    case 'pi': netSend({ t: 'po', ts: m.ts }); break;
     case 's': NET.snapN = (NET.snapN || 0) + 1; NET.lastSnap = performance.now(); if (m.sq) { if (m.sq <= (NET.sqSeen || 0)) break; NET.sqSeen = m.sq; } applySnap(m); break;
   }
 }
@@ -6398,7 +6390,7 @@ function clientStep(dt) {
   const bb = $('bossbar');
   if (boss) { bb.style.display = 'block'; $('bossName').textContent = bossTitle(state.wave) + '  ' + Math.ceil(boss.hp / boss.maxHp * 100) + '%' + (boss.chanT ? ' - FINAL STAND' : boss.phase2 ? ' - BREACH' : boss.enraged ? ' - ENRAGED' : ''); bb.querySelector('.bar i').style.width = Math.max(0, boss.hp / boss.maxHp * 100) + '%'; } else bb.style.display = 'none';
   for (const o of NET.bmap.values()) o.m.position.addScaledVector(o.v, dt);
-  NET.posT -= dt; if (NET.posT <= 0) { NET.posT = 0.05; netSend({ t: 'p', x: r2(player.pos.x), y: r2(player.pos.y), z: r2(player.pos.z), yaw: r2(player.yaw), pitch: r2(player.pitch), hp: Math.round(state.hp), al: state.down ? 0 : 1, mv: Math.hypot(player.vel.x, player.vel.z) > 0.5 ? 1 : 0, cur: state.cur, dr: DR.n }); }
+  NET.posT -= dt; if (NET.posT <= 0) { NET.posT = 0.05; netSend({ t: 'p', x: r2(player.pos.x), y: r2(player.pos.y), z: r2(player.pos.z), yaw: r2(player.yaw), pitch: r2(player.pitch), hp: Math.round(state.hp), al: state.down ? 0 : 1, mv: Math.hypot(player.vel.x, player.vel.z) > 0.5 ? 1 : 0, cur: state.cur, dr: DR.n, rt: NET.rtt || 0 }); }
 }
 // ---------- replay ----------
 let REC = null, RP = null;
