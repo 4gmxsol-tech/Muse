@@ -3616,6 +3616,7 @@ function renderShop() {
     g.appendChild(b);
   });
 }
+// coach starts with the first wave of a run
 function openShop() {
   sfx('sting', 0.4);
   state.phase = 'shop'; state.alive = false; if (NET.mode === 'solo') $('nextWave').textContent = 'START NEXT WAVE'; setZoom(false); if (document.exitPointerLock) document.exitPointerLock(); tc.fire = false; mouseDown = false;
@@ -4546,6 +4547,25 @@ function damageEnemy(e, dmg, head, point, quiet) {
     if (NET.mode === 'host') stat(CURSRC).k++; onKill(e, head); updateHud();
   }
 }
+// v12e277: the first run coaches three things by making the player do them, not by showing a card:
+// look around, put rounds down range, then reload. Each step clears when the action actually happens,
+// and it never shows again on this device. The static control card still runs first.
+const COACH = { step: -1, yaw0: 0, shots0: 0, t: 0, done: false };
+function coachEl() { return document.getElementById('coach'); }
+function coachStart() {
+  if (COACH.done) return; let seen = false; try { seen = localStorage.getItem('nb10coach') === '1'; } catch (e) {}
+  if (seen) { COACH.done = true; return; }
+  COACH.step = 0; COACH.yaw0 = player.yaw || 0; COACH.shots0 = state.shots || 0; COACH.t = 0;
+  const el = coachEl(); if (el) { el.textContent = 'DRAG TO LOOK AROUND'; el.classList.add('on'); }
+}
+function coachStep(n, text) { COACH.step = n; COACH.t = 0; COACH.shots0 = state.shots || 0; const el = coachEl(); if (el && text) { el.textContent = text; el.classList.add('on'); } }
+function coachEnd() { COACH.step = -1; COACH.done = true; try { localStorage.setItem('nb10coach', '1'); } catch (e) {} const el = coachEl(); if (el) el.classList.remove('on'); }
+function coachTick(dt) {
+  if (COACH.step < 0) return; COACH.t += dt;
+  if (COACH.step === 0) { if (Math.abs((player.yaw || 0) - COACH.yaw0) > 0.22 || COACH.t > 12) coachStep(1, 'HOLD FIRE TO SHOOT'); }
+  else if (COACH.step === 1) { if ((state.shots || 0) - COACH.shots0 >= 3 || COACH.t > 14) coachStep(2, 'TAP RELOAD WHEN THE MAG IS LOW'); }
+  else if (COACH.step === 2) { const a = state.ammo[state.cur]; if (state.reloadT > 0 || COACH.t > 12 || (a && a.mag === 0)) coachEnd(); }
+}
 function reload() { const a = state.ammo[state.cur], W = WEAPONS[state.cur];
   if (state.reloadT > 0 && state.reloadMax > 0 && !state.reloadDone) { const pr = 1 - state.reloadT / state.reloadMax; if (pr >= 0.55 && pr <= 0.75) { state.reloadDone = true; state.reloadT = 0; finishReload(); state.perfT = 4; state.perfects = (state.perfects || 0) + 1; toast('PERFECT RELOAD +10% damage'); sfx('coin', 0.8); } return; } if (state.reloadT > 0 || a.mag >= effMag(state.cur) || a.res <= 0) return; state.reloadT = W.reload * Math.max(0.4, 1 - 0.06 * (save.meta.perm.rld || 0)); state.reloadMax = state.reloadT; state.reloadDone = false; sfx('reload'); updateHud(); }
 function finishReload() { const a = state.ammo[state.cur], W = WEAPONS[state.cur]; const take = Math.min(effMag(state.cur) - a.mag, a.res); a.mag += take; a.res -= take; updateHud(); }
@@ -4615,6 +4635,7 @@ function goalKill(head) { const g = state.goal; if (!g || g.done) return; if (g.
 function wavePreview(w) { const p = []; if (w >= 3 && w % 4 === 3 && !isPvp()) p.push('blackout'); if (w >= 3) p.push('laser gates'); if (w >= 5) p.push('lurkers'); if (w >= 6) p.push('elites');  return p.length ? ' \u00b7 Watch for: ' + p.join(', ') : ''; }
 function startWave() {
   if (isPvp()) { state.wave = 1; state.toSpawn = 0; state.bossPending = false; updateHud(); return; }
+  if (NET.mode === 'solo' && state.wave === 0) coachStart();
   state.broW = false; state.wave++; const w = state.wave; const ev = evFor(w) || {}; WEV.cnt = ev.cnt || 1; WEV.hp = ev.hp || 1; WEV.spd = ev.spd || 1; WEV.name = ev.n || ''; WEV.ambush = ev.ambush || 0; if (isDaily()) { const mu = dailyCfg().mut; WEV.cnt *= mu.cnt || 1; WEV.hp *= mu.hp || 1; WEV.spd *= mu.spd || 1; } state.toSpawn = Math.round(waveTotal(w) * (diff().cnt || 1) * WEV.cnt * (1 + 0.6 * (Math.min(NET.count(), 8) - 1))); state.bossPending = isBossWave(w); state.betweenT = 0; state.waveClear = false; GRP.left = 0; GRP.gap = 0.35; GRP.stag = 0;
   const stg = isStory() ? STAGES[stageOf(w)] : null; const stageStart = isStory() && w % 3 === 1;
   if (stageStart) say(stg.n, 4, stg.story); else say(isBossWave(w) ? 'BOSS WAVE ' + w : 'WAVE ' + w + (ev.n ? ': ' + ev.n : ''), 2.4, isBossWave(w) ? bossSub(w) : (ev.sub || 'Eliminate all drones') + wavePreview(w));
@@ -5190,6 +5211,7 @@ function frame() {
   fpsN++;
   requestAnimationFrame(frame); if (window.__fpsCap || state.phase !== 'play') { const _n = performance.now(), _c = window.__fpsCap || (IS_TOUCH ? 30 : 60); if (_n - (window.__lastF || 0) < 1000 / _c - 3) return; window.__lastF = _n; } const _raw = clock.getDelta(); let dt = Math.min(0.1, _raw); const _cut = Math.min(0.2, _raw) - dt; if (state.slowT > 0 && NET.mode === 'solo') { state.slowT -= dt; dt *= 0.3; } if (state.hitStop > 0) { state.hitStop -= dt; dt *= 0.35; } t += dt;
   if (state.alive) {
+    coachTick(dt);
     state.time += dt; recSample(); stepGhost(dt); classTick(dt); if (((state.time * 1) | 0) !== state._ach) { state._ach = (state.time * 1) | 0; checkAch(); chLive(); } stepPlayer(dt); if (state.rageT > 0) state.rageT -= dt; if (state.hasteT > 0) state.hasteT -= dt; if (state.anchorT > 0) state.anchorT -= dt;
     const firing = mouseDown || tc.fire;
     if (firing && WEAPONS[state.cur].auto) fire(); else if (firing && !mouseLatch) { fire(); mouseLatch = true; }
