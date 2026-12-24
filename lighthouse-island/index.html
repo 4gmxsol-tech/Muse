@@ -739,8 +739,11 @@ let isHidden = false;
 let pulseOrigin = [0,0,0];
 let footTimer = 0;
 
+const SPAWN = new URLSearchParams(location.search).get("spawn");
+const SPAWN_POINTS = { forest: [-14.5, 1], temple: [15, -1], camp: [-2, 16] };
+const spawnPt = SPAWN_POINTS[SPAWN] || [0, 22];
 const player = {
-  x: 0, y: islandHeight(0, 22), z: 22,
+  x: spawnPt[0], y: islandHeight(spawnPt[0], spawnPt[1]), z: spawnPt[1],
   vy: 0, yaw: Math.PI, grounded: true, walkPhase: 0,
 };
 const cam = { yaw: 0, pitch: 0.34, dist: 7.8 };
