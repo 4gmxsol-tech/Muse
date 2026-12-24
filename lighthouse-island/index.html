@@ -371,20 +371,32 @@ const VS = `
 attribute vec3 aPos;
 attribute vec3 aNorm;
 attribute vec3 aCol;
+attribute vec4 aJoints;
+attribute vec4 aWeights;
 uniform mat4 uVP;
 uniform mat4 uModel;
+uniform mat4 uBones[40];
+uniform float uSkinned;
 uniform float uTime;
 uniform float uWave;
 varying vec3 vNorm;
 varying vec3 vCol;
 varying vec3 vWorld;
 void main() {
-  vec4 wp = uModel * vec4(aPos, 1.0);
+  vec4 localPos = vec4(aPos, 1.0);
+  vec3 localNorm = aNorm;
+  if (uSkinned > 0.5) {
+    int i0 = int(aJoints.x); int i1 = int(aJoints.y); int i2 = int(aJoints.z); int i3 = int(aJoints.w);
+    mat4 skin = uBones[i0] * aWeights.x + uBones[i1] * aWeights.y + uBones[i2] * aWeights.z + uBones[i3] * aWeights.w;
+    localPos = skin * vec4(aPos, 1.0);
+    localNorm = mat3(skin) * aNorm;
+  }
+  vec4 wp = uModel * localPos;
   if (uWave > 0.5) {
     wp.y += sin(wp.x * 0.22 + uTime * 1.9) * 0.18 + cos(wp.z * 0.19 - uTime * 1.5) * 0.16;
   }
   vWorld = wp.xyz;
-  vNorm = normalize(mat3(uModel) * aNorm);
+  vNorm = normalize(mat3(uModel) * localNorm);
   vCol = aCol;
   gl_Position = uVP * wp;
 }`;
@@ -447,7 +459,13 @@ const loc = {
   uEmissive: gl.getUniformLocation(prog, "uEmissive"),
   uCamPos: gl.getUniformLocation(prog, "uCamPos"),
   uAlpha: gl.getUniformLocation(prog, "uAlpha"),
+  aJoints: gl.getAttribLocation(prog, "aJoints"),
+  aWeights: gl.getAttribLocation(prog, "aWeights"),
+  uBones: gl.getUniformLocation(prog, "uBones"),
+  uSkinned: gl.getUniformLocation(prog, "uSkinned"),
 };
+const BONE_MAT4 = new Float32Array(40 * 16);
+const MAX_BONES = 40;
 
 // Matrix math helpers
 const M4 = {
@@ -494,14 +512,20 @@ const M4 = {
 };
 
 // Geometry Builder
-function createMesh(verts, norms, cols) {
+function createMesh(verts, norms, cols, joints, weights) {
   const mkBuf = (arr) => {
     const b = gl.createBuffer();
     gl.bindBuffer(gl.ARRAY_BUFFER, b);
     gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(arr), gl.STATIC_DRAW);
     return b;
   };
-  return { pos: mkBuf(verts), norm: mkBuf(norms), col: mkBuf(cols), count: verts.length / 3 };
+  const m = { pos: mkBuf(verts), norm: mkBuf(norms), col: mkBuf(cols), count: verts.length / 3, skinned: false };
+  if (joints && weights) {
+    m.joints = mkBuf(joints);
+    m.weights = mkBuf(weights);
+    m.skinned = true;
+  }
+  return m;
 }
 function pushTri(v, n, c, a, b, d, col, flatNorm) {
   let nx, ny, nz;
@@ -1003,7 +1027,11 @@ function draw(mesh, x, y, z, ry=0, sx=1, sy=1, sz=1, rx=0, rz=0, emissive=0, wav
   gl.uniform1f(loc.uWave, wave);
   gl.uniform1f(loc.uAlpha, alpha);
 
-  if (mesh !== _lastMesh) {
+  gl.uniform1f(loc.uSkinned, mesh.skinned ? 1.0 : 0.0);
+  if (mesh.skinned) {
+    gl.uniformMatrix4fv(loc.uBones, false, mesh.bonesData || BONE_MAT4);
+  }
+  if (mesh.skinned || mesh !== _lastMesh) {
     _lastMesh = mesh;
     gl.bindBuffer(gl.ARRAY_BUFFER, mesh.pos);
     gl.enableVertexAttribArray(loc.aPos);
@@ -1016,6 +1044,20 @@ function draw(mesh, x, y, z, ry=0, sx=1, sy=1, sz=1, rx=0, rz=0, emissive=0, wav
     gl.bindBuffer(gl.ARRAY_BUFFER, mesh.col);
     gl.enableVertexAttribArray(loc.aCol);
     gl.vertexAttribPointer(loc.aCol, 3, gl.FLOAT, false, 0, 0);
+
+    if (mesh.skinned && loc.aJoints >= 0) {
+      gl.bindBuffer(gl.ARRAY_BUFFER, mesh.joints);
+      gl.enableVertexAttribArray(loc.aJoints);
+      gl.vertexAttribPointer(loc.aJoints, 4, gl.FLOAT, false, 0, 0);
+      gl.bindBuffer(gl.ARRAY_BUFFER, mesh.weights);
+      gl.enableVertexAttribArray(loc.aWeights);
+      gl.vertexAttribPointer(loc.aWeights, 4, gl.FLOAT, false, 0, 0);
+    } else if (loc.aJoints >= 0) {
+      gl.disableVertexAttribArray(loc.aJoints);
+      gl.disableVertexAttribArray(loc.aWeights);
+      gl.vertexAttrib4f(loc.aJoints, 0, 0, 0, 0);
+      gl.vertexAttrib4f(loc.aWeights, 0, 0, 0, 0);
+    }
   }
 
   gl.drawArrays(gl.TRIANGLES, 0, mesh.count);
@@ -1266,12 +1308,14 @@ function parseGLB(arrayBuffer) {
   const binOff = 20 + jsonLen + 8;
   const binDV = new DataView(arrayBuffer, binOff);
   const matArr = gltf.materials || [];
+  const skinDefs = gltf.skins || [];
+  const animDefs = gltf.animations || [];
 
   function readAccessor(idx) {
     const acc = gltf.accessors[idx];
     const bv = gltf.bufferViews[acc.bufferView];
     const baseOff = (bv.byteOffset || 0) + (acc.byteOffset || 0);
-    const nComp = { SCALAR: 1, VEC2: 2, VEC3: 3, VEC4: 4 }[acc.type] || 3;
+    const nComp = { SCALAR: 1, VEC2: 2, VEC3: 3, VEC4: 4, MAT4: 16 }[acc.type] || 3;
     const stride = bv.byteStride || (nComp * (acc.componentType === 5123 ? 2 : 4));
     const out = new Array(acc.count * nComp);
     for (let i = 0; i < acc.count; i++) {
@@ -1347,7 +1391,22 @@ function parseGLB(arrayBuffer) {
         } else norms.push(0, 1, 0);
         cols.push(bc[0], bc[1], bc[2]);
       }
-      const gpuMesh = createMesh(verts, norms, cols);
+      let jnt = null, wgt = null;
+      if (prim.attributes.JOINTS_0 !== undefined && prim.attributes.WEIGHTS_0 !== undefined) {
+        const jr = readAccessor(prim.attributes.JOINTS_0);
+        const wr = readAccessor(prim.attributes.WEIGHTS_0);
+        jnt = []; wgt = [];
+        for (let i = 0; i < count; i++) {
+          const vi = idxRaw ? idxRaw[i] : i;
+          for (let c = 0; c < 4; c++) {
+            jnt.push(jr[vi * 4 + c] || 0);
+            wgt.push(wr[vi * 4 + c] || 0);
+          }
+        }
+      }
+      const gpuMesh = createMesh(verts, norms, cols, jnt, wgt);
+      gpuMesh.nodeIndex = nodeIdx;
+      gpuMesh.skinIndex = (node.skin !== undefined) ? node.skin : -1;
       const entry = {
         name: node.name || meshDef.name || "node",
         mesh: gpuMesh,
@@ -1358,7 +1417,36 @@ function parseGLB(arrayBuffer) {
       (isBlend ? blend : opaque).push(entry);
     });
   });
-  return { opaque, blend, triangles: [...opaque, ...blend].reduce((s, e) => s + e.mesh.count / 3, 0) };
+  const skins = skinDefs.map((sk) => {
+    const ibm = sk.inverseBindMatrices !== undefined ? readAccessor(sk.inverseBindMatrices) : null;
+    return { joints: sk.joints.slice(), ibm };
+  });
+
+  const animations = animDefs.map((an) => ({
+    name: an.name || "clip",
+    duration: (an.channels || []).reduce((d, ch) => {
+      const inp = an.samplers[ch.sampler].input;
+      const acc = gltf.accessors[inp];
+      return Math.max(d, (acc.max && acc.max[0]) || 0);
+    }, 0),
+    channels: (an.channels || []).map((ch) => {
+      const smp = an.samplers[ch.sampler];
+      return {
+        node: ch.target.node,
+        path: ch.target.path,
+        times: readAccessor(smp.input),
+        values: readAccessor(smp.output),
+        interp: smp.interpolation || "LINEAR",
+      };
+    }),
+  }));
+  const animDur = animations.reduce((d, a) => Math.max(d, ...a.channels.map(c => c.times[c.times.length - 1] || 0)), 0);
+
+  return {
+    opaque, blend,
+    triangles: [...opaque, ...blend].reduce((s, e) => s + e.mesh.count / 3, 0),
+    nodes, parentOf, skins, animations, duration: animDur,
+  };
 }
 
 window.LighthouseGLB = {
@@ -1374,6 +1462,147 @@ window.LighthouseGLB = {
     return this.loadFromBuffer(key, bytes.buffer);
   },
 };
+
+
+/* =========================================================
+   SKINNED glTF RUNTIME (bones + clip player + blend)
+   ========================================================= */
+const SM = {
+  ident() { return new Float32Array([1,0,0,0, 0,1,0,0, 0,0,1,0, 0,0,0,1]); },
+  mul(a, b, out) {
+    out = out || new Float32Array(16);
+    for (let c = 0; c < 4; c++) {
+      const b0 = b[c*4], b1 = b[c*4+1], b2 = b[c*4+2], b3 = b[c*4+3];
+      out[c*4]   = a[0]*b0 + a[4]*b1 + a[8]*b2  + a[12]*b3;
+      out[c*4+1] = a[1]*b0 + a[5]*b1 + a[9]*b2  + a[13]*b3;
+      out[c*4+2] = a[2]*b0 + a[6]*b1 + a[10]*b2 + a[14]*b3;
+      out[c*4+3] = a[3]*b0 + a[7]*b1 + a[11]*b2 + a[15]*b3;
+    }
+    return out;
+  },
+  fromTRS(t, q, sc, out) {
+    out = out || new Float32Array(16);
+    const x = q ? q[0] : 0, y = q ? q[1] : 0, z = q ? q[2] : 0, w = q ? q[3] : 1;
+    const sx = sc ? sc[0] : 1, sy = sc ? sc[1] : 1, sz = sc ? sc[2] : 1;
+    const xx = x*x, yy = y*y, zz = z*z, xy = x*y, xz = x*z, yz = y*z, wx = w*x, wy = w*y, wz = w*z;
+    out[0] = (1 - 2*(yy + zz)) * sx; out[1] = 2*(xy + wz) * sx; out[2] = 2*(xz - wy) * sx; out[3] = 0;
+    out[4] = 2*(xy - wz) * sy; out[5] = (1 - 2*(xx + zz)) * sy; out[6] = 2*(yz + wx) * sy; out[7] = 0;
+    out[8] = 2*(xz + wy) * sz; out[9] = 2*(yz - wx) * sz; out[10] = (1 - 2*(xx + yy)) * sz; out[11] = 0;
+    out[12] = t ? t[0] : 0; out[13] = t ? t[1] : 0; out[14] = t ? t[2] : 0; out[15] = 1;
+    return out;
+  },
+};
+
+function sampleChannel(ch, t) {
+  const times = ch.times, vals = ch.values;
+  const n = times.length;
+  if (n === 0) return null;
+  const stride = vals.length / n;
+  if (t <= times[0]) return vals.slice(0, stride);
+  if (t >= times[n-1]) return vals.slice((n-1)*stride, n*stride);
+  let i = 0;
+  while (i < n-1 && times[i+1] < t) i++;
+  const t0 = times[i], t1 = times[i+1];
+  const f = (t1 - t0) > 1e-6 ? (t - t0) / (t1 - t0) : 0;
+  const a = vals.slice(i*stride, (i+1)*stride);
+  const b = vals.slice((i+1)*stride, (i+2)*stride);
+  if (ch.path === "rotation") {
+    let d = a[0]*b[0] + a[1]*b[1] + a[2]*b[2] + a[3]*b[3];
+    let bb = b.slice();
+    if (d < 0) { bb = bb.map(v => -v); d = -d; }
+    const out = [];
+    const w0 = 1 - f, w1 = f;
+    for (let k = 0; k < 4; k++) out[k] = a[k]*w0 + bb[k]*w1;
+    const L = Math.hypot(out[0], out[1], out[2], out[3]) || 1;
+    return out.map(v => v / L);
+  }
+  const out = [];
+  for (let k = 0; k < stride; k++) out[k] = a[k] + (b[k] - a[k]) * f;
+  return out;
+}
+
+const skinState = new WeakMap();
+
+function drawSkinnedGLB(key, opts) {
+  const asset = window.LighthouseGLB.assets[key];
+  if (!asset || !asset.skins || !asset.skins.length) return false;
+  const clips = opts.clips || [];
+  const nodes = asset.nodes, parentOf = asset.parentOf;
+  const pose = new Map();
+  clips.forEach((cl) => {
+    const anim = (asset.animations || []).find(a => a.name === cl.name);
+    if (!anim) return;
+    const tt = anim.duration > 0 ? (cl.time % anim.duration) : 0;
+    anim.channels.forEach((ch) => {
+      const v = sampleChannel(ch, tt);
+      if (!v) return;
+      let p = pose.get(ch.node);
+      if (!p) { p = {}; pose.set(ch.node, p); }
+      const cur = p[ch.path];
+      const w = cl.weight === undefined ? 1 : cl.weight;
+      if (!cur) { p[ch.path] = { v: v.slice(), w: w }; return; }
+      const tot = cur.w + w;
+      if (ch.path === "rotation") {
+        const out = [];
+        for (let k = 0; k < 4; k++) out[k] = (cur.v[k]*cur.w + v[k]*w) / tot;
+        const L = Math.hypot(out[0], out[1], out[2], out[3]) || 1;
+        p[ch.path] = { v: out.map(x => x / L), w: tot };
+      } else {
+        const out = [];
+        for (let k = 0; k < v.length; k++) out[k] = (cur.v[k]*cur.w + v[k]*w) / tot;
+        p[ch.path] = { v: out, w: tot };
+      }
+    });
+  });
+
+  const local = new Array(nodes.length);
+  for (let i = 0; i < nodes.length; i++) {
+    const n = nodes[i] || {};
+    const pz = pose.get(i) || {};
+    const tr = pz.translation ? pz.translation.v : n.translation;
+    const ro = pz.rotation ? pz.rotation.v : n.rotation;
+    const sc = pz.scale ? pz.scale.v : n.scale;
+    local[i] = SM.fromTRS(tr, ro, sc);
+  }
+  const world = new Array(nodes.length);
+  for (let i = 0; i < nodes.length; i++) {
+    let w = local[i];
+    let p = parentOf[i];
+    while (p !== -1) { w = SM.mul(local[p], w); p = parentOf[p]; }
+    world[i] = w;
+  }
+
+  const model = M4.trs(opts.x||0, opts.y||0, opts.z||0, opts.yaw||0, opts.scale||1, opts.scale||1, opts.scale||1, 0, 0);
+  let drew = 0;
+  const drawSet = (list) => {
+    list.forEach((e) => {
+      const sk = asset.skins[e.mesh.skinIndex];
+      if (!sk) return;
+      const bones = e.mesh.bonesData || new Float32Array(MAX_BONES * 16);
+      e.mesh.bonesData = bones;
+      const count = Math.min(sk.joints.length, MAX_BONES);
+      for (let j = 0; j < count; j++) {
+        const jointWorld = world[sk.joints[j]] || SM.ident();
+        let m;
+        if (sk.ibm) {
+          const ibm = new Float32Array(sk.ibm.slice(j*16, j*16+16));
+          m = SM.mul(jointWorld, ibm);
+        } else m = jointWorld;
+        bones.set(m, j*16);
+      }
+      const sc = opts.scale || 1;
+      draw(e.mesh, opts.x||0, opts.y||0, opts.z||0, opts.yaw||0, sc, sc, sc, 0, 0, e.emissive, 0, e.alpha);
+      drew++;
+    });
+  };
+  drawSet(asset.opaque);
+  gl.depthMask(false);
+  drawSet(asset.blend);
+  gl.depthMask(true);
+  return drew > 0;
+}
+
+window.LighthouseSkin = { draw: drawSkinnedGLB };
 
 // Embedded real 3D GLB asset: Instinct's wisp.glb (15.7 KB, 6 meshes, glTF 2.0)
 try {
