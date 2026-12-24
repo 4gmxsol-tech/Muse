@@ -1843,9 +1843,31 @@ function frame(now) {
   const gShadow = Math.max(-0.08, islandHeight(player.x, player.z)) + 0.04;
   draw(M.playerShadow, player.x, gShadow, player.z, 0, 1, 1, 1, 0, 0, 0, 0, 0.36);
   const bob = player.grounded ? Math.abs(Math.sin(player.walkPhase)) * 0.14 : 0.1;
-  draw(M.playerCloak, player.x, player.y + 0.3 + bob, player.z, player.yaw);
-  draw(M.playerBody, player.x, player.y + 1.05 + bob, player.z, player.yaw);
-  draw(M.playerHead, player.x, player.y + 1.82 + bob, player.z, player.yaw);
+  let _heroPrevX = null, _heroPrevZ = null;
+  const heroAsset = window.LighthouseGLB && window.LighthouseGLB.assets && window.LighthouseGLB.assets.hero;
+  let heroDrawn = false;
+  if (heroAsset && heroAsset.skins && heroAsset.skins.length && window.LighthouseSkin) {
+    const dxp = player.x - (_heroPrevX || player.x);
+    const dzp = player.z - (_heroPrevZ || player.z);
+    const speed = Math.hypot(dxp, dzp) * 60;
+    _heroPrevX = player.x; _heroPrevZ = player.z;
+    const moving = speed > 0.8 || Math.hypot(joyX || 0, joyY || 0) > 0.15 || keys["KeyW"] || keys["KeyS"] || keys["KeyA"] || keys["KeyD"] || keys["ArrowUp"] || keys["ArrowDown"] || keys["ArrowLeft"] || keys["ArrowRight"];
+    const running = keys["ShiftLeft"] || keys["ShiftRight"];
+    const clipName = !player.grounded ? "jump" : (moving ? (running ? "run" : "walk") : "idle");
+    const fallback = moving ? (running ? ["run", "walk", "idle"] : ["walk", "idle"]) : ["idle", "walk"];
+    const pick = [clipName, ...fallback].find(n => (heroAsset.animations || []).some(a => a.name === n));
+    const walkPhaseT = (player.walkPhase || 0) / 6.2;
+    const clips = pick ? [{ name: pick, time: pick === "idle" ? t : walkPhaseT }] : [];
+    heroDrawn = window.LighthouseSkin.draw("hero", {
+      x: player.x, y: player.y, z: player.z, yaw: player.yaw + Math.PI, scale: 1,
+      clips,
+    });
+  }
+  if (!heroDrawn) {
+    draw(M.playerCloak, player.x, player.y + 0.3 + bob, player.z, player.yaw);
+    draw(M.playerBody, player.x, player.y + 1.05 + bob, player.z, player.yaw);
+    draw(M.playerHead, player.x, player.y + 1.82 + bob, player.z, player.yaw);
+  }
   // Held lantern glowing in hand
   const lx = player.x + Math.sin(player.yaw + 0.65) * 0.65;
   const lz = player.z + Math.cos(player.yaw + 0.65) * 0.65;
