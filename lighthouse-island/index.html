@@ -1861,11 +1861,13 @@ function frame(now) {
     _heroPrevX = player.x; _heroPrevZ = player.z;
     const moving = speed > 0.8 || Math.hypot(joyX || 0, joyY || 0) > 0.15 || keys["KeyW"] || keys["KeyS"] || keys["KeyA"] || keys["KeyD"] || keys["ArrowUp"] || keys["ArrowDown"] || keys["ArrowLeft"] || keys["ArrowRight"];
     const running = keys["ShiftLeft"] || keys["ShiftRight"];
-    const clipName = !player.grounded ? "jump" : (moving ? (running ? "run" : "walk") : "idle");
-    const fallback = moving ? (running ? ["run", "walk", "idle"] : ["walk", "idle"]) : ["idle", "walk"];
+    const reactT = pulseTime > 0 ? (1.0 - pulseTime) / 1.4 : -1;
+    const reacting = reactT >= 0 && reactT < 0.9;
+    const clipName = reacting ? "react" : (!player.grounded ? "jump" : (moving ? (running ? "run" : "walk") : "idle"));
+    const fallback = reacting ? ["idle", "walk"] : (moving ? (running ? ["run", "walk", "idle"] : ["walk", "idle"]) : ["idle", "walk"]);
     const pick = [clipName, ...fallback].find(n => (heroAsset.animations || []).some(a => a.name === n));
     const walkPhaseT = (player.walkPhase || 0) / 6.2;
-    let clips = pick ? [{ name: pick, time: pick === "idle" ? t : walkPhaseT }] : [];
+    let clips = pick ? [{ name: pick, time: pick === "idle" ? t : (pick === "react" ? reactT : walkPhaseT) }] : [];
     const forcedClip = new URLSearchParams(location.search).get("heroclip");
     if (forcedClip) {
       const fa = (heroAsset.animations || []).find(a => a.name === forcedClip);
