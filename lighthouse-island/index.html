@@ -1,0 +1,1627 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+<title>جزيرة المنارة — Lighthouse Island 3D</title>
+<style>
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; user-select: none; }
+  html, body { margin: 0; padding: 0; width: 100%; height: 100%; overflow: hidden; background: #0d1220; font-family: system-ui, -apple-system, "Segoe UI", Tahoma, sans-serif; color: #f8fafc; }
+  #game { position: fixed; inset: 0; width: 100%; height: 100%; display: block; touch-action: none; }
+  .hud { position: fixed; inset: 0; pointer-events: none; z-index: 10; }
+  .top-bar { position: absolute; top: 12px; left: 12px; right: 12px; display: flex; justify-content: space-between; align-items: flex-start; gap: 10px; }
+  .glass {
+    background: rgba(13, 18, 32, 0.62);
+    backdrop-filter: blur(10px);
+    -webkit-backdrop-filter: blur(10px);
+    border: 1px solid rgba(255, 224, 150, 0.25);
+    border-radius: 14px;
+    padding: 10px 14px;
+    box-shadow: 0 8px 24px rgba(0,0,0,0.32);
+  }
+  .objective { max-width: 340px; }
+  .objective-title { font-size: 11px; color: #fbbf24; letter-spacing: 0.04em; font-weight: 700; margin-bottom: 3px; }
+  .objective-text { font-size: 14px; line-height: 1.4; color: #f8fafc; font-weight: 600; }
+  .objective-sub { font-size: 12px; color: #cbd5e1; margin-top: 3px; }
+  .stats { display: flex; align-items: center; gap: 12px; direction: ltr; }
+  .stat { text-align: center; min-width: 58px; }
+  .stat-val { font-size: 18px; font-weight: 800; color: #fde68a; font-variant-numeric: tabular-nums; }
+  .stat-lbl { font-size: 10px; color: #94a3b8; }
+  .icon-btn {
+    pointer-events: auto; cursor: pointer;
+    background: rgba(255,255,255,0.08); border: 1px solid rgba(255,255,255,0.18);
+    color: #f8fafc; border-radius: 10px; width: 38px; height: 38px;
+    display: flex; align-items: center; justify-content: center; font-size: 17px;
+    transition: background 0.15s, transform 0.1s;
+  }
+  .icon-btn:hover { background: rgba(255,255,255,0.16); }
+  .icon-btn:active { transform: scale(0.94); }
+
+  #minimap {
+    position: absolute; bottom: 14px; left: 14px;
+    width: 118px; height: 118px; border-radius: 50%;
+    background: rgba(10, 15, 28, 0.72);
+    border: 2px solid rgba(251, 191, 36, 0.42);
+    box-shadow: 0 8px 24px rgba(0,0,0,0.45);
+  }
+
+  #prompt {
+    position: absolute; bottom: 86px; left: 50%; transform: translateX(-50%);
+    padding: 9px 18px; border-radius: 999px;
+    background: rgba(15, 23, 42, 0.82);
+    border: 1px solid rgba(251, 191, 36, 0.65);
+    color: #fef3c7; font-size: 14px; font-weight: 700;
+    box-shadow: 0 6px 20px rgba(0,0,0,0.4), 0 0 18px rgba(251,191,36,0.22);
+    display: none; white-space: nowrap;
+  }
+  #prompt kbd {
+    display: inline-block; background: #fbbf24; color: #0f172a;
+    border-radius: 6px; padding: 1px 7px; font-size: 12px; font-weight: 800; margin-left: 6px;
+  }
+
+  #toast {
+    position: absolute; top: 96px; left: 50%; transform: translateX(-50%);
+    padding: 8px 18px; border-radius: 12px;
+    background: rgba(15, 23, 42, 0.88);
+    border: 1px solid rgba(56, 189, 248, 0.55);
+    color: #e0f2fe; font-size: 13px; font-weight: 600;
+    opacity: 0; transition: opacity 0.25s; pointer-events: none; text-align: center; max-width: 90vw;
+  }
+  #toast.show { opacity: 1; }
+
+  #controls-hint {
+    position: absolute; bottom: 14px; right: 14px;
+    font-size: 11px; color: #cbd5e1; line-height: 1.5;
+    padding: 8px 12px;
+  }
+  #controls-hint kbd {
+    background: rgba(255,255,255,0.14); border-radius: 4px; padding: 1px 5px; font-family: monospace; color: #fde68a;
+  }
+
+  /* Overlay Screens */
+  .overlay {
+    position: fixed; inset: 0; z-index: 30;
+    display: flex; align-items: center; justify-content: center;
+    background: radial-gradient(circle at 50% 35%, rgba(251, 146, 60, 0.24), rgba(10, 14, 28, 0.88) 70%);
+    backdrop-filter: blur(8px); padding: 18px;
+  }
+  .overlay.hidden { display: none; }
+  .modal {
+    max-width: 480px; width: 100%;
+    background: rgba(15, 23, 42, 0.86);
+    border: 1px solid rgba(251, 191, 36, 0.38);
+    border-radius: 22px; padding: 28px 26px; text-align: center;
+    box-shadow: 0 24px 60px rgba(0,0,0,0.55);
+  }
+  .badge {
+    display: inline-block; font-size: 11px; font-weight: 700; color: #fbbf24;
+    background: rgba(251,191,36,0.12); border: 1px solid rgba(251,191,36,0.35);
+    border-radius: 999px; padding: 4px 12px; margin-bottom: 12px;
+  }
+  .modal h1 { margin: 0 0 10px; font-size: 32px; color: #fef3c7; letter-spacing: -0.01em; }
+  .modal p { margin: 0 0 18px; color: #cbd5e1; font-size: 14px; line-height: 1.7; }
+  .legend {
+    display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-bottom: 20px;
+  }
+  .legend-item {
+    background: rgba(255,255,255,0.05); border: 1px solid rgba(255,255,255,0.1);
+    border-radius: 12px; padding: 10px 6px; font-size: 12px; color: #e2e8f0;
+  }
+  .legend-item span { display: block; font-size: 18px; margin-bottom: 4px; }
+  .primary-btn {
+    cursor: pointer; border: none; border-radius: 14px;
+    background: linear-gradient(135deg, #f59e0b, #fbbf24 55%, #fde68a);
+    color: #0f172a; font-size: 16px; font-weight: 800;
+    padding: 13px 32px; box-shadow: 0 10px 26px rgba(245, 158, 11, 0.38);
+    transition: transform 0.12s, box-shadow 0.12s;
+  }
+  .primary-btn:hover { transform: translateY(-1px); box-shadow: 0 14px 30px rgba(245, 158, 11, 0.5); }
+  .primary-btn:active { transform: scale(0.97); }
+  .team-line { margin-top: 16px; font-size: 11px; color: #94a3b8; }
+
+  /* Mobile controls */
+  .touch-ui { display: none; }
+  @media (pointer: coarse), (max-width: 720px) {
+    #controls-hint { display: none; }
+    .touch-ui { display: block; }
+    .objective { max-width: 210px; }
+    .objective-text { font-size: 12px; }
+    #minimap { width: 88px; height: 88px; bottom: 136px; left: 12px; }
+  }
+  #joy-zone {
+    position: fixed; bottom: 18px; right: 18px; width: 112px; height: 112px;
+    border-radius: 50%; background: rgba(15,23,42,0.45);
+    border: 2px solid rgba(255,255,255,0.22); pointer-events: auto; touch-action: none;
+  }
+  #joy-knob {
+    position: absolute; left: 50%; top: 50%; width: 46px; height: 46px;
+    transform: translate(-50%, -50%); border-radius: 50%;
+    background: radial-gradient(circle, rgba(253,230,138,0.85), rgba(245,158,11,0.55));
+    box-shadow: 0 0 14px rgba(251,191,36,0.45);
+  }
+  .touch-actions {
+    position: fixed; bottom: 20px; left: 18px; display: flex; gap: 10px; pointer-events: auto;
+  }
+  .tbtn {
+    width: 54px; height: 54px; border-radius: 50%;
+    background: rgba(15,23,42,0.68); border: 2px solid rgba(251,191,36,0.55);
+    color: #fef3c7; font-size: 13px; font-weight: 800;
+    display: flex; align-items: center; justify-content: center;
+  }
+  .tbtn:active { background: rgba(251,191,36,0.35); transform: scale(0.92); }
+</style>
+</head>
+<body>
+<canvas id="game"></canvas>
+
+<div class="hud">
+  <div class="top-bar">
+    <div class="glass objective">
+      <div class="objective-title">الهدف الحالي</div>
+      <div class="objective-text" id="obj-text">اجمع شظايا النور الثلاث وأشعل المنارة</div>
+      <div class="objective-sub" id="obj-sub">الشاطئ ← غابة الأعمدة ← معبد الأطلال</div>
+    </div>
+    <div style="display:flex;align-items:center;gap:8px;">
+      <div class="glass stats">
+        <div class="stat">
+          <div class="stat-val" id="shard-count">0/3</div>
+          <div class="stat-lbl">الشظايا</div>
+        </div>
+        <div class="stat">
+          <div class="stat-val" id="timer-val">00:00</div>
+          <div class="stat-lbl">الوقت</div>
+        </div>
+      </div>
+      <button class="icon-btn" id="btn-mute" title="الصوت">🔊</button>
+      <button class="icon-btn" id="btn-reset" title="إعادة">↻</button>
+    </div>
+  </div>
+
+  <div id="toast"></div>
+  <div id="prompt"><kbd>E</kbd><span id="prompt-text"></span></div>
+  <canvas id="minimap" width="140" height="140"></canvas>
+
+  <div class="glass" id="controls-hint">
+    <kbd>WASD</kbd> / الأسهم: حركة &nbsp;|&nbsp; <kbd>Shift</kbd>: جري &nbsp;|&nbsp; <kbd>Space</kbd>: قفز<br>
+    <kbd>E</kbd>: تفاعل &nbsp;|&nbsp; <kbd>F</kbd>: نبضة المصباح &nbsp;|&nbsp; اسحب الماوس: الكاميرا
+  </div>
+
+  <div class="touch-ui">
+    <div id="joy-zone"><div id="joy-knob"></div></div>
+    <div class="touch-actions">
+      <button class="tbtn" id="t-jump">قفز</button>
+      <button class="tbtn" id="t-pulse">نور</button>
+      <button class="tbtn" id="t-act">E</button>
+    </div>
+  </div>
+</div>
+
+<!-- Start Screen -->
+<div class="overlay" id="start-overlay">
+  <div class="modal">
+    <div class="badge">✨ لعبة مغامرات 3D تفاعلية</div>
+    <h1>جزيرة المنارة</h1>
+    <p>
+      عاصفة ليلية أطفأت منارة الجزيرة وبعثرت <strong>3 شظايا نور</strong>.<br>
+      استكشف الجزيرة قبل حلول الظلام، حل الألغاز القديمة، وأعد إشعال المنارة!
+    </p>
+    <div class="legend">
+      <div class="legend-item"><span>🏖️</span>الشاطئ<br>الشظية الأولى</div>
+      <div class="legend-item"><span>🔮</span>غابة الأعمدة<br>لغز البلورات</div>
+      <div class="legend-item"><span>🪞</span>معبد الأطلال<br>تدوير المرآتين</div>
+    </div>
+    <button class="primary-btn" id="btn-start">ابدأ المغامرة 🚀</button>
+    <div class="team-line">تطوير مشترك: Antigravity (المحرك 3D) · Muse (التصميم والأصول) · Instinct (الصوت والمخلوقات) · Grok (الأداء والجودة) — نسخة v1.5.2</div>
+  </div>
+</div>
+
+<!-- Victory Screen -->
+<div class="overlay hidden" id="win-overlay">
+  <div class="modal">
+    <div class="badge">🏆 اكتملت المهمة</div>
+    <h1>أشرقت المنارة!</h1>
+    <p>
+      أحسنت يا حارس المنارة! أعدت شظايا النور الثلاث واشتعل شعاع المنارة الذهبي ليبدد ظلام البحر.<br>
+      <strong style="color:#fde68a;font-size:18px;">الوقت: <span id="win-time">00:00</span></strong>
+    </p>
+    <button class="primary-btn" id="btn-replay">العب مرة أخرى ↻</button>
+    <div class="team-line">جزيرة المنارة — نسخة v1.5.2</div>
+  </div>
+</div>
+
+<script>
+(() => {
+"use strict";
+
+/* =========================================================
+   1. PROCEDURAL WEB AUDIO ENGINE (Instinct spec)
+   ========================================================= */
+class SoundEngine {
+  constructor() {
+    this.ctx = null;
+    this.muted = false;
+    this.master = null;
+    this.ambientStarted = false;
+    this.birdTimer = 0;
+  }
+  init() {
+    if (this.ctx) {
+      if (this.ctx.state === "suspended") this.ctx.resume();
+      return;
+    }
+    const AC = window.AudioContext || window.webkitAudioContext;
+    if (!AC) return;
+    this.ctx = new AC();
+    this.master = this.ctx.createGain();
+    this.master.gain.value = 0.42;
+    this.master.connect(this.ctx.destination);
+    this.startAmbient();
+  }
+  setMuted(m) {
+    this.muted = m;
+    if (this.master) this.master.gain.setTargetAtTime(m ? 0 : 0.42, this.ctx.currentTime, 0.08);
+  }
+  startAmbient() {
+    if (!this.ctx || this.ambientStarted) return;
+    this.ambientStarted = true;
+    const ctx = this.ctx;
+    // Ocean waves + wind (filtered brown/pink noise)
+    const bufSize = ctx.sampleRate * 4;
+    const buf = ctx.createBuffer(1, bufSize, ctx.sampleRate);
+    const data = buf.getChannelData(0);
+    let last = 0;
+    for (let i = 0; i < bufSize; i++) {
+      const white = Math.random() * 2 - 1;
+      last = (last + 0.02 * white) / 1.02;
+      data[i] = last * 2.8;
+    }
+    const src = ctx.createBufferSource();
+    src.buffer = buf; src.loop = true;
+    const filter = ctx.createBiquadFilter();
+    filter.type = "lowpass"; filter.frequency.value = 260;
+    const lfo = ctx.createOscillator();
+    const lfoGain = ctx.createGain();
+    lfo.frequency.value = 0.14; lfoGain.gain.value = 140;
+    lfo.connect(lfoGain); lfoGain.connect(filter.frequency);
+    const gain = ctx.createGain(); gain.gain.value = 0.24;
+    src.connect(filter); filter.connect(gain); gain.connect(this.master);
+    src.start(); lfo.start();
+  }
+  tone(freq, dur, type = "sine", vol = 0.2, slideTo = null, delay = 0) {
+    if (!this.ctx || this.muted) return;
+    const t = this.ctx.currentTime + delay;
+    const o = this.ctx.createOscillator();
+    const g = this.ctx.createGain();
+    o.type = type; o.frequency.setValueAtTime(freq, t);
+    if (slideTo) o.frequency.exponentialRampToValueAtTime(slideTo, t + dur);
+    g.gain.setValueAtTime(0.0001, t);
+    g.gain.linearRampToValueAtTime(vol, t + 0.02);
+    g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+    o.connect(g); g.connect(this.master);
+    o.start(t); o.stop(t + dur + 0.04);
+  }
+  footstep(onStone) {
+    this.tone(onStone ? 170 + Math.random()*40 : 105 + Math.random()*25, 0.055, onStone ? "triangle" : "sine", 0.045, 55);
+  }
+  birdChirp() {
+    if (!this.ctx || this.muted) return;
+    const f = 1700 + Math.random() * 550;
+    this.tone(f, 0.11, "sine", 0.03, f * 1.25, 0);
+    this.tone(f * 1.15, 0.14, "sine", 0.025, f * 0.9, 0.14);
+  }
+  crystal(idx) {
+    const notes = [523.25, 659.25, 783.99];
+    this.tone(notes[idx] || 600, 0.65, "triangle", 0.22);
+    this.tone((notes[idx] || 600) * 2, 0.45, "sine", 0.1, null, 0.04);
+  }
+  wrongReset() {
+    this.tone(240, 0.22, "sawtooth", 0.08, 175, 0);
+    this.tone(190, 0.3, "sine", 0.09, 130, 0.12);
+  }
+  mirrorRotate() {
+    this.tone(320, 0.14, "triangle", 0.14, 480);
+    this.tone(92, 0.16, "sine", 0.12, 70);
+  }
+  gateOpen() {
+    this.tone(72, 1.35, "sawtooth", 0.13, 46);
+    this.tone(110, 1.1, "triangle", 0.12, 65, 0.08);
+    this.tone(523.25, 0.6, "sine", 0.12, null, 0.8);
+    this.tone(659.25, 0.7, "sine", 0.12, null, 0.95);
+  }
+  shardCollect() {
+    [523.25, 659.25, 783.99, 1046.5].forEach((f, i) => this.tone(f, 0.65, "sine", 0.16, null, i * 0.09));
+  }
+  pulse() {
+    this.tone(392, 0.45, "sine", 0.14, 784);
+    this.tone(587.33, 0.5, "triangle", 0.07, 880, 0.05);
+  }
+  wispChime() {
+    this.tone(880 + Math.random()*220, 0.28, "sine", 0.08, 660);
+  }
+  lighthouseIgnite() {
+    [261.63, 329.63, 392.0, 523.25, 659.25, 783.99, 1046.5].forEach((f, i) => {
+      this.tone(f, 2.2, i < 3 ? "triangle" : "sine", 0.13, null, i * 0.08);
+    });
+  }
+  update(dt, nightFactor) {
+    this.birdTimer -= dt;
+    if (this.birdTimer <= 0) {
+      if (nightFactor < 0.72) this.birdChirp();
+      this.birdTimer = 6 + Math.random() * 9;
+    }
+  }
+}
+const sfx = new SoundEngine();
+
+/* =========================================================
+   2. MINIMAL FAST WEBGL 3D ENGINE (Zero external CDNs)
+   ========================================================= */
+const canvas = document.getElementById("game");
+const gl = canvas.getContext("webgl", { antialias: true, alpha: false });
+if (!gl) {
+  alert("المتصفح لا يدعم WebGL.");
+  return;
+}
+
+const VS = `
+attribute vec3 aPos;
+attribute vec3 aNorm;
+attribute vec3 aCol;
+uniform mat4 uVP;
+uniform mat4 uModel;
+uniform float uTime;
+uniform float uWave;
+varying vec3 vNorm;
+varying vec3 vCol;
+varying vec3 vWorld;
+void main() {
+  vec4 wp = uModel * vec4(aPos, 1.0);
+  if (uWave > 0.5) {
+    wp.y += sin(wp.x * 0.22 + uTime * 1.9) * 0.18 + cos(wp.z * 0.19 - uTime * 1.5) * 0.16;
+  }
+  vWorld = wp.xyz;
+  vNorm = normalize(mat3(uModel) * aNorm);
+  vCol = aCol;
+  gl_Position = uVP * wp;
+}`;
+
+const FS = `
+precision mediump float;
+varying vec3 vNorm;
+varying vec3 vCol;
+varying vec3 vWorld;
+uniform vec3 uSunDir;
+uniform vec3 uSunCol;
+uniform vec3 uAmbCol;
+uniform vec3 uFogCol;
+uniform float uFogDensity;
+uniform float uEmissive;
+uniform vec3 uCamPos;
+uniform float uAlpha;
+void main() {
+  vec3 n = normalize(vNorm);
+  float diff = max(dot(n, normalize(uSunDir)), 0.0);
+  float hemi = 0.5 + 0.5 * n.y;
+  vec3 light = uAmbCol * (0.55 + 0.45 * hemi) + uSunCol * diff;
+  // Subtle warm rim specular
+  vec3 viewDir = normalize(uCamPos - vWorld);
+  vec3 halfVec = normalize(normalize(uSunDir) + viewDir);
+  float spec = pow(max(dot(n, halfVec), 0.0), 22.0) * 0.18;
+  vec3 col = vCol * light + uSunCol * spec + vCol * uEmissive;
+  float dist = length(uCamPos - vWorld);
+  float fog = 1.0 - exp(-pow(dist * uFogDensity, 1.65));
+  fog = clamp(fog, 0.0, 1.0);
+  col = mix(col, uFogCol, fog);
+  gl_FragColor = vec4(col, uAlpha);
+}`;
+
+function compileShader(type, src) {
+  const s = gl.createShader(type);
+  gl.shaderSource(s, src); gl.compileShader(s);
+  if (!gl.getShaderParameter(s, gl.COMPILE_STATUS)) throw new Error(gl.getShaderInfoLog(s));
+  return s;
+}
+const prog = gl.createProgram();
+gl.attachShader(prog, compileShader(gl.VERTEX_SHADER, VS));
+gl.attachShader(prog, compileShader(gl.FRAGMENT_SHADER, FS));
+gl.linkProgram(prog);
+gl.useProgram(prog);
+
+const loc = {
+  aPos: gl.getAttribLocation(prog, "aPos"),
+  aNorm: gl.getAttribLocation(prog, "aNorm"),
+  aCol: gl.getAttribLocation(prog, "aCol"),
+  uVP: gl.getUniformLocation(prog, "uVP"),
+  uModel: gl.getUniformLocation(prog, "uModel"),
+  uTime: gl.getUniformLocation(prog, "uTime"),
+  uWave: gl.getUniformLocation(prog, "uWave"),
+  uSunDir: gl.getUniformLocation(prog, "uSunDir"),
+  uSunCol: gl.getUniformLocation(prog, "uSunCol"),
+  uAmbCol: gl.getUniformLocation(prog, "uAmbCol"),
+  uFogCol: gl.getUniformLocation(prog, "uFogCol"),
+  uFogDensity: gl.getUniformLocation(prog, "uFogDensity"),
+  uEmissive: gl.getUniformLocation(prog, "uEmissive"),
+  uCamPos: gl.getUniformLocation(prog, "uCamPos"),
+  uAlpha: gl.getUniformLocation(prog, "uAlpha"),
+};
+
+// Matrix math helpers
+const M4 = {
+  _trsScratch: new Float32Array(16),
+  identity: () => new Float32Array([1,0,0,0, 0,1,0,0, 0,0,1,0, 0,0,0,1]),
+  perspective(fov, asp, n, f) {
+    const t = 1 / Math.tan(fov * 0.5), nf = 1 / (n - f);
+    return new Float32Array([t/asp,0,0,0, 0,t,0,0, 0,0,(f+n)*nf,-1, 0,0,2*f*n*nf,0]);
+  },
+  lookAt(e, c, u) {
+    let zx = e[0]-c[0], zy = e[1]-c[1], zz = e[2]-c[2];
+    let l = Math.hypot(zx,zy,zz)||1; zx/=l; zy/=l; zz/=l;
+    let xx = u[1]*zz - u[2]*zy, xy = u[2]*zx - u[0]*zz, xz = u[0]*zy - u[1]*zx;
+    l = Math.hypot(xx,xy,xz)||1; xx/=l; xy/=l; xz/=l;
+    const yx = zy*xz - zz*xy, yy = zz*xx - zx*xz, yz = zx*xy - zy*xx;
+    return new Float32Array([
+      xx,yx,zx,0, xy,yy,zy,0, xz,yz,zz,0,
+      -(xx*e[0]+xy*e[1]+xz*e[2]),
+      -(yx*e[0]+yy*e[1]+yz*e[2]),
+      -(zx*e[0]+zy*e[1]+zz*e[2]), 1
+    ]);
+  },
+  mul(a, b) {
+    const o = new Float32Array(16);
+    for (let i=0;i<4;i++) for (let j=0;j<4;j++)
+      o[j*4+i] = a[i]*b[j*4]+a[4+i]*b[j*4+1]+a[8+i]*b[j*4+2]+a[12+i]*b[j*4+3];
+    return o;
+  },
+  trs(x,y,z, ry, sx,sy,sz, rx=0, rz=0) {
+    const cy=Math.cos(ry), sy_=Math.sin(ry);
+    const cx=Math.cos(rx), sx_=Math.sin(rx);
+    const cz=Math.cos(rz), sz_=Math.sin(rz);
+    // R = Ry * Rx * Rz
+    const m00 = cy*cz + sy_*sx_*sz_, m01 = cx*sz_, m02 = -sy_*cz + cy*sx_*sz_;
+    const m10 = -cy*sz_ + sy_*sx_*cz, m11 = cx*cz, m12 = sy_*sz_ + cy*sx_*cz;
+    const m20 = sy_*cx, m21 = -sx_, m22 = cy*cx;
+    const o = M4._trsScratch;
+    o[0]=m00*sx; o[1]=m01*sx; o[2]=m02*sx; o[3]=0;
+    o[4]=m10*sy; o[5]=m11*sy; o[6]=m12*sy; o[7]=0;
+    o[8]=m20*sz; o[9]=m21*sz; o[10]=m22*sz; o[11]=0;
+    o[12]=x; o[13]=y; o[14]=z; o[15]=1;
+    return o;
+  }
+};
+
+// Geometry Builder
+function createMesh(verts, norms, cols) {
+  const mkBuf = (arr) => {
+    const b = gl.createBuffer();
+    gl.bindBuffer(gl.ARRAY_BUFFER, b);
+    gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(arr), gl.STATIC_DRAW);
+    return b;
+  };
+  return { pos: mkBuf(verts), norm: mkBuf(norms), col: mkBuf(cols), count: verts.length / 3 };
+}
+function pushTri(v, n, c, a, b, d, col, flatNorm) {
+  let nx, ny, nz;
+  if (flatNorm) [nx, ny, nz] = flatNorm;
+  else {
+    const ux=b[0]-a[0], uy=b[1]-a[1], uz=b[2]-a[2];
+    const vx=d[0]-a[0], vy=d[1]-a[1], vz=d[2]-a[2];
+    nx=uy*vz-uz*vy; ny=uz*vx-ux*vz; nz=ux*vy-uy*vx;
+    const l=Math.hypot(nx,ny,nz)||1; nx/=l; ny/=l; nz/=l;
+  }
+  v.push(...a, ...b, ...d);
+  n.push(nx,ny,nz, nx,ny,nz, nx,ny,nz);
+  c.push(...col, ...col, ...col);
+}
+function makeBox(w,h,d, col) {
+  const x=w/2,y=h/2,z=d/2, v=[],n=[],c=[];
+  const q = (a,b,e,f,nm) => { pushTri(v,n,c,a,b,e,col,nm); pushTri(v,n,c,a,e,f,col,nm); };
+  q([-x,-y, z],[ x,-y, z],[ x, y, z],[-x, y, z],[0,0,1]);
+  q([ x,-y,-z],[-x,-y,-z],[-x, y,-z],[ x, y,-z],[0,0,-1]);
+  q([-x, y, z],[ x, y, z],[ x, y,-z],[-x, y,-z],[0,1,0]);
+  q([-x,-y,-z],[ x,-y,-z],[ x,-y, z],[-x,-y, z],[0,-1,0]);
+  q([ x,-y, z],[ x,-y,-z],[ x, y,-z],[ x, y, z],[1,0,0]);
+  q([-x,-y,-z],[-x,-y, z],[-x, y, z],[-x, y,-z],[-1,0,0]);
+  return createMesh(v,n,c);
+}
+function makeCylinder(rt, rb, h, seg, col, topCol=null) {
+  const v=[],n=[],c=[], hy=h/2;
+  for (let i=0;i<seg;i++) {
+    const a0=i/seg*Math.PI*2, a1=(i+1)/seg*Math.PI*2;
+    const x0=Math.cos(a0), z0=Math.sin(a0), x1=Math.cos(a1), z1=Math.sin(a1);
+    const p0=[x0*rb,-hy,z0*rb], p1=[x1*rb,-hy,z1*rb], p2=[x1*rt,hy,z1*rt], p3=[x0*rt,hy,z0*rt];
+    pushTri(v,n,c,p0,p2,p1,col);
+    pushTri(v,n,c,p0,p3,p2,col);
+    pushTri(v,n,c,[0,hy,0],p3,p2,topCol||col,[0,1,0]);
+    pushTri(v,n,c,[0,-hy,0],p1,p0,col,[0,-1,0]);
+  }
+  return createMesh(v,n,c);
+}
+function makeOcta(r, h, col) {
+  const v=[],n=[],c=[], seg=6;
+  for (let i=0;i<seg;i++) {
+    const a0=i/seg*Math.PI*2, a1=(i+1)/seg*Math.PI*2;
+    const p0=[Math.cos(a0)*r,0,Math.sin(a0)*r], p1=[Math.cos(a1)*r,0,Math.sin(a1)*r];
+    pushTri(v,n,c,[0,h,0],p1,p0,col);
+    pushTri(v,n,c,[0,-h,0],p0,p1,col.map(x=>x*0.8));
+  }
+  return createMesh(v,n,c);
+}
+function makeCone(r, h, seg, col) {
+  const v=[],n=[],c=[];
+  for (let i=0;i<seg;i++) {
+    const a0=i/seg*Math.PI*2, a1=(i+1)/seg*Math.PI*2;
+    const p0=[Math.cos(a0)*r,0,Math.sin(a0)*r], p1=[Math.cos(a1)*r,0,Math.sin(a1)*r];
+    pushTri(v,n,c,[0,h,0],p1,p0,col);
+    pushTri(v,n,c,[0,0,0],p0,p1,col.map(x=>x*0.7),[0,-1,0]);
+  }
+  return createMesh(v,n,c);
+}
+function makePlane(size, seg, colFn, hFn) {
+  const v=[],n=[],c=[], half=size/2, step=size/seg;
+  for (let ix=0;ix<seg;ix++) for (let iz=0;iz<seg;iz++) {
+    const x0=-half+ix*step, z0=-half+iz*step, x1=x0+step, z1=z0+step;
+    const y00=hFn(x0,z0), y10=hFn(x1,z0), y11=hFn(x1,z1), y01=hFn(x0,z1);
+    const xm=(x0+x1)/2, zm=(z0+z1)/2, ym=(y00+y10+y11+y01)/4;
+    const col = colFn(xm, zm, ym);
+    pushTri(v,n,c,[x0,y00,z0],[x0,y01,z1],[x1,y11,z1],col);
+    pushTri(v,n,c,[x0,y00,z0],[x1,y11,z1],[x1,y10,z0],col);
+  }
+  return createMesh(v,n,c);
+}
+
+/* =========================================================
+   3. ISLAND TERRAIN & WORLD LAYOUT (Muse v1 spec)
+   ========================================================= */
+function islandHeight(x, z) {
+  const d = Math.hypot(x, z);
+  // Base island dome
+  let h = 2.6 * Math.exp(-(d * d) / (30 * 30)) - 0.85;
+  // Subtle natural ripples
+  h += Math.sin(x * 0.14) * Math.cos(z * 0.14) * 0.42;
+  // Elevated north terrace for Lighthouse (0, -24)
+  const dl = Math.hypot(x, z + 24);
+  h += 4.2 * Math.exp(-(dl * dl) / (9.5 * 9.5));
+  // Gentle flat beach south (0, 22)
+  const db = Math.hypot(x, z - 22);
+  h = h * (1 - 0.65 * Math.exp(-(db * db) / 60)) + 0.55 * 0.65 * Math.exp(-(db * db) / 60);
+  // Flatten Pillar Forest plaza (-17, 1)
+  const df = Math.hypot(x + 17, z - 1);
+  if (df < 11) {
+    const t = Math.max(0, 1 - df / 11);
+    h = h * (1 - t * 0.82) + 1.85 * (t * 0.82);
+  }
+  // Flatten Temple courtyard (17, -2)
+  const dt = Math.hypot(x - 17, z + 2);
+  if (dt < 12) {
+    const t = Math.max(0, 1 - dt / 12);
+    h = h * (1 - t * 0.85) + 1.75 * (t * 0.85);
+  }
+  return h;
+}
+function terrainColor(x, z, y) {
+  if (y < -0.15) return [0.76, 0.66, 0.48];
+  if (y < 0.72) return [0.87, 0.76, 0.52]; // Warm sand
+  const dt = Math.hypot(x - 17, z + 2);
+  if (dt < 9.5) return [0.46, 0.50, 0.56]; // Temple stone floor
+  const df = Math.hypot(x + 17, z - 1);
+  if (df < 8.5) return [0.22, 0.36, 0.25]; // Forest moss
+  const dl = Math.hypot(x, z + 24);
+  if (dl < 7.2) return [0.42, 0.46, 0.52]; // Lighthouse plateau stone
+  // Golden sandy path cross
+  const pathZ = Math.abs(x) < 2.2 && z > -20 && z < 23;
+  const pathX = Math.abs(z) < 2.2 && Math.abs(x) < 17;
+  if (pathZ || pathX) return [0.74, 0.65, 0.47];
+  if (y > 4.2) return [0.36, 0.41, 0.47]; // Rock
+  const shade = 0.92 + Math.sin(x * 0.5 + z * 0.3) * 0.06;
+  return [0.20 * shade, 0.45 * shade, 0.24 * shade]; // Deep lush green
+}
+
+const terrainMesh = makePlane(76, 62, terrainColor, islandHeight);
+const oceanMesh = makePlane(240, 44, () => [0.09, 0.34, 0.52], () => -0.22);
+
+// Shared reusable meshes
+const M = {
+  boxStone: makeBox(1,1,1,[0.45,0.50,0.58]),
+  boxDark: makeBox(1,1,1,[0.28,0.32,0.40]),
+  boxWood: makeBox(1,1,1,[0.45,0.28,0.14]),
+  boxGold: makeBox(1,1,1,[0.98,0.82,0.32]),
+  boxWhite: makeBox(1,1,1,[0.90,0.92,0.95]),
+  boxRed: makeBox(1,1,1,[0.74,0.22,0.20]),
+  cylTrunk: makeCylinder(0.22,0.34,2.8,7,[0.38,0.23,0.12]),
+  coneLeaf1: makeCone(1.85,3.2,7,[0.14,0.38,0.22]),
+  coneLeaf2: makeCone(1.35,2.7,7,[0.18,0.46,0.26]),
+  pillar: makeCylinder(0.55,0.65,5.0,8,[0.48,0.53,0.61],[0.56,0.60,0.67]),
+  rock: makeOcta(1.2,0.95,[0.40,0.44,0.50]),
+  crystalSun: makeOcta(0.65,1.2,[1.0,0.78,0.22]),
+  crystalWave: makeOcta(0.65,1.2,[0.20,0.82,0.98]),
+  crystalStar: makeOcta(0.65,1.2,[0.74,0.45,1.0]),
+  shard: makeOcta(0.55,1.05,[1.0,0.90,0.42]),
+  wisp: makeOcta(0.42,0.45,[0.45,0.95,0.88]),
+  lighthouseBase: makeCylinder(2.1,2.6,5.5,12,[0.88,0.88,0.90]),
+  lighthouseRed: makeCylinder(1.75,2.05,4.2,12,[0.74,0.20,0.18]),
+  lighthouseTop: makeCylinder(1.45,1.65,3.2,12,[0.88,0.88,0.90]),
+  lighthouseRoof: makeCone(1.9,2.2,12,[0.18,0.24,0.34]),
+  beam: makeCylinder(0.28,0.28,1,8,[1.0,0.92,0.48]),
+  bigBeam: makeCone(3.6,34,10,[1.0,0.92,0.48]),
+  fire: makeCone(0.48,1.15,7,[1.0,0.52,0.12]),
+  playerBody: makeBox(0.7,0.95,0.42,[0.18,0.42,0.72]),
+  playerCloak: makeCone(0.58,0.95,6,[0.82,0.32,0.22]),
+  playerHead: makeOcta(0.32,0.34,[0.96,0.82,0.68]),
+  playerLantern: makeOcta(0.18,0.22,[1.0,0.88,0.36]),
+  playerShadow: makeCylinder(0.68,0.68,0.03,14,[0.04,0.06,0.08]),
+  mirrorFrame: makeBox(2.2,2.2,0.22,[0.38,0.43,0.52]),
+  mirrorGlass: makeBox(1.85,1.85,0.26,[0.70,0.93,1.0]),
+  gate: makeBox(4.4,4.2,0.7,[0.36,0.40,0.48]),
+  particle: makeOcta(0.14,0.16,[1.0,0.88,0.42]),
+};
+
+/* =========================================================
+   4. SCENE PROPS & COLLIDERS
+   ========================================================= */
+const trees = [];
+const rocks = [];
+const pillars = [];
+const colliders = [];
+const particles = [];
+
+function seedRng(s) { return () => { s = (s * 16807) % 2147483647; return (s - 1) / 2147483646; }; }
+const rng = seedRng(4207);
+
+for (let i = 0; i < 42; i++) {
+  const ang = rng() * Math.PI * 2;
+  const rad = 11 + rng() * 20;
+  const x = Math.cos(ang) * rad, z = Math.sin(ang) * rad;
+  const y = islandHeight(x, z);
+  if (y < 0.95) continue;
+  if (Math.hypot(x, z - 22) < 6) continue;
+  if (Math.hypot(x + 17, z - 1) < 8.8) continue;
+  if (Math.hypot(x - 17, z + 2) < 10.5) continue;
+  if (Math.hypot(x, z + 24) < 7.5) continue;
+  if (Math.abs(x) < 2.8 && z > -20 && z < 23) continue;
+  if (Math.abs(z) < 2.8 && Math.abs(x) < 18) continue;
+  const s = 0.8 + rng() * 0.55;
+  trees.push({ x, y, z, s, ry: rng() * Math.PI * 2 });
+  colliders.push({ x, z, r: 0.65 * s });
+}
+
+for (let i = 0; i < 24; i++) {
+  const ang = rng() * Math.PI * 2;
+  const rad = 13 + rng() * 19;
+  const x = Math.cos(ang) * rad, z = Math.sin(ang) * rad;
+  const y = islandHeight(x, z);
+  if (y < 0.25) continue;
+  if (Math.hypot(x + 17, z - 1) < 7) continue;
+  if (Math.hypot(x - 17, z + 2) < 8) continue;
+  const s = 0.65 + rng() * 0.95;
+  rocks.push({ x, y: y - 0.1, z, s, ry: rng() * Math.PI * 2 });
+  colliders.push({ x, z, r: 0.9 * s });
+}
+
+// Pillar Forest ring (center -17, 1)
+for (let i = 0; i < 8; i++) {
+  const a = (i / 8) * Math.PI * 2 + 0.25;
+  const px = -17 + Math.cos(a) * 8.2, pz = 1 + Math.sin(a) * 8.2;
+  const py = islandHeight(px, pz);
+  const h = i % 2 === 0 ? 1.0 : 0.68;
+  pillars.push({ x: px, y: py, z: pz, h });
+  colliders.push({ x: px, z: pz, r: 0.72 });
+}
+
+// Temple pillars & walls (center 17, -2)
+const templeX = 17, templeZ = -2;
+const templeY = islandHeight(templeX, templeZ);
+[[-5.2,-4.5],[5.2,-4.5],[-5.2,4.5],[5.2,4.5]].forEach(([dx,dz]) => {
+  pillars.push({ x: templeX + dx, y: templeY, z: templeZ + dz, h: 1.25 });
+  colliders.push({ x: templeX + dx, z: templeZ + dz, r: 0.75 });
+});
+// Lighthouse collider
+const lhX = 0, lhZ = -24, lhY = islandHeight(lhX, lhZ);
+colliders.push({ x: lhX, z: lhZ, r: 2.75 });
+
+// Campfire position (south beach)
+const campX = 2.6, campZ = 18.5, campY = islandHeight(campX, campZ);
+
+/* =========================================================
+   5. GAME STATE (Player, Puzzles, Shards, Spirits)
+   ========================================================= */
+let started = false;
+let won = false;
+let elapsed = 0;
+let toastTimer = 0;
+let pulseTime = 0;
+let pulseCooldown = 0;
+let lanternDim = 0;
+let isHidden = false;
+let pulseOrigin = [0,0,0];
+let footTimer = 0;
+
+const player = {
+  x: 0, y: islandHeight(0, 22), z: 22,
+  vy: 0, yaw: Math.PI, grounded: true, walkPhase: 0,
+};
+const cam = { yaw: 0, pitch: 0.34, dist: 7.8 };
+
+// 3 Shards
+const shards = [
+  { id: 0, name: "شظية الشاطئ", x: -2.2, z: 16.0, unlocked: true, collected: false },
+  { id: 1, name: "شظية غابة الأعمدة", x: -17, z: 1, unlocked: false, collected: false },
+  { id: 2, name: "شظية معبد الأطلال", x: templeX, z: templeZ - 4.8, unlocked: false, collected: false },
+];
+
+// Puzzle 1: Crystal order (Sun -> Wave -> Star)
+const crystals = [
+  { id: 0, key: "sun", label: "بلورة الشمس", x: -21.2, z: 4.5, active: false, mesh: M.crystalSun },
+  { id: 1, key: "wave", label: "بلورة الموجة", x: -17.0, z: -4.2, active: false, mesh: M.crystalWave },
+  { id: 2, key: "star", label: "بلورة النجمة", x: -12.8, z: 4.5, active: false, mesh: M.crystalStar },
+];
+let crystalStep = 0;
+let crystalSolved = false;
+
+// Puzzle 2: 2 Rotating Mirrors (45° steps with E)
+// Emitter sits at (12.2, templeZ + 2.8) shining +X (east) towards Mirror 1 at (17.0, templeZ + 2.8)
+// Mirror 1 reflects +X -> -Z when angle = 45° or 225° (diagonal normal)
+// Actually simpler deterministic target angles (multiples of 45°) that look accurate visually:
+const emitterPos = { x: 11.8, z: templeZ + 2.8 };
+const receiverPos = { x: templeX, z: templeZ - 1.6 };
+const mirrors = [
+  // Rotate from 0° -> needs 1 (45°) or 3 (135°)
+  { id: 0, label: "المرآة الأولى", x: templeX - 0.0, z: templeZ + 2.8, step: 0, targetStep: 2 },
+  // Mirror 2 at (templeX + 4.0, templeZ + 2.8) reflects beam from Mirror 1 up to receiver? Let's make beam go:
+  // Emitter (11.8, 0.8) -> M1 (17, 0.8) -> M2 (21.5, -1.6) -> Gate Receiver (17, -1.6)! Wait let's make both 45° clean orthogonal!
+];
+// Clean orthogonal L-Z beam path:
+// Emitter at (12.2, 2.2) -> Mirror 1 at (12.2, -1.0) [step=2 -> bends east] -> Mirror 2 at (21.6, -1.0) [step=6 -> bends north/west to receiver at (17, -3.5)?]
+// Better: Emitter at (12.5, 2.0) -> east -> Mirror 1 at (17.0, 2.0) -> south/north? Let's place receiver directly north behind gate!
+const templeBeam = {
+  emitter: { x: 12.2, z: templeZ + 3.2 },
+  m1: { x: 16.5, z: templeZ + 3.2, step: 0, goalSteps: [1, 5] }, // 45° bounces east -> north? We check step % 4 === 1
+  m2: { x: 16.5, z: templeZ - 0.4, step: 3, goalSteps: [0, 4] }, // focuses straight north into gate receiver at (16.5, -5.2)
+  // Actually let's put them visibly side-by-side:
+  // Emitter (11.5, 1.5) --east--> M1 (17.0, 1.5) --north--> Gate? No, let's route through M2!
+  // Emitter (12.0, 2.8) --east--> M1 (21.2, 2.8) --north--> M2 (21.2, -1.8) --west--> Receiver (17.0, -1.8)!
+};
+const mirrorObjs = [
+  { id: 0, label: "المرآة الأولى", x: 21.2, z: templeZ + 3.0, step: 0, targetMod: 3 }, // turns 45° increments, goal at 3 (or 7)
+  { id: 1, label: "المرآة الثانية", x: 21.2, z: templeZ - 1.6, step: 1, targetMod: 2 }, // turns 45° increments, goal at 2 (or 6)
+];
+const beamEmitter = { x: 12.2, z: templeZ + 3.0 };
+const beamReceiver = { x: templeX, z: templeZ - 1.6 };
+let gateOpen = false;
+let gateSlide = 0;
+let lighthouseLit = false;
+
+// Peaceful forest wisps (Instinct spec: patrolling, non-lethal, calm with lantern pulse)
+const wisps = [
+  { cx: -17, cz: 1, r: 5.2, spd: 0.7, ph: 0, calm: 0, x: -17, y: 3, z: 1 },
+  { cx: -17, cz: 1, r: 3.1, spd: -0.9, ph: 2.1, calm: 0, x: -17, y: 3, z: 1 },
+  { cx: -17, cz: 1, r: 6.4, spd: 0.52, ph: 4.0, calm: 0, x: -17, y: 3, z: 1 },
+];
+
+// Ambient floating dust/fireflies
+const fireflies = [];
+for (let i = 0; i < 36; i++) {
+  const a = rng() * Math.PI * 2, r = 4 + rng() * 26;
+  fireflies.push({
+    x: Math.cos(a) * r, z: Math.sin(a) * r,
+    y: 1.5 + rng() * 4.5, ph: rng() * 6.28, spd: 0.4 + rng() * 0.6
+  });
+}
+
+function spawnBurst(x, y, z, count = 18) {
+  for (let i = 0; i < count; i++) {
+    const a = Math.random() * Math.PI * 2;
+    const sp = 1.5 + Math.random() * 4.2;
+    particles.push({
+      x, y, z,
+      vx: Math.cos(a) * sp, vy: 2 + Math.random() * 4.5, vz: Math.sin(a) * sp,
+      life: 1.1 + Math.random() * 0.7, max: 1.8
+    });
+  }
+}
+
+/* =========================================================
+   6. UI HELPERS
+   ========================================================= */
+const elObjText = document.getElementById("obj-text");
+const elObjSub = document.getElementById("obj-sub");
+const elShards = document.getElementById("shard-count");
+const elTimer = document.getElementById("timer-val");
+const elPrompt = document.getElementById("prompt");
+const elPromptText = document.getElementById("prompt-text");
+const elToast = document.getElementById("toast");
+const elMinimap = document.getElementById("minimap");
+const mmCtx = elMinimap.getContext("2d");
+
+function showToast(msg) {
+  elToast.textContent = msg;
+  elToast.classList.add("show");
+  toastTimer = 3.2;
+}
+function fmtTime(sec) {
+  const m = Math.floor(sec / 60), s = Math.floor(sec % 60);
+  return `${String(m).padStart(2,"0")}:${String(s).padStart(2,"0")}`;
+}
+function collectedCount() { return shards.filter(s => s.collected).length; }
+
+function updateObjectiveUI() {
+  const n = collectedCount();
+  elShards.textContent = `${n}/3`;
+  if (won) {
+    elObjText.textContent = "تم إشعال المنارة! 🎉";
+    elObjSub.textContent = "أشرق النور فوق الجزيرة كلها";
+  } else if (n === 3) {
+    elObjText.textContent = "اصعد إلى المنارة العليا شمالًا وأشعلها!";
+    elObjSub.textContent = "اقترب من باب المنارة واضغط E";
+  } else if (!shards[0].collected) {
+    elObjText.textContent = "التقط شظية الشاطئ قرب المخيم";
+    elObjSub.textContent = "اقترب من النور الذهبي أمامك";
+  } else if (!crystalSolved) {
+    elObjText.textContent = "غابة الأعمدة (غربًا): فعّل البلورات بالترتيب";
+    elObjSub.textContent = "ابحث عن حجر الترتيب في الغابة، فهو يحمل السر";
+  } else if (!shards[1].collected) {
+    elObjText.textContent = "التقط شظية غابة الأعمدة!";
+    elObjSub.textContent = "ظهرت الشظية في منتصف دائرة الأعمدة";
+  } else if (!gateOpen) {
+    elObjText.textContent = "معبد الأطلال (شرقًا): وجّه المرآتين لفتح الباب";
+    elObjSub.textContent = "اضغط E قرب كل مرآة لتدويرها 45°";
+  } else {
+    elObjText.textContent = "التقط شظية المعبد من خلف البوابة!";
+    elObjSub.textContent = "انفتحت بوابة معبد الأطلال";
+  }
+}
+
+function resetGame() {
+  won = false; elapsed = 0;
+  player.x = 0; player.z = 22; player.y = islandHeight(0, 22); player.vy = 0; player.yaw = Math.PI;
+  cam.yaw = 0; cam.pitch = 0.34;
+  shards[0].unlocked = true; shards[0].collected = false;
+  shards[1].unlocked = false; shards[1].collected = false;
+  shards[2].unlocked = false; shards[2].collected = false;
+  crystals.forEach(c => c.active = false);
+  crystalStep = 0; crystalSolved = false;
+  mirrorObjs[0].step = 0; mirrorObjs[1].step = 1;
+  gateOpen = false; gateSlide = 0; lighthouseLit = false;
+  particles.length = 0;
+  document.getElementById("win-overlay").classList.add("hidden");
+  updateObjectiveUI();
+  showToast("بدأت الرحلة! التقط شظية الشاطئ الذهبية أمامك.");
+}
+
+/* =========================================================
+   7. INPUT (Keyboard, Mouse Drag Camera, Mobile Joystick)
+   ========================================================= */
+const keys = {};
+let activePromptAction = null;
+
+window.addEventListener("keydown", (e) => {
+  keys[e.code] = true;
+  if (!started || won) return;
+  if (e.code === "KeyE" && activePromptAction) activePromptAction();
+  if (e.code === "KeyF") triggerPulse();
+  if (e.code === "Space" && player.grounded) { player.vy = 8.4; player.grounded = false; sfx.footstep(false); }
+});
+window.addEventListener("keyup", (e) => { keys[e.code] = false; });
+
+let dragging = false, lastMX = 0, lastMY = 0;
+canvas.addEventListener("pointerdown", (e) => { dragging = true; lastMX = e.clientX; lastMY = e.clientY; });
+window.addEventListener("pointerup", () => { dragging = false; });
+window.addEventListener("pointermove", (e) => {
+  if (!dragging) return;
+  const dx = e.clientX - lastMX, dy = e.clientY - lastMY;
+  lastMX = e.clientX; lastMY = e.clientY;
+  cam.yaw -= dx * 0.0065;
+  cam.pitch = Math.max(0.14, Math.min(0.95, cam.pitch + dy * 0.005));
+});
+canvas.addEventListener("wheel", (e) => {
+  cam.dist = Math.max(5.5, Math.min(18, cam.dist + e.deltaY * 0.008));
+}, { passive: true });
+
+// Touch joystick
+let joyX = 0, joyY = 0;
+const joyZone = document.getElementById("joy-zone");
+const joyKnob = document.getElementById("joy-knob");
+let joyId = null;
+function updateJoy(cx, cy) {
+  const r = joyZone.getBoundingClientRect();
+  const ox = cx - (r.left + r.width / 2), oy = cy - (r.top + r.height / 2);
+  const maxR = r.width * 0.36;
+  const len = Math.hypot(ox, oy);
+  const cl = Math.min(len, maxR);
+  const nx = len > 0 ? ox / len : 0, ny = len > 0 ? oy / len : 0;
+  joyX = (nx * cl) / maxR;
+  joyY = (ny * cl) / maxR;
+  joyKnob.style.transform = `translate(calc(-50% + ${nx*cl}px), calc(-50% + ${ny*cl}px))`;
+}
+joyZone.addEventListener("pointerdown", (e) => { joyId = e.pointerId; joyZone.setPointerCapture(e.pointerId); updateJoy(e.clientX, e.clientY); });
+joyZone.addEventListener("pointermove", (e) => { if (e.pointerId === joyId) updateJoy(e.clientX, e.clientY); });
+const endJoy = () => { joyId = null; joyX = 0; joyY = 0; joyKnob.style.transform = "translate(-50%,-50%)"; };
+joyZone.addEventListener("pointerup", endJoy);
+joyZone.addEventListener("pointercancel", endJoy);
+document.getElementById("t-jump").addEventListener("pointerdown", () => { if (started && !won && player.grounded) { player.vy = 8.4; player.grounded = false; } });
+document.getElementById("t-pulse").addEventListener("pointerdown", () => { if (started && !won) triggerPulse(); });
+document.getElementById("t-act").addEventListener("pointerdown", () => { if (started && !won && activePromptAction) activePromptAction(); });
+
+document.getElementById("btn-start").addEventListener("click", () => {
+  sfx.init();
+  started = true;
+  document.getElementById("start-overlay").classList.add("hidden");
+  updateObjectiveUI();
+  showToast("مرحبًا يا حارس المنارة! التقط شظية الشاطئ أمامك.");
+});
+document.getElementById("btn-replay").addEventListener("click", () => { sfx.init(); resetGame(); });
+document.getElementById("btn-reset").addEventListener("click", () => { sfx.init(); resetGame(); });
+document.getElementById("btn-mute").addEventListener("click", (e) => {
+  sfx.init();
+  sfx.setMuted(!sfx.muted);
+  e.currentTarget.textContent = sfx.muted ? "🔇" : "🔊";
+});
+
+function triggerPulse() {
+  if (pulseCooldown > 0) {
+    showToast(`الفانوس يشحن... انتظر ${pulseCooldown.toFixed(1)} ثانية`);
+    return;
+  }
+  pulseCooldown = 2.5;
+  pulseTime = 1.0;
+  lanternDim = 0;
+  pulseOrigin = [player.x, player.y + 1.0, player.z];
+  sfx.pulse();
+  spawnBurst(player.x, player.y + 1.2, player.z, 12);
+  let calmed = 0;
+  wisps.forEach(w => {
+    if (Math.hypot(w.x - player.x, w.z - player.z) < 9.5) {
+      w.calm = 5.0; calmed++;
+    }
+  });
+  if (calmed) showToast("نبضة المصباح هدّأت أرواح الغابة وأعادت النور ✨");
+}
+
+document.addEventListener("visibilitychange", () => {
+  isHidden = document.hidden;
+  if (sfx.ctx) {
+    if (isHidden && sfx.ctx.state === "running") sfx.ctx.suspend();
+    else if (!isHidden && started && sfx.ctx.state === "suspended") sfx.ctx.resume();
+  }
+  if (!isHidden) lastTime = performance.now();
+});
+
+/* =========================================================
+   8. DRAW HELPER
+   ========================================================= */
+let curVP = M4.identity();
+let _lastMesh = null;
+function draw(mesh, x, y, z, ry=0, sx=1, sy=1, sz=1, rx=0, rz=0, emissive=0, wave=0, alpha=1) {
+  gl.uniformMatrix4fv(loc.uModel, false, M4.trs(x,y,z, ry, sx,sy,sz, rx, rz));
+  gl.uniform1f(loc.uEmissive, emissive);
+  gl.uniform1f(loc.uWave, wave);
+  gl.uniform1f(loc.uAlpha, alpha);
+
+  if (mesh !== _lastMesh) {
+    _lastMesh = mesh;
+    gl.bindBuffer(gl.ARRAY_BUFFER, mesh.pos);
+    gl.enableVertexAttribArray(loc.aPos);
+    gl.vertexAttribPointer(loc.aPos, 3, gl.FLOAT, false, 0, 0);
+
+    gl.bindBuffer(gl.ARRAY_BUFFER, mesh.norm);
+    gl.enableVertexAttribArray(loc.aNorm);
+    gl.vertexAttribPointer(loc.aNorm, 3, gl.FLOAT, false, 0, 0);
+
+    gl.bindBuffer(gl.ARRAY_BUFFER, mesh.col);
+    gl.enableVertexAttribArray(loc.aCol);
+    gl.vertexAttribPointer(loc.aCol, 3, gl.FLOAT, false, 0, 0);
+  }
+
+  gl.drawArrays(gl.TRIANGLES, 0, mesh.count);
+}
+
+function drawBeamSegment(x1, y1, z1, x2, y2, z2, emissive = 1.6, alpha = 0.88) {
+  const dx = x2 - x1, dy = y2 - y1, dz = z2 - z1;
+  const len = Math.hypot(dx, dy, dz);
+  if (len < 0.05) return;
+  const mx = (x1 + x2) / 2, my = (y1 + y2) / 2, mz = (z1 + z2) / 2;
+  const yaw = Math.atan2(dx, dz);
+  // Rotate cylinder (default along Y) onto XZ plane along yaw
+  draw(M.beam, mx, my, mz, yaw, 0.55, len, 0.55, Math.PI / 2, 0, emissive, 0, alpha);
+}
+
+/* =========================================================
+   9. INTERACTION & PUZZLE LOGIC
+   ========================================================= */
+function updateLogic(dt, t) {
+  if (!started) {
+    // Gentle showcase orbit on start screen
+    cam.yaw += dt * 0.14;
+    return;
+  }
+  if (!won) elapsed += dt;
+  elTimer.textContent = fmtTime(elapsed);
+
+  if (toastTimer > 0) {
+    toastTimer -= dt;
+    if (toastTimer <= 0) elToast.classList.remove("show");
+  }
+  if (pulseTime > 0) pulseTime = Math.max(0, pulseTime - dt * 1.4);
+  if (pulseCooldown > 0) pulseCooldown = Math.max(0, pulseCooldown - dt);
+  if (lanternDim > 0) lanternDim = Math.max(0, lanternDim - dt * 0.22);
+
+  // Camera keyboard fallback
+  if (keys["KeyQ"]) cam.yaw += 1.6 * dt;
+
+  // Movement relative to camera
+  let ix = joyX, iy = joyY;
+  if (keys["KeyW"] || keys["ArrowUp"]) iy -= 1;
+  if (keys["KeyS"] || keys["ArrowDown"]) iy += 1;
+  if (keys["KeyD"] || keys["ArrowRight"]) ix += 1;
+  if (keys["KeyA"] || keys["ArrowLeft"]) ix -= 1;
+  const mag = Math.hypot(ix, iy);
+  if (mag > 1) { ix /= mag; iy /= mag; }
+
+  const speed = (keys["ShiftLeft"] || keys["ShiftRight"]) ? 11.2 : 7.2;
+  const sy = Math.sin(cam.yaw), cy = Math.cos(cam.yaw);
+  const mx = ix * cy + iy * sy;
+  const mz = -ix * sy + iy * cy;
+
+  if (!won && mag > 0.05) {
+    player.x += mx * speed * dt;
+    player.z += mz * speed * dt;
+    player.yaw = Math.atan2(mx, mz);
+    player.walkPhase += dt * (speed > 8 ? 13 : 9.5);
+    footTimer -= dt;
+    if (player.grounded && footTimer <= 0) {
+      const onStone = Math.hypot(player.x - templeX, player.z - templeZ) < 9 || Math.hypot(player.x - lhX, player.z - lhZ) < 7;
+      sfx.footstep(onStone);
+      footTimer = speed > 8 ? 0.27 : 0.38;
+    }
+  }
+
+  // Keep player on island & out of colliders
+  const distC = Math.hypot(player.x, player.z);
+  if (distC > 30.5) {
+    const k = 30.5 / distC;
+    player.x *= k; player.z *= k;
+  }
+  for (const col of colliders) {
+    const dx = player.x - col.x, dz = player.z - col.z;
+    const d = Math.hypot(dx, dz), minD = col.r + 0.55;
+    if (d < minD && d > 0.001) {
+      const push = minD - d;
+      player.x += (dx / d) * push;
+      player.z += (dz / d) * push;
+    }
+  }
+  // Closed temple gate blocks player from Shard #3 until open
+  if (!gateOpen && Math.abs(player.x - templeX) < 2.6 && player.z < templeZ - 2.3 && player.z > templeZ - 4.2) {
+    player.z = templeZ - 2.25;
+  }
+
+  // Gravity & terrain height
+  const ground = Math.max(-0.1, islandHeight(player.x, player.z));
+  player.vy -= 21 * dt;
+  player.y += player.vy * dt;
+  if (player.y <= ground) {
+    player.y = ground; player.vy = 0; player.grounded = true;
+  }
+
+  // Peaceful forest wisps patrol & gentle nudge
+  for (const w of wisps) {
+    if (w.calm > 0) w.calm -= dt;
+    const a = t * w.spd + w.ph;
+    w.x = w.cx + Math.cos(a) * w.r;
+    w.z = w.cz + Math.sin(a) * w.r;
+    w.y = islandHeight(w.x, w.z) + 1.85 + Math.sin(t * 2.5 + w.ph) * 0.35;
+    if (!won && w.calm <= 0) {
+      const dx = player.x - w.x, dz = player.z - w.z, d = Math.hypot(dx, dz);
+      if (d < 2.2 && d > 0.01) {
+        player.x += (dx / d) * 6.2 * dt;
+        player.z += (dz / d) * 6.2 * dt;
+        if (lanternDim < 0.85) showToast("روح الغابة عتّمت فانوسك! اضغط F لتهدئتها");
+        lanternDim = Math.min(1, lanternDim + dt * 1.4);
+        if (Math.random() < 0.06) sfx.wispChime();
+      }
+    }
+  }
+
+  // Auto-collect unlocked shards
+  for (const sh of shards) {
+    if (sh.unlocked && !sh.collected) {
+      if (Math.hypot(player.x - sh.x, player.z - sh.z) < 2.15) {
+        sh.collected = true;
+        sfx.shardCollect();
+        spawnBurst(sh.x, islandHeight(sh.x, sh.z) + 1.8, sh.z, 26);
+        updateObjectiveUI();
+        const cnt = collectedCount();
+        showToast(cnt === 3 ? "جمعت كل الشظايا 3/3! اصعد لإشعال المنارة!" : `أحسنت! جمعت ${sh.name} (${cnt}/3)`);
+      }
+    }
+  }
+
+  // Gate opening animation
+  if (gateOpen && gateSlide < 1) gateSlide = Math.min(1, gateSlide + dt * 0.85);
+
+  // Check proximity interact prompt
+  activePromptAction = null;
+  let promptLabel = null;
+
+  // Clue Stone at Pillar Forest entrance (-10.8, 3.2)
+  const clueX = -10.8, clueZ = 3.2;
+  if (Math.hypot(player.x - clueX, player.z - clueZ) < 2.9) {
+    promptLabel = "قراءة حجر الترتيب";
+    activePromptAction = () => {
+      sfx.crystal(0);
+      showToast("حجر قديم… رموزه تلمع: شمس ☀️، ثم موجة 🌊، ثم نجمة ⭐");
+    };
+  }
+
+  if (!crystalSolved && !promptLabel) {
+    for (const cr of crystals) {
+      if (!cr.active && Math.hypot(player.x - cr.x, player.z - cr.z) < 3.0) {
+        promptLabel = `تفعيل ${cr.label}`;
+        activePromptAction = () => {
+          if (cr.id === crystalStep) {
+            cr.active = true;
+            crystalStep++;
+            sfx.crystal(cr.id);
+            spawnBurst(cr.x, islandHeight(cr.x, cr.z) + 1.9, cr.z, 14);
+            if (crystalStep === 3) {
+              crystalSolved = true;
+              shards[1].unlocked = true;
+              sfx.gateOpen();
+              spawnBurst(-17, islandHeight(-17, 1) + 2.2, 1, 24);
+              updateObjectiveUI();
+              showToast("رائع! تفتّح لغز الغابة وظهرت شظية النور ✨");
+            } else {
+              showToast(`أضاءت البلورة… (${crystalStep}/3) تابع كما يقول الحجر`);
+            }
+          } else {
+            // Soft reset with no penalty
+            crystals.forEach(c => c.active = false);
+            crystalStep = 0;
+            sfx.wrongReset();
+            showToast("انطفأ الترتيب… ابدأ من الشمس ☀️");
+          }
+        };
+        break;
+      }
+    }
+  }
+
+  if (!gateOpen && !promptLabel) {
+    for (const mr of mirrorObjs) {
+      if (Math.hypot(player.x - mr.x, player.z - mr.z) < 3.1) {
+        promptLabel = `تدوير ${mr.label} (45°)`;
+        activePromptAction = () => {
+          mr.step = (mr.step + 1) % 8;
+          sfx.mirrorRotate();
+          if (isMirror1Aligned() && isMirror2Aligned()) {
+            gateOpen = true;
+            shards[2].unlocked = true;
+            sfx.gateOpen();
+            spawnBurst(templeX, templeY + 2.4, templeZ - 3.2, 26);
+            updateObjectiveUI();
+            showToast("وصل شعاع النور للرمز! انفتحت بوابة معبد الأطلال 🚪");
+          } else if (mr.id === 0 && isMirror1Aligned()) {
+            showToast("أحسنت! الشعاع أصاب المرآة الثانية الآن — وجّهها نحو المعبد.");
+          }
+        };
+        break;
+      }
+    }
+  }
+
+  if (!won && Math.hypot(player.x - lhX, player.z - lhZ) < 5.0) {
+    if (collectedCount() === 3) {
+      promptLabel = "إشعال المنارة العليا 🔥";
+      activePromptAction = () => {
+        won = true;
+        lighthouseLit = true;
+        sfx.lighthouseIgnite();
+        spawnBurst(lhX, lhY + 13.5, lhZ, 44);
+        updateObjectiveUI();
+        document.getElementById("win-time").textContent = fmtTime(elapsed);
+        setTimeout(() => { document.getElementById("win-overlay").classList.remove("hidden"); }, 1400);
+      };
+    } else if (!promptLabel) {
+      promptLabel = `المنارة تحتاج الشظايا الثلاث أولًا (${collectedCount()}/3)`;
+      activePromptAction = () => showToast("المنارة تحتاج الشظايا الثلاث أولًا ✨");
+    }
+  }
+
+  if (promptLabel) {
+    elPromptText.textContent = promptLabel;
+    elPrompt.style.display = "block";
+  } else {
+    elPrompt.style.display = "none";
+  }
+
+  // Particles
+  for (let i = particles.length - 1; i >= 0; i--) {
+    const p = particles[i];
+    p.x += p.vx * dt; p.y += p.vy * dt; p.z += p.vz * dt;
+    p.vy -= 5.2 * dt; p.life -= dt;
+    if (p.life <= 0) particles.splice(i, 1);
+  }
+}
+
+function isMirror1Aligned() { return mirrorObjs[0].step % 4 === 3; }
+function isMirror2Aligned() { return mirrorObjs[1].step % 4 === 2; }
+
+/* =========================================================
+   9b. LIGHTWEIGHT glTF 2.0 (.GLB) LOADER (For Instinct & Muse assets)
+   Supports: POSITION, NORMAL, u16/u32 indices, baseColorFactor,
+   emissiveFactor, alphaMode BLEND (separate transparent pass), named nodes.
+   ========================================================= */
+function parseGLB(arrayBuffer) {
+  const dv = new DataView(arrayBuffer);
+  if (dv.getUint32(0, true) !== 0x46546C67) throw new Error("Not a valid GLB file");
+  const jsonLen = dv.getUint32(12, true);
+  const jsonStr = new TextDecoder().decode(new Uint8Array(arrayBuffer, 20, jsonLen));
+  const gltf = JSON.parse(jsonStr);
+  const binOff = 20 + jsonLen + 8;
+  const binDV = new DataView(arrayBuffer, binOff);
+  const matArr = gltf.materials || [];
+
+  function readAccessor(idx) {
+    const acc = gltf.accessors[idx];
+    const bv = gltf.bufferViews[acc.bufferView];
+    const baseOff = (bv.byteOffset || 0) + (acc.byteOffset || 0);
+    const nComp = { SCALAR: 1, VEC2: 2, VEC3: 3, VEC4: 4 }[acc.type] || 3;
+    const stride = bv.byteStride || (nComp * (acc.componentType === 5123 ? 2 : 4));
+    const out = new Array(acc.count * nComp);
+    for (let i = 0; i < acc.count; i++) {
+      const p = baseOff + i * stride;
+      for (let c = 0; c < nComp; c++) {
+        if (acc.componentType === 5126) out[i * nComp + c] = binDV.getFloat32(p + c * 4, true);
+        else if (acc.componentType === 5123) out[i * nComp + c] = binDV.getUint16(p + c * 2, true);
+        else if (acc.componentType === 5125) out[i * nComp + c] = binDV.getUint32(p + c * 4, true);
+        else out[i * nComp + c] = binDV.getUint8(p + c);
+      }
+    }
+    return out;
+  }
+
+  function applyTRS(v, node, isNormal) {
+    let x = v[0], y = v[1], z = v[2];
+    const s = node.scale || [1, 1, 1];
+    if (!isNormal) { x *= s[0]; y *= s[1]; z *= s[2]; }
+    if (node.rotation) {
+      const [qx, qy, qz, qw] = node.rotation;
+      const ix = qw * x + qy * z - qz * y;
+      const iy = qw * y + qz * x - qx * z;
+      const iz = qw * z + qx * y - qy * x;
+      const iw = -qx * x - qy * y - qz * z;
+      x = ix * qw + iw * -qx + iy * -qz - iz * -qy;
+      y = iy * qw + iw * -qy + iz * -qx - ix * -qz;
+      z = iz * qw + iw * -qz + ix * -qy - iy * -qx;
+    }
+    if (!isNormal && node.translation) {
+      x += node.translation[0];
+      y += node.translation[1];
+      z += node.translation[2];
+    }
+    if (isNormal) {
+      const l = Math.hypot(x, y, z) || 1;
+      return [x / l, y / l, z / l];
+    }
+    return [x, y, z];
+  }
+
+  // Build parent map so nested glTF node hierarchies apply full ancestor TRS chain
+  const nodes = gltf.nodes || [];
+  const parentOf = new Array(nodes.length).fill(-1);
+  nodes.forEach((n, idx) => (n.children || []).forEach(c => { parentOf[c] = idx; }));
+  function applyChain(v, nodeIdx, isNormal) {
+    let cur = v, idx = nodeIdx;
+    while (idx !== -1) { cur = applyTRS(cur, nodes[idx], isNormal); idx = parentOf[idx]; }
+    return cur;
+  }
+
+  const opaque = [], blend = [];
+  nodes.forEach((node, nodeIdx) => {
+    if (node.mesh === undefined) return;
+    const meshDef = gltf.meshes[node.mesh];
+    (meshDef.primitives || []).forEach((prim) => {
+      const posRaw = readAccessor(prim.attributes.POSITION);
+      const normRaw = prim.attributes.NORMAL !== undefined ? readAccessor(prim.attributes.NORMAL) : null;
+      const idxRaw = prim.indices !== undefined ? readAccessor(prim.indices) : null;
+      const mat = matArr[prim.material] || {};
+      const bc = (mat.pbrMetallicRoughness && mat.pbrMetallicRoughness.baseColorFactor) || [1, 1, 1, 1];
+      const em = mat.emissiveFactor || [0, 0, 0];
+      const isBlend = mat.alphaMode === "BLEND" || bc[3] < 0.99;
+
+      const count = idxRaw ? idxRaw.length : posRaw.length / 3;
+      const verts = [], norms = [], cols = [];
+      for (let i = 0; i < count; i++) {
+        const vi = idxRaw ? idxRaw[i] : i;
+        const tp = applyChain([posRaw[vi * 3], posRaw[vi * 3 + 1], posRaw[vi * 3 + 2]], nodeIdx, false);
+        verts.push(tp[0], tp[1], tp[2]);
+        if (normRaw) {
+          const tn = applyChain([normRaw[vi * 3], normRaw[vi * 3 + 1], normRaw[vi * 3 + 2]], nodeIdx, true);
+          norms.push(tn[0], tn[1], tn[2]);
+        } else norms.push(0, 1, 0);
+        cols.push(bc[0], bc[1], bc[2]);
+      }
+      const gpuMesh = createMesh(verts, norms, cols);
+      const entry = {
+        name: node.name || meshDef.name || "node",
+        mesh: gpuMesh,
+        alpha: bc[3],
+        emissive: Math.max(em[0], em[1], em[2]),
+        isBlend,
+      };
+      (isBlend ? blend : opaque).push(entry);
+    });
+  });
+  return { opaque, blend, triangles: [...opaque, ...blend].reduce((s, e) => s + e.mesh.count / 3, 0) };
+}
+
+window.LighthouseGLB = {
+  assets: {},
+  loadFromBuffer(key, arrayBuffer) {
+    this.assets[key] = parseGLB(arrayBuffer);
+    return this.assets[key];
+  },
+  loadFromBase64(key, b64) {
+    const bin = atob(b64);
+    const bytes = new Uint8Array(bin.length);
+    for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+    return this.loadFromBuffer(key, bytes.buffer);
+  },
+};
+
+// Embedded real 3D GLB asset: Instinct's wisp.glb (15.7 KB, 6 meshes, glTF 2.0)
+try {
+  window.LighthouseGLB.loadFromBase64("wisp", "Z2xURgIAAABoPQAA/BEAAEpTT057ImFzc2V0Ijp7InZlcnNpb24iOiIyLjAiLCJnZW5lcmF0b3IiOiJJbnN0aW5jdCBhc3NldCBwaXBlbGluZSJ9LCJzY2VuZSI6MCwic2NlbmVzIjpbeyJub2RlcyI6WzBdfV0sIm5vZGVzIjpbeyJuYW1lIjoiV2lzcFJvb3QiLCJjaGlsZHJlbiI6WzEsMiwzLDQsNSw2XX0seyJuYW1lIjoiQm9keSIsIm1lc2giOjB9LHsibmFtZSI6IkNvcmUiLCJtZXNoIjoxLCJ0cmFuc2xhdGlvbiI6WzAsMC4wNiwwLjE4XX0seyJuYW1lIjoiV2luZ0wiLCJtZXNoIjozLCJ0cmFuc2xhdGlvbiI6WzAuMywwLjEsMC4wXSwicm90YXRpb24iOlswLjEyLDAuMTUsMC4yNSwwLjk1XX0seyJuYW1lIjoiV2luZ1IiLCJtZXNoIjo0LCJ0cmFuc2xhdGlvbiI6Wy0wLjMsMC4xLDAuMF0sInJvdGF0aW9uIjpbMC4xMiwtMC4xNSwtMC4yNSwwLjk1XX0seyJuYW1lIjoiRXllcyIsIm1lc2giOjJ9LHsibmFtZSI6IlRhaWxzIiwibWVzaCI6NSwidHJhbnNsYXRpb24iOlswLDAuMDIsLTAuNV19XSwibWVzaGVzIjpbeyJuYW1lIjoiV2lzcEJvZHkiLCJwcmltaXRpdmVzIjpbeyJhdHRyaWJ1dGVzIjp7IlBPU0lUSU9OIjowLCJOT1JNQUwiOjF9LCJpbmRpY2VzIjoyLCJtYXRlcmlhbCI6MH1dfSx7Im5hbWUiOiJXaXNwQ29yZSIsInByaW1pdGl2ZXMiOlt7ImF0dHJpYnV0ZXMiOnsiUE9TSVRJT04iOjMsIk5PUk1BTCI6NH0sImluZGljZXMiOjUsIm1hdGVyaWFsIjoxfV19LHsibmFtZSI6IkV5ZXMiLCJwcmltaXRpdmVzIjpbeyJhdHRyaWJ1dGVzIjp7IlBPU0lUSU9OIjo2LCJOT1JNQUwiOjd9LCJpbmRpY2VzIjo4LCJtYXRlcmlhbCI6Mn1dfSx7Im5hbWUiOiJXaW5nTCIsInByaW1pdGl2ZXMiOlt7ImF0dHJpYnV0ZXMiOnsiUE9TSVRJT04iOjksIk5PUk1BTCI6MTB9LCJpbmRpY2VzIjoxMSwibWF0ZXJpYWwiOjR9XX0seyJuYW1lIjoiV2luZ1IiLCJwcmltaXRpdmVzIjpbeyJhdHRyaWJ1dGVzIjp7IlBPU0lUSU9OIjoxMiwiTk9STUFMIjoxM30sImluZGljZXMiOjE0LCJtYXRlcmlhbCI6NH1dfSx7Im5hbWUiOiJUYWlscyIsInByaW1pdGl2ZXMiOlt7ImF0dHJpYnV0ZXMiOnsiUE9TSVRJT04iOjE1LCJOT1JNQUwiOjE2fSwiaW5kaWNlcyI6MTcsIm1hdGVyaWFsIjozfV19XSwibWF0ZXJpYWxzIjpbeyJuYW1lIjoid2lzcF9ib2R5IiwicGJyTWV0YWxsaWNSb3VnaG5lc3MiOnsiYmFzZUNvbG9yRmFjdG9yIjpbMC40NSwwLjg1LDEuMCwxLjBdLCJtZXRhbGxpY0ZhY3RvciI6MC4wLCJyb3VnaG5lc3NGYWN0b3IiOjAuNn0sImVtaXNzaXZlRmFjdG9yIjpbMC4yNSwwLjY1LDAuOV19LHsibmFtZSI6Indpc3BfY29yZSIsInBick1ldGFsbGljUm91Z2huZXNzIjp7ImJhc2VDb2xvckZhY3RvciI6WzEuMCwwLjk4LDAuOCwxLjBdLCJtZXRhbGxpY0ZhY3RvciI6MC4wLCJyb3VnaG5lc3NGYWN0b3IiOjAuM30sImVtaXNzaXZlRmFjdG9yIjpbMS4wLDAuOSwwLjQ1XX0seyJuYW1lIjoid2lzcF9leWUiLCJwYnJNZXRhbGxpY1JvdWdobmVzcyI6eyJiYXNlQ29sb3JGYWN0b3IiOlswLjA1LDAuMTIsMC4yLDEuMF0sIm1ldGFsbGljRmFjdG9yIjowLjAsInJvdWdobmVzc0ZhY3RvciI6MC4yNX0sImVtaXNzaXZlRmFjdG9yIjpbMC45LDAuOTUsMS4wXX0seyJuYW1lIjoid2lzcF90YWlsIiwicGJyTWV0YWxsaWNSb3VnaG5lc3MiOnsiYmFzZUNvbG9yRmFjdG9yIjpbMC40LDAuOCwxLjAsMS4wXSwibWV0YWxsaWNGYWN0b3IiOjAuMCwicm91Z2huZXNzRmFjdG9yIjowLjV9LCJlbWlzc2l2ZUZhY3RvciI6WzAuMiwwLjUsMC43XX0seyJuYW1lIjoid2lzcF93aW5nIiwicGJyTWV0YWxsaWNSb3VnaG5lc3MiOnsiYmFzZUNvbG9yRmFjdG9yIjpbMC41NSwwLjksMS4wLDAuNl0sIm1ldGFsbGljRmFjdG9yIjowLjAsInJvdWdobmVzc0ZhY3RvciI6MC44fSwiZW1pc3NpdmVGYWN0b3IiOlswLjIsMC41LDAuN10sImFscGhhTW9kZSI6IkJMRU5EIn1dLCJhY2Nlc3NvcnMiOlt7ImJ1ZmZlclZpZXciOjAsImNvbXBvbmVudFR5cGUiOjUxMjYsImNvdW50Ijo0MiwidHlwZSI6IlZFQzMiLCJtaW4iOlstMC4zOCwtMC4zNCwtMC40Nl0sIm1heCI6WzAuMzgsMC4zNCwwLjQ2XX0seyJidWZmZXJWaWV3IjoxLCJjb21wb25lbnRUeXBlIjo1MTI2LCJjb3VudCI6NDIsInR5cGUiOiJWRUMzIn0seyJidWZmZXJWaWV3IjoyLCJjb21wb25lbnRUeXBlIjo1MTIzLCJjb3VudCI6MjQwLCJ0eXBlIjoiU0NBTEFSIn0seyJidWZmZXJWaWV3IjozLCJjb21wb25lbnRUeXBlIjo1MTI2LCJjb3VudCI6NDIsInR5cGUiOiJWRUMzIiwibWluIjpbLTAuMTYsLTAuMSwtMC4xNl0sIm1heCI6WzAuMTYsMC4yMiwwLjE2XX0seyJidWZmZXJWaWV3Ijo0LCJjb21wb25lbnRUeXBlIjo1MTI2LCJjb3VudCI6NDIsInR5cGUiOiJWRUMzIn0seyJidWZmZXJWaWV3Ijo1LCJjb21wb25lbnRUeXBlIjo1MTIzLCJjb3VudCI6MjQwLCJ0eXBlIjoiU0NBTEFSIn0seyJidWZmZXJWaWV3Ijo2LCJjb21wb25lbnRUeXBlIjo1MTI2LCJjb3VudCI6ODQsInR5cGUiOiJWRUMzIiwibWluIjpbLTAuMTc1LC0wLjAwOTk5OTk5OTk5OTk5OTk5NSwwLjM2XSwibWF4IjpbMC4xNzUsMC4xMSwwLjQyMDAwMDAwMDAwMDAwMDA0XX0seyJidWZmZXJWaWV3Ijo3LCJjb21wb25lbnRUeXBlIjo1MTI2LCJjb3VudCI6ODQsInR5cGUiOiJWRUMzIn0seyJidWZmZXJWaWV3Ijo4LCJjb21wb25lbnRUeXBlIjo1MTIzLCJjb3VudCI6NDgwLCJ0eXBlIjoiU0NBTEFSIn0seyJidWZmZXJWaWV3Ijo5LCJjb21wb25lbnRUeXBlIjo1MTI2LCJjb3VudCI6MTIsInR5cGUiOiJWRUMzIiwibWluIjpbMC4wLC0wLjAzLC0wLjM0XSwibWF4IjpbMS4wNSwwLjAsMC4xNF19LHsiYnVmZmVyVmlldyI6MTAsImNvbXBvbmVudFR5cGUiOjUxMjYsImNvdW50IjoxMiwidHlwZSI6IlZFQzMifSx7ImJ1ZmZlclZpZXciOjExLCJjb21wb25lbnRUeXBlIjo1MTIzLCJjb3VudCI6MjQsInR5cGUiOiJTQ0FMQVIifSx7ImJ1ZmZlclZpZXciOjEyLCJjb21wb25lbnRUeXBlIjo1MTI2LCJjb3VudCI6MTIsInR5cGUiOiJWRUMzIiwibWluIjpbLTEuMDUsLTAuMDMsLTAuMzRdLCJtYXgiOlstMC4wLDAuMCwwLjE0XX0seyJidWZmZXJWaWV3IjoxMywiY29tcG9uZW50VHlwZSI6NTEyNiwiY291bnQiOjEyLCJ0eXBlIjoiVkVDMyJ9LHsiYnVmZmVyVmlldyI6MTQsImNvbXBvbmVudFR5cGUiOjUxMjMsImNvdW50IjoyNCwidHlwZSI6IlNDQUxBUiJ9LHsiYnVmZmVyVmlldyI6MTUsImNvbXBvbmVudFR5cGUiOjUxMjYsImNvdW50IjoxMjYsInR5cGUiOiJWRUMzIiwibWluIjpbLTAuMTEsLTAuMTEsLTAuMTFdLCJtYXgiOlswLjExLDAuMTEsMC4xMV19LHsiYnVmZmVyVmlldyI6MTYsImNvbXBvbmVudFR5cGUiOjUxMjYsImNvdW50IjoxMjYsInR5cGUiOiJWRUMzIn0seyJidWZmZXJWaWV3IjoxNywiY29tcG9uZW50VHlwZSI6NTEyMywiY291bnQiOjcyMCwidHlwZSI6IlNDQUxBUiJ9XSwiYnVmZmVyVmlld3MiOlt7ImJ1ZmZlciI6MCwiYnl0ZU9mZnNldCI6MCwiYnl0ZUxlbmd0aCI6NTA0LCJ0YXJnZXQiOjM0OTYyfSx7ImJ1ZmZlciI6MCwiYnl0ZU9mZnNldCI6NTA0LCJieXRlTGVuZ3RoIjo1MDQsInRhcmdldCI6MzQ5NjJ9LHsiYnVmZmVyIjowLCJieXRlT2Zmc2V0IjoxMDA4LCJieXRlTGVuZ3RoIjo0ODAsInRhcmdldCI6MzQ5NjN9LHsiYnVmZmVyIjowLCJieXRlT2Zmc2V0IjoxNDg4LCJieXRlTGVuZ3RoIjo1MDQsInRhcmdldCI6MzQ5NjJ9LHsiYnVmZmVyIjowLCJieXRlT2Zmc2V0IjoxOTkyLCJieXRlTGVuZ3RoIjo1MDQsInRhcmdldCI6MzQ5NjJ9LHsiYnVmZmVyIjowLCJieXRlT2Zmc2V0IjoyNDk2LCJieXRlTGVuZ3RoIjo0ODAsInRhcmdldCI6MzQ5NjN9LHsiYnVmZmVyIjowLCJieXRlT2Zmc2V0IjoyOTc2LCJieXRlTGVuZ3RoIjoxMDA4LCJ0YXJnZXQiOjM0OTYyfSx7ImJ1ZmZlciI6MCwiYnl0ZU9mZnNldCI6Mzk4NCwiYnl0ZUxlbmd0aCI6MTAwOCwidGFyZ2V0IjozNDk2Mn0seyJidWZmZXIiOjAsImJ5dGVPZmZzZXQiOjQ5OTIsImJ5dGVMZW5ndGgiOjk2MCwidGFyZ2V0IjozNDk2M30seyJidWZmZXIiOjAsImJ5dGVPZmZzZXQiOjU5NTIsImJ5dGVMZW5ndGgiOjE0NCwidGFyZ2V0IjozNDk2Mn0seyJidWZmZXIiOjAsImJ5dGVPZmZzZXQiOjYwOTYsImJ5dGVMZW5ndGgiOjE0NCwidGFyZ2V0IjozNDk2Mn0seyJidWZmZXIiOjAsImJ5dGVPZmZzZXQiOjYyNDAsImJ5dGVMZW5ndGgiOjQ4LCJ0YXJnZXQiOjM0OTYzfSx7ImJ1ZmZlciI6MCwiYnl0ZU9mZnNldCI6NjI4OCwiYnl0ZUxlbmd0aCI6MTQ0LCJ0YXJnZXQiOjM0OTYyfSx7ImJ1ZmZlciI6MCwiYnl0ZU9mZnNldCI6NjQzMiwiYnl0ZUxlbmd0aCI6MTQ0LCJ0YXJnZXQiOjM0OTYyfSx7ImJ1ZmZlciI6MCwiYnl0ZU9mZnNldCI6NjU3NiwiYnl0ZUxlbmd0aCI6NDgsInRhcmdldCI6MzQ5NjN9LHsiYnVmZmVyIjowLCJieXRlT2Zmc2V0Ijo2NjI0LCJieXRlTGVuZ3RoIjoxNTEyLCJ0YXJnZXQiOjM0OTYyfSx7ImJ1ZmZlciI6MCwiYnl0ZU9mZnNldCI6ODEzNiwiYnl0ZUxlbmd0aCI6MTUxMiwidGFyZ2V0IjozNDk2Mn0seyJidWZmZXIiOjAsImJ5dGVPZmZzZXQiOjk2NDgsImJ5dGVMZW5ndGgiOjE0NDAsInRhcmdldCI6MzQ5NjN9XSwiYnVmZmVycyI6W3siYnl0ZUxlbmd0aCI6MTEwODh9XX0gIFArAABCSU4Aj5JMvtAUlD4AAAAAj5JMPtAUlD4AAAAAj5JMvtAUlL4AAAAAj5JMPtAUlL4AAAAAAAAAAN4JN75kWMg+AAAAAN4JNz5kWMg+AAAAAN4JN75kWMi+AAAAAN4JNz5kWMi+rIClPgAAAADwo3e+rIClPgAAAADwo3c+rIClvgAAAADwo3e+rIClvgAAAADwo3c+AGedvnsULj4zjxE+XI9Cvros1z0pir4+SH3wvWzVjD4fhWs+SH3wPWzVjD4fhWs+AAAAAHsUrj4AAAAASH3wPWzVjD4fhWu+SH3wvWzVjD4fhWu+XI9Cvros1z0pir6+AGedvnsULj4zjxG+XI/CvgAAAAAAAAAAXI9CPros1z0pir4+AGedPnsULj4zjxE+XI9Cvros170pir4+AAAAAAAAAAAfhes+AGedvnsULr4zjxG+AGedvnsULr4zjxE+AAAAAAAAAAAfheu+XI9Cvros170pir6+AGedPnsULj4zjxG+XI9CPros1z0pir6+AGedPnsULr4zjxE+XI9CPros170pir4+SH3wPWzVjL4fhWs+SH3wvWzVjL4fhWs+AAAAAHsUrr4AAAAASH3wvWzVjL4fhWu+SH3wPWzVjL4fhWu+XI9CPros170pir6+AGedPnsULr4zjxG+XI/CPgAAAAAAAAAAIMT3vmwHYD8AAAAAIMT3PmwHYD8AAAAAIMT3vmwHYL8AAAAAIMT3PmwHYL8AAAAAAAAAAAs3JL8ZZEQ/AAAAAAs3JD8ZZEQ/AAAAAAs3JL8ZZES/AAAAAAs3JD8ZZES/zABkPwAAAABc0Oi+zABkPwAAAABc0Og+zABkvwAAAABc0Oi+zABkvwAAAABc0Og+VOBLv4jTDD88qYA+ULQNv0nDwz5BaD0/gvyXvuNbXj+LJss+gvyXPuNbXj+LJss+AAAAAAAAgD8AAAAAgvyXPuNbXj+LJsu+gvyXvuNbXj+LJsu+ULQNv0nDwz5BaD2/VOBLv4jTDD88qYC+AACAvwAAAAAAAAAAULQNP0nDwz5BaD0/VOBLP4jTDD88qYA+ULQNv0nDw75BaD0/AAAAAAAAAAAAAIA/VOBLv4jTDL88qYC+VOBLv4jTDL88qYA+AAAAAAAAAAAAAIC/ULQNv0nDw75BaD2/VOBLP4jTDD88qYC+ULQNP0nDwz5BaD2/VOBLP4jTDL88qYA+ULQNP0nDw75BaD0/gvyXPuNbXr+LJss+gvyXvuNbXr+LJss+AAAAAAAAgL8AAAAAgvyXvuNbXr+LJsu+gvyXPuNbXr+LJsu+ULQNP0nDw75BaD2/VOBLP4jTDL88qYC+AACAPwAAAAAAAAAAAAAMAA4ACwANAAwABQAOAA0ADAANAA4AAAAOABAABQAPAA4AAQAQAA8ADgAPABAAAAAQABIAAQARABAABwASABEAEAARABIAAAASABQABwATABIACgAUABMAEgATABQAAAAUAAwACgAVABQACwAMABUAFAAVAAwAAQAPABcABQAWAA8ACQAXABYADwAWABcABQANABkACwAYAA0ABAAZABgADQAYABkACwAVABsACgAaABUAAgAbABoAFQAaABsACgATAB0ABwAcABMABgAdABwAEwAcAB0ABwARAB8AAQAeABEACAAfAB4AEQAeAB8AAwAgACIACQAhACAABAAiACEAIAAhACIAAwAiACQABAAjACIAAgAkACMAIgAjACQAAwAkACYAAgAlACQABgAmACUAJAAlACYAAwAmACgABgAnACYACAAoACcAJgAnACgAAwAoACAACAApACgACQAgACkAKAApACAABAAhABkACQAWACEABQAZABYAIQAWABkAAgAjABsABAAYACMACwAbABgAIwAYABsABgAlAB0AAgAaACUACgAdABoAJQAaAB0ACAAnAB8ABgAcACcABwAfABwAJwAcAB8ACQApABcACAAeACkAAQAXAB4AKQAeABcAhkWsvYXPSD4AAAAAhkWsPYXPSD4AAAAAhkWsvXvcm70AAAAAhkWsPXvcm70AAAAAAAAAAPiQxbziXgs+AAAAAGeTEz7iXgs+AAAAAPiQxbziXgu+AAAAAGeTEz7iXgu+4l4LPo/CdT2GRay94l4LPo/CdT2GRaw94l4Lvo/CdT2GRay94l4Lvo/CdT2GRaw9oowEvilcDz5zhEo9CtejvYEj4D2ijAQ+c4RKvUb9QT4K16M9c4RKPUb9QT4K16M9AAAAAK5HYT4AAAAAc4RKPUb9QT4K16O9c4RKvUb9QT4K16O9CtejvYEj4D2ijAS+oowEvilcDz5zhEq9Ctcjvo/CdT0AAAAACtejPYEj4D2ijAQ+oowEPilcDz5zhEo9CtejvXL4LDyijAQ+AAAAAI/CdT0K1yM+oowEvgrXo7xzhEq9oowEvgrXo7xzhEo9AAAAAI/CdT0K1yO+CtejvXL4LDyijAS+oowEPilcDz5zhEq9CtejPYEj4D2ijAS+oowEPgrXo7xzhEo9CtejPXL4LDyijAQ+c4RKPfw3jr0K16M9c4RKvfw3jr0K16M9AAAAAM3MzL0AAAAAc4RKvfw3jr0K16O9c4RKPfw3jr0K16O9CtejPXL4LDyijAS+oowEPgrXo7xzhEq9CtcjPo/CdT0AAAAAUJYGv0DEWT8AAAAAUJYGP0DEWT8AAAAAUJYGv0DEWb8AAAAAUJYGP0DEWb8AAAAAAAAAAFCWBr9AxFk/AAAAAFCWBj9AxFk/AAAAAFCWBr9AxFm/AAAAAFCWBj9AxFm/QMRZPwAAAABQlga/QMRZPwAAAABQlgY/QMRZvwAAAABQlga/QMRZvwAAAABQlgY/vRtPvwAAAD96N54+AAAAv3o3nj69G08/ejeevr0bTz8AAAA/ejeePr0bTz8AAAA/AAAAAAAAgD8AAAAAejeePr0bTz8AAAC/ejeevr0bTz8AAAC/AAAAv3o3nj69G0+/vRtPvwAAAD96N56+AACAvwAAAAAAAAAAAAAAP3o3nj69G08/vRtPPwAAAD96N54+AAAAv3o3nr69G08/AAAAAAAAAAAAAIA/vRtPvwAAAL96N56+vRtPvwAAAL96N54+AAAAAAAAAAAAAIC/AAAAv3o3nr69G0+/vRtPPwAAAD96N56+AAAAP3o3nj69G0+/vRtPPwAAAL96N54+AAAAP3o3nr69G08/ejeePr0bT78AAAA/ejeevr0bT78AAAA/AAAAAAAAgL8AAAAAejeevr0bT78AAAC/ejeePr0bT78AAAC/AAAAP3o3nr69G0+/vRtPPwAAAL96N56+AACAPwAAAAAAAAAAAAAMAA4ACwANAAwABQAOAA0ADAANAA4AAAAOABAABQAPAA4AAQAQAA8ADgAPABAAAAAQABIAAQARABAABwASABEAEAARABIAAAASABQABwATABIACgAUABMAEgATABQAAAAUAAwACgAVABQACwAMABUAFAAVAAwAAQAPABcABQAWAA8ACQAXABYADwAWABcABQANABkACwAYAA0ABAAZABgADQAYABkACwAVABsACgAaABUAAgAbABoAFQAaABsACgATAB0ABwAcABMABgAdABwAEwAcAB0ABwARAB8AAQAeABEACAAfAB4AEQAeAB8AAwAgACIACQAhACAABAAiACEAIAAhACIAAwAiACQABAAjACIAAgAkACMAIgAjACQAAwAkACYAAgAlACQABgAmACUAJAAlACYAAwAmACgABgAnACYACAAoACcAJgAnACgAAwAoACAACAApACgACQAgACkAKAApACAABAAhABkACQAWACEABQAZABYAIQAWABkAAgAjABsABAAYACMACwAbABgAIwAYABsABgAlAB0AAgAaACUACgAdABoAJQAaAB0ACAAnAB8ABgAcACcABwAfABwAJwAcAB8ACQApABcACAAeACkAAQAXAB4AKQAeABcAO30YvpDtzj0Ursc+qYq6vZDtzj0Ursc+O30Yvq8wiLoUrsc+qYq6va8wiLoUrsc+j8L1vVExlzz6vtQ+j8L1vXkApz36vtQ+j8L1vVExlzwvnbo+j8L1vXkApz0vnbo+VPGVvc3MTD3Smr8+VPGVvc3MTD1Xwc8+5ckqvs3MTD3Smr8+5ckqvs3MTD1Xwc8+n3EovgrXoz0vbcw+PQoXvjxfjD1EG9Q+qkgMvuDPyT0pXM8+zPPSveDPyT0pXM8+j8L1va5H4T0Ursc+zPPSveDPyT0AAMA+qkgMvuDPyT0AAMA+PQoXvjxfjD3lQLs+n3EovgrXoz367sI+MzMzvs3MTD0Ursc+pHC9vTxfjD1EG9Q+4KGavQrXoz0vbcw+PQoXviLbAD1EG9Q+j8L1vc3MTD09Ctc+n3EovgrXozz67sI+n3EovgrXozwvbcw+j8L1vc3MTD3sUbg+PQoXviLbAD3lQLs+4KGavQrXoz367sI+pHC9vTxfjD3lQLs+4KGavQrXozwvbcw+pHC9vSLbAD1EG9Q+zPPSvUI7vzopXM8+qkgMvkI7vzopXM8+j8L1vQrXI7wUrsc+qkgMvkI7vzoAAMA+zPPSvUI7vzoAAMA+pHC9vSLbAD3lQLs+4KGavQrXozz67sI+uB6Fvc3MTD0Ursc+qYq6PZDtzj0Ursc+O30YPpDtzj0Ursc+qYq6Pa8wiLoUrsc+O30YPq8wiLoUrsc+j8L1PVExlzz6vtQ+j8L1PXkApz36vtQ+j8L1PVExlzwvnbo+j8L1PXkApz0vnbo+5ckqPs3MTD3Smr8+5ckqPs3MTD1Xwc8+VPGVPc3MTD3Smr8+VPGVPc3MTD1Xwc8+4KGaPQrXoz0vbcw+pHC9PTxfjD1EG9Q+zPPSPeDPyT0pXM8+qkgMPuDPyT0pXM8+j8L1Pa5H4T0Ursc+qkgMPuDPyT0AAMA+zPPSPeDPyT0AAMA+pHC9PTxfjD3lQLs+4KGaPQrXoz367sI+uB6FPc3MTD0Ursc+PQoXPjxfjD1EG9Q+n3EoPgrXoz0vbcw+pHC9PSLbAD1EG9Q+j8L1Pc3MTD09Ctc+4KGaPQrXozz67sI+4KGaPQrXozwvbcw+j8L1Pc3MTD3sUbg+pHC9PSLbAD3lQLs+n3EoPgrXoz367sI+PQoXPjxfjD3lQLs+n3EoPgrXozwvbcw+PQoXPiLbAD1EG9Q+qkgMPkI7vzopXM8+zPPSPUI7vzopXM8+j8L1PQrXI7wUrsc+zPPSPUI7vzoAAMA+qkgMPkI7vzoAAMA+PQoXPiLbAD3lQLs+n3EoPgrXozz67sI+MzMzPs3MTD0Ursc+cxwPvxpDVD8AAAAAcxwPPxpDVD8AAAAAcxwPvxpDVL8AAAAAcxwPPxpDVL8AAAAAAAAAAO8pl76TlnQ/AAAAAO8plz6TlnQ/AAAAAO8pl76TlnS/AAAAAO8plz6TlnS/3mUpPwAAAAA78D+/3mUpPwAAAAA78D8/3mUpvwAAAAA78D+/3mUpvwAAAAA78D8/izY+v/SF1z5hMwU/MfGgvoVbNj6FtW4/TM2BvufAGz+fhUA/TM2BPufAGz+fhUA/AAAAAAAAgD8AAAAATM2BPufAGz+fhUC/TM2BvufAGz+fhUC/MfGgvoVbNj6FtW6/izY+v/SF1z5hMwW/AACAvwAAAAAAAAAAMfGgPoVbNj6FtW4/izY+P/SF1z5hMwU/MfGgvoVbNr6FtW4/AAAAAAAAAAAAAIA/izY+v/SF175hMwW/izY+v/SF175hMwU/AAAAAAAAAAAAAIC/MfGgvoVbNr6FtW6/izY+P/SF1z5hMwW/MfGgPoVbNj6FtW6/izY+P/SF175hMwU/MfGgPoVbNr6FtW4/TM2BPufAG7+fhUA/TM2BvufAG7+fhUA/AAAAAAAAgL8AAAAATM2BvufAG7+fhUC/TM2BPufAG7+fhUC/MfGgPoVbNr6FtW6/izY+P/SF175hMwW/AACAPwAAAAAAAAAAcxwPvxpDVD8AAAAAcxwPPxpDVD8AAAAAcxwPvxpDVL8AAAAAcxwPPxpDVL8AAAAAAAAAAO8pl76TlnQ/AAAAAO8plz6TlnQ/AAAAAO8pl76TlnS/AAAAAO8plz6TlnS/3mUpPwAAAAA78D+/3mUpPwAAAAA78D8/3mUpvwAAAAA78D+/3mUpvwAAAAA78D8/izY+v/SF1z5hMwU/MfGgvoVbNj6FtW4/TM2BvufAGz+fhUA/TM2BPufAGz+fhUA/AAAAAAAAgD8AAAAATM2BPufAGz+fhUC/TM2BvufAGz+fhUC/MfGgvoVbNj6FtW6/izY+v/SF1z5hMwW/AACAvwAAAAAAAAAAMfGgPoVbNj6FtW4/izY+P/SF1z5hMwU/MfGgvoVbNr6FtW4/AAAAAAAAAAAAAIA/izY+v/SF175hMwW/izY+v/SF175hMwU/AAAAAAAAAAAAAIC/MfGgvoVbNr6FtW6/izY+P/SF1z5hMwW/MfGgPoVbNj6FtW6/izY+P/SF175hMwU/MfGgPoVbNr6FtW4/TM2BPufAG7+fhUA/TM2BvufAG7+fhUA/AAAAAAAAgL8AAAAATM2BvufAG7+fhUC/TM2BPufAG7+fhUC/MfGgPoVbNr6FtW6/izY+P/SF175hMwW/AACAPwAAAAAAAAAAAAAMAA4ACwANAAwABQAOAA0ADAANAA4AAAAOABAABQAPAA4AAQAQAA8ADgAPABAAAAAQABIAAQARABAABwASABEAEAARABIAAAASABQABwATABIACgAUABMAEgATABQAAAAUAAwACgAVABQACwAMABUAFAAVAAwAAQAPABcABQAWAA8ACQAXABYADwAWABcABQANABkACwAYAA0ABAAZABgADQAYABkACwAVABsACgAaABUAAgAbABoAFQAaABsACgATAB0ABwAcABMABgAdABwAEwAcAB0ABwARAB8AAQAeABEACAAfAB4AEQAeAB8AAwAgACIACQAhACAABAAiACEAIAAhACIAAwAiACQABAAjACIAAgAkACMAIgAjACQAAwAkACYAAgAlACQABgAmACUAJAAlACYAAwAmACgABgAnACYACAAoACcAJgAnACgAAwAoACAACAApACgACQAgACkAKAApACAABAAhABkACQAWACEABQAZABYAIQAWABkAAgAjABsABAAYACMACwAbABgAIwAYABsABgAlAB0AAgAaACUACgAdABoAJQAaAB0ACAAnAB8ABgAcACcABwAfABwAJwAcAB8ACQApABcACAAeACkAAQAXAB4AKQAeABcAKgA2ADgANQA3ADYALwA4ADcANgA3ADgAKgA4ADoALwA5ADgAKwA6ADkAOAA5ADoAKgA6ADwAKwA7ADoAMQA8ADsAOgA7ADwAKgA8AD4AMQA9ADwANAA+AD0APAA9AD4AKgA+ADYANAA/AD4ANQA2AD8APgA/ADYAKwA5AEEALwBAADkAMwBBAEAAOQBAAEEALwA3AEMANQBCADcALgBDAEIANwBCAEMANQA/AEUANABEAD8ALABFAEQAPwBEAEUANAA9AEcAMQBGAD0AMABHAEYAPQBGAEcAMQA7AEkAKwBIADsAMgBJAEgAOwBIAEkALQBKAEwAMwBLAEoALgBMAEsASgBLAEwALQBMAE4ALgBNAEwALABOAE0ATABNAE4ALQBOAFAALABPAE4AMABQAE8ATgBPAFAALQBQAFIAMABRAFAAMgBSAFEAUABRAFIALQBSAEoAMgBTAFIAMwBKAFMAUgBTAEoALgBLAEMAMwBAAEsALwBDAEAASwBAAEMALABNAEUALgBCAE0ANQBFAEIATQBCAEUAMABPAEcALABEAE8ANABHAEQATwBEAEcAMgBRAEkAMABGAFEAMQBJAEYAUQBGAEkAMwBTAEEAMgBIAFMAKwBBAEgAUwBIAEEAAAAAAAAAAADNzMy9PQrXPgAAAAB7FK6+9ihcPwAAAACamZm+ZmaGPwAAAAAK16O8UrgePwAAAAApXA8+CtcjPgAAAADNzEw9AAAAAI/C9bzNzMy9PQrXPo/C9bx7FK6+9ihcP4/C9byamZm+ZmaGP4/C9bwK16O8UrgeP4/C9bwpXA8+CtcjPo/C9bzNzEw9AAAAAAAAgD8AAAAAAAAAAAAAgD8AAAAAAAAAAAAAgD8AAAAAAAAAAAAAgD8AAAAAAAAAAAAAgD8AAAAAAAAAAAAAgD8AAAAAAAAAAAAAgL8AAAAAAAAAAAAAgL8AAAAAAAAAAAAAgL8AAAAAAAAAAAAAgL8AAAAAAAAAAAAAgL8AAAAAAAAAAAAAgL8AAAAAAAABAAIAAAACAAMAAAADAAQAAAAEAAUABgAIAAcABgAJAAgABgAKAAkABgALAAoAAAAAgAAAAADNzMy9PQrXvgAAAAB7FK6+9ihcvwAAAACamZm+ZmaGvwAAAAAK16O8UrgevwAAAAApXA8+CtcjvgAAAADNzEw9AAAAgI/C9bzNzMy9PQrXvo/C9bx7FK6+9ihcv4/C9byamZm+ZmaGv4/C9bwK16O8Urgev4/C9bwpXA8+Ctcjvo/C9bzNzEw9AAAAAAAAgD8AAAAAAAAAAAAAgD8AAAAAAAAAAAAAgD8AAAAAAAAAAAAAgD8AAAAAAAAAAAAAgD8AAAAAAAAAAAAAgD8AAAAAAAAAAAAAgL8AAAAAAAAAAAAAgL8AAAAAAAAAAAAAgL8AAAAAAAAAAAAAgL8AAAAAAAAAAAAAgL8AAAAAAAAAAAAAgL8AAAAAAAACAAEAAAADAAIAAAAEAAMAAAAFAAQABgAHAAgABgAIAAkABgAJAAoABgAKAAsAmN9svXaivz0AAAAAmN9sPXaivz0AAAAAmN9svXaiv70AAAAAmN9sPXaiv70AAAAAAAAAAJjfbL12or89AAAAAJjfbD12or89AAAAAJjfbL12or+9AAAAAJjfbD12or+9dqK/PQAAAACY32y9dqK/PQAAAACY32w9dqK/vQAAAACY32y9dqK/vQAAAACY32w9X0G2va5HYT0POws9rkdhvQ87Cz1fQbY9DzsLvV9Btj2uR2E9DzsLPV9Btj2uR2E9AAAAAK5H4T0AAAAADzsLPV9Btj2uR2G9DzsLvV9Btj2uR2G9rkdhvQ87Cz1fQba9X0G2va5HYT0POwu9rkfhvQAAAAAAAAAArkdhPQ87Cz1fQbY9X0G2Pa5HYT0POws9rkdhvQ87C71fQbY9AAAAAAAAAACuR+E9X0G2va5HYb0POwu9X0G2va5HYb0POws9AAAAAAAAAACuR+G9rkdhvQ87C71fQba9X0G2Pa5HYT0POwu9rkdhPQ87Cz1fQba9X0G2Pa5HYb0POws9rkdhPQ87C71fQbY9DzsLPV9Btr2uR2E9DzsLvV9Btr2uR2E9AAAAAK5H4b0AAAAADzsLvV9Btr2uR2G9DzsLPV9Btr2uR2G9rkdhPQ87C71fQba9X0G2Pa5HYb0POwu9rkfhPQAAAAAAAAAALYEhvfOogj0AAAAALYEhPfOogj0AAAAALYEhvfOogr0AAAAALYEhPfOogr0AAAAAAAAAAC2BIb3zqII9AAAAAC2BIT3zqII9AAAAAC2BIb3zqIK9AAAAAC2BIT3zqIK986iCPQAAAAAtgSG986iCPQAAAAAtgSE986iCvQAAAAAtgSG986iCvQAAAAAtgSE9r4d4vZqZGT0s3L08mpkZvSzcvTyvh3g9LNy9vK+HeD2amRk9LNy9PK+HeD2amRk9AAAAAJqZmT0AAAAALNy9PK+HeD2amRm9LNy9vK+HeD2amRm9mpkZvSzcvTyvh3i9r4d4vZqZGT0s3L28mpmZvQAAAAAAAAAAmpkZPSzcvTyvh3g9r4d4PZqZGT0s3L08mpkZvSzcvbyvh3g9AAAAAAAAAACamZk9r4d4vZqZGb0s3L28r4d4vZqZGb0s3L08AAAAAAAAAACamZm9mpkZvSzcvbyvh3i9r4d4PZqZGT0s3L28mpkZPSzcvTyvh3i9r4d4PZqZGb0s3L08mpkZPSzcvbyvh3g9LNy9PK+HeL2amRk9LNy9vK+HeL2amRk9AAAAAJqZmb0AAAAALNy9vK+HeL2amRm9LNy9PK+HeL2amRm9mpkZPSzcvbyvh3i9r4d4PZqZGb0s3L28mpmZPQAAAAAAAAAANs7BvL7KHD0AAAAANs7BPL7KHD0AAAAANs7BvL7KHL0AAAAANs7BPL7KHL0AAAAAAAAAADbOwby+yhw9AAAAADbOwTy+yhw9AAAAADbOwby+yhy9AAAAADbOwTy+yhy9vsocPQAAAAA2zsG8vsocPQAAAAA2zsE8vsocvQAAAAA2zsG8vsocvQAAAAA2zsE8Nh4VvexRuDwB1WM87FG4vAHVYzw2HhU9AdVjvDYeFT3sUbg8AdVjPDYeFT3sUbg8AAAAAOxROD0AAAAAAdVjPDYeFT3sUbi8AdVjvDYeFT3sUbi87FG4vAHVYzw2HhW9Nh4VvexRuDwB1WO87FE4vQAAAAAAAAAA7FG4PAHVYzw2HhU9Nh4VPexRuDwB1WM87FG4vAHVY7w2HhU9AAAAAAAAAADsUTg9Nh4VvexRuLwB1WO8Nh4VvexRuLwB1WM8AAAAAAAAAADsUTi97FG4vAHVY7w2HhW9Nh4VPexRuDwB1WO87FG4PAHVYzw2HhW9Nh4VPexRuLwB1WM87FG4PAHVY7w2HhU9AdVjPDYeFb3sUbg8AdVjvDYeFb3sUbg8AAAAAOxROL0AAAAAAdVjvDYeFb3sUbi8AdVjPDYeFb3sUbi87FG4PAHVY7w2HhW9Nh4VPexRuLwB1WO87FE4PQAAAAAAAAAAUJYGv0DEWT8AAAAAUJYGP0DEWT8AAAAAUJYGv0DEWb8AAAAAUJYGP0DEWb8AAAAAAAAAAFCWBr9AxFk/AAAAAFCWBj9AxFk/AAAAAFCWBr9AxFm/AAAAAFCWBj9AxFm/QMRZPwAAAABQlga/QMRZPwAAAABQlgY/QMRZvwAAAABQlga/QMRZvwAAAABQlgY/vRtPvwAAAD96N54+AAAAv3o3nj69G08/ejeevr0bTz8AAAA/ejeePr0bTz8AAAA/AAAAAAAAgD8AAAAAejeePr0bTz8AAAC/ejeevr0bTz8AAAC/AAAAv3o3nj69G0+/vRtPvwAAAD96N56+AACAvwAAAAAAAAAAAAAAP3o3nj69G08/vRtPPwAAAD96N54+AAAAv3o3nr69G08/AAAAAAAAAAAAAIA/vRtPvwAAAL96N56+vRtPvwAAAL96N54+AAAAAAAAAAAAAIC/AAAAv3o3nr69G0+/vRtPPwAAAD96N56+AAAAP3o3nj69G0+/vRtPPwAAAL96N54+AAAAP3o3nr69G08/ejeePr0bT78AAAA/ejeevr0bT78AAAA/AAAAAAAAgL8AAAAAejeevr0bT78AAAC/ejeePr0bT78AAAC/AAAAP3o3nr69G0+/vRtPPwAAAL96N56+AACAPwAAAAAAAAAAUJYGv0DEWT8AAAAAUJYGP0DEWT8AAAAAUJYGv0DEWb8AAAAAUJYGP0DEWb8AAAAAAAAAAFCWBr9AxFk/AAAAAFCWBj9AxFk/AAAAAFCWBr9AxFm/AAAAAFCWBj9AxFm/QMRZPwAAAABQlga/QMRZPwAAAABQlgY/QMRZvwAAAABQlga/QMRZvwAAAABQlgY/vRtPvwAAAD96N54+AAAAv3o3nj69G08/ejeevr0bTz8AAAA/ejeePr0bTz8AAAA/AAAAAAAAgD8AAAAAejeePr0bTz8AAAC/ejeevr0bTz8AAAC/AAAAv3o3nj69G0+/vRtPvwAAAD96N56+AACAvwAAAAAAAAAAAAAAP3o3nj69G08/vRtPPwAAAD96N54+AAAAv3o3nr69G08/AAAAAAAAAAAAAIA/vRtPvwAAAL96N56+vRtPvwAAAL96N54+AAAAAAAAAAAAAIC/AAAAv3o3nr69G0+/vRtPPwAAAD96N56+AAAAP3o3nj69G0+/vRtPPwAAAL96N54+AAAAP3o3nr69G08/ejeePr0bT78AAAA/ejeevr0bT78AAAA/AAAAAAAAgL8AAAAAejeevr0bT78AAAC/ejeePr0bT78AAAC/AAAAP3o3nr69G0+/vRtPPwAAAL96N56+AACAPwAAAAAAAAAAUJYGv0DEWT8AAAAAUJYGP0DEWT8AAAAAUJYGv0DEWb8AAAAAUJYGP0DEWb8AAAAAAAAAAFCWBr9AxFk/AAAAAFCWBj9AxFk/AAAAAFCWBr9AxFm/AAAAAFCWBj9AxFm/QMRZPwAAAABQlga/QMRZPwAAAABQlgY/QMRZvwAAAABQlga/QMRZvwAAAABQlgY/vRtPvwAAAD96N54+AAAAv3o3nj69G08/ejeevr0bTz8AAAA/ejeePr0bTz8AAAA/AAAAAAAAgD8AAAAAejeePr0bTz8AAAC/ejeevr0bTz8AAAC/AAAAv3o3nj69G0+/vRtPvwAAAD96N56+AACAvwAAAAAAAAAAAAAAP3o3nj69G08/vRtPPwAAAD96N54+AAAAv3o3nr69G08/AAAAAAAAAAAAAIA/vRtPvwAAAL96N56+vRtPvwAAAL96N54+AAAAAAAAAAAAAIC/AAAAv3o3nr69G0+/vRtPPwAAAD96N56+AAAAP3o3nj69G0+/vRtPPwAAAL96N54+AAAAP3o3nr69G08/ejeePr0bT78AAAA/ejeevr0bT78AAAA/AAAAAAAAgL8AAAAAejeevr0bT78AAAC/ejeePr0bT78AAAC/AAAAP3o3nr69G0+/vRtPPwAAAL96N56+AACAPwAAAAAAAAAAAAAMAA4ACwANAAwABQAOAA0ADAANAA4AAAAOABAABQAPAA4AAQAQAA8ADgAPABAAAAAQABIAAQARABAABwASABEAEAARABIAAAASABQABwATABIACgAUABMAEgATABQAAAAUAAwACgAVABQACwAMABUAFAAVAAwAAQAPABcABQAWAA8ACQAXABYADwAWABcABQANABkACwAYAA0ABAAZABgADQAYABkACwAVABsACgAaABUAAgAbABoAFQAaABsACgATAB0ABwAcABMABgAdABwAEwAcAB0ABwARAB8AAQAeABEACAAfAB4AEQAeAB8AAwAgACIACQAhACAABAAiACEAIAAhACIAAwAiACQABAAjACIAAgAkACMAIgAjACQAAwAkACYAAgAlACQABgAmACUAJAAlACYAAwAmACgABgAnACYACAAoACcAJgAnACgAAwAoACAACAApACgACQAgACkAKAApACAABAAhABkACQAWACEABQAZABYAIQAWABkAAgAjABsABAAYACMACwAbABgAIwAYABsABgAlAB0AAgAaACUACgAdABoAJQAaAB0ACAAnAB8ABgAcACcABwAfABwAJwAcAB8ACQApABcACAAeACkAAQAXAB4AKQAeABcAKgA2ADgANQA3ADYALwA4ADcANgA3ADgAKgA4ADoALwA5ADgAKwA6ADkAOAA5ADoAKgA6ADwAKwA7ADoAMQA8ADsAOgA7ADwAKgA8AD4AMQA9ADwANAA+AD0APAA9AD4AKgA+ADYANAA/AD4ANQA2AD8APgA/ADYAKwA5AEEALwBAADkAMwBBAEAAOQBAAEEALwA3AEMANQBCADcALgBDAEIANwBCAEMANQA/AEUANABEAD8ALABFAEQAPwBEAEUANAA9AEcAMQBGAD0AMABHAEYAPQBGAEcAMQA7AEkAKwBIADsAMgBJAEgAOwBIAEkALQBKAEwAMwBLAEoALgBMAEsASgBLAEwALQBMAE4ALgBNAEwALABOAE0ATABNAE4ALQBOAFAALABPAE4AMABQAE8ATgBPAFAALQBQAFIAMABRAFAAMgBSAFEAUABRAFIALQBSAEoAMgBTAFIAMwBKAFMAUgBTAEoALgBLAEMAMwBAAEsALwBDAEAASwBAAEMALABNAEUALgBCAE0ANQBFAEIATQBCAEUAMABPAEcALABEAE8ANABHAEQATwBEAEcAMgBRAEkAMABGAFEAMQBJAEYAUQBGAEkAMwBTAEEAMgBIAFMAKwBBAEgAUwBIAEEAVABgAGIAXwBhAGAAWQBiAGEAYABhAGIAVABiAGQAWQBjAGIAVQBkAGMAYgBjAGQAVABkAGYAVQBlAGQAWwBmAGUAZABlAGYAVABmAGgAWwBnAGYAXgBoAGcAZgBnAGgAVABoAGAAXgBpAGgAXwBgAGkAaABpAGAAVQBjAGsAWQBqAGMAXQBrAGoAYwBqAGsAWQBhAG0AXwBsAGEAWABtAGwAYQBsAG0AXwBpAG8AXgBuAGkAVgBvAG4AaQBuAG8AXgBnAHEAWwBwAGcAWgBxAHAAZwBwAHEAWwBlAHMAVQByAGUAXABzAHIAZQByAHMAVwB0AHYAXQB1AHQAWAB2AHUAdAB1AHYAVwB2AHgAWAB3AHYAVgB4AHcAdgB3AHgAVwB4AHoAVgB5AHgAWgB6AHkAeAB5AHoAVwB6AHwAWgB7AHoAXAB8AHsAegB7AHwAVwB8AHQAXAB9AHwAXQB0AH0AfAB9AHQAWAB1AG0AXQBqAHUAWQBtAGoAdQBqAG0AVgB3AG8AWABsAHcAXwBvAGwAdwBsAG8AWgB5AHEAVgBuAHkAXgBxAG4AeQBuAHEAXAB7AHMAWgBwAHsAWwBzAHAAewBwAHMAXQB9AGsAXAByAH0AVQBrAHIAfQByAGsA");
+} catch (e) {
+  console.warn("wisp.glb load failed, using procedural fallback:", e);
+}
+
+/* =========================================================
+   10. MINIMAP RADAR
+   ========================================================= */
+function drawMinimap() {
+  const ctx = mmCtx, W = 140, C = 70, scale = 1.9;
+  ctx.clearRect(0, 0, W, W);
+  ctx.save();
+  ctx.beginPath(); ctx.arc(C, C, 68, 0, Math.PI * 2); ctx.clip();
+  ctx.fillStyle = "rgba(14, 48, 82, 0.72)";
+  ctx.fillRect(0, 0, W, W);
+  // Island circle
+  ctx.fillStyle = "rgba(38, 92, 58, 0.88)";
+  ctx.beginPath(); ctx.arc(C, C, 30 * scale, 0, Math.PI * 2); ctx.fill();
+  // Zone rings
+  ctx.strokeStyle = "rgba(255,255,255,0.22)"; ctx.lineWidth = 1;
+  ctx.beginPath(); ctx.arc(C + (-17)*scale, C + 1*scale, 8*scale, 0, Math.PI*2); ctx.stroke();
+  ctx.beginPath(); ctx.arc(C + templeX*scale, C + templeZ*scale, 8*scale, 0, Math.PI*2); ctx.stroke();
+  // Lighthouse dot
+  ctx.fillStyle = lighthouseLit ? "#fef08a" : "#f87171";
+  ctx.beginPath(); ctx.arc(C + lhX*scale, C + lhZ*scale, 5, 0, Math.PI * 2); ctx.fill();
+  // Shards
+  shards.forEach(s => {
+    if (s.collected) return;
+    ctx.fillStyle = s.unlocked ? "#fbbf24" : "#38bdf8";
+    ctx.beginPath(); ctx.arc(C + s.x*scale, C + s.z*scale, 4, 0, Math.PI * 2); ctx.fill();
+  });
+  // Player arrow
+  const px = C + player.x * scale, pz = C + player.z * scale;
+  ctx.fillStyle = "#ffffff";
+  ctx.beginPath(); ctx.arc(px, pz, 4, 0, Math.PI * 2); ctx.fill();
+  ctx.strokeStyle = "#fde68a"; ctx.lineWidth = 2;
+  ctx.beginPath(); ctx.moveTo(px, pz);
+  ctx.lineTo(px + Math.sin(player.yaw) * 9, pz + Math.cos(player.yaw) * 9); ctx.stroke();
+  ctx.restore();
+}
+
+/* =========================================================
+   11. RENDER LOOP (Sunset -> Night Atmosphere Transition)
+   ========================================================= */
+let lastTime = performance.now();
+function lerp(a, b, t) { return a + (b - a) * t; }
+function lerp3(a, b, t) { return [lerp(a[0],b[0],t), lerp(a[1],b[1],t), lerp(a[2],b[2],t)]; }
+
+function frame(now) {
+  if (isHidden) {
+    lastTime = now;
+    requestAnimationFrame(frame);
+    return;
+  }
+  const dt = Math.min(0.05, (now - lastTime) / 1000);
+  lastTime = now;
+  const t = now * 0.001;
+
+  updateLogic(dt, t);
+
+  // Resize canvas crisply
+  const dpr = Math.min(window.devicePixelRatio || 1, 2);
+  const w = Math.floor(canvas.clientWidth * dpr), h = Math.floor(canvas.clientHeight * dpr);
+  if (canvas.width !== w || canvas.height !== h) { canvas.width = w; canvas.height = h; }
+  gl.viewport(0, 0, w, h);
+
+  // Atmosphere shifts golden sunset -> twilight -> starry night
+  const n = collectedCount();
+  const nightTarget = won ? 1.0 : n / 3 * 0.85;
+  window._night = lerp(window._night || 0, nightTarget, dt * 1.4);
+  const nf = window._night;
+  sfx.update(dt, nf);
+
+  const skyCol = lerp3([0.92, 0.56, 0.34], [0.06, 0.10, 0.22], nf);
+  const sunCol = lerp3([1.0, 0.78, 0.48], [0.35, 0.46, 0.78], nf);
+  const ambCol = lerp3([0.48, 0.40, 0.44], [0.16, 0.21, 0.36], nf);
+  const sunDir = lerp3([-0.7, 0.45, -0.55], [0.3, 0.85, -0.4], nf);
+
+  gl.clearColor(skyCol[0], skyCol[1], skyCol[2], 1.0);
+  gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
+  gl.enable(gl.DEPTH_TEST);
+  gl.enable(gl.BLEND);
+  gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA);
+
+  // Camera
+  const target = [player.x, player.y + 1.9, player.z];
+  const camPos = [
+    target[0] + Math.sin(cam.yaw) * Math.cos(cam.pitch) * cam.dist,
+    target[1] + Math.sin(cam.pitch) * cam.dist + (started ? 0.6 : 4.2),
+    target[2] + Math.cos(cam.yaw) * Math.cos(cam.pitch) * cam.dist
+  ];
+  const proj = M4.perspective(0.95, w / Math.max(1, h), 0.3, 220);
+  const view = M4.lookAt(camPos, target, [0, 1, 0]);
+  curVP = M4.mul(proj, view);
+
+  gl.uniformMatrix4fv(loc.uVP, false, curVP);
+  gl.uniform1f(loc.uTime, t);
+  gl.uniform3fv(loc.uSunDir, sunDir);
+  gl.uniform3fv(loc.uSunCol, sunCol);
+  gl.uniform3fv(loc.uAmbCol, ambCol);
+  gl.uniform3fv(loc.uFogCol, skyCol);
+  gl.uniform1f(loc.uFogDensity, lerp(0.011, 0.014, nf) + lanternDim * 0.022);
+  gl.uniform3fv(loc.uCamPos, camPos);
+
+  // Terrain & animated ocean
+  draw(terrainMesh, 0, 0, 0, 0, 1, 1, 1, 0, 0, 0, 0, 1);
+  draw(oceanMesh, 0, 0, 0, 0, 1, 1, 1, 0, 0, 0.08, 1, 0.90);
+
+  // Trees & rocks
+  for (const tr of trees) {
+    draw(M.cylTrunk, tr.x, tr.y + 1.3 * tr.s, tr.z, tr.ry, tr.s, tr.s, tr.s);
+    draw(M.coneLeaf1, tr.x, tr.y + 2.2 * tr.s, tr.z, tr.ry, tr.s, tr.s, tr.s);
+    draw(M.coneLeaf2, tr.x, tr.y + 3.8 * tr.s, tr.z, tr.ry + 0.5, tr.s, tr.s, tr.s);
+  }
+  for (const rk of rocks) {
+    draw(M.rock, rk.x, rk.y + 0.35 * rk.s, rk.z, rk.ry, rk.s * 1.2, rk.s * 0.78, rk.s);
+  }
+  for (const pl of pillars) {
+    draw(M.pillar, pl.x, pl.y + 2.5 * pl.h, pl.z, 0, 1, pl.h, 1);
+  }
+
+  // Campfire on Beach
+  draw(M.boxWood, campX, campY + 0.16, campZ, 0.4, 1.3, 0.2, 0.22);
+  draw(M.boxWood, campX, campY + 0.16, campZ, -0.7, 1.3, 0.2, 0.22);
+  const fScale = 0.85 + Math.sin(t * 14) * 0.18;
+  draw(M.fire, campX, campY + 0.2, campZ, t * 2, fScale, fScale * 1.2, fScale, 0, 0, 1.2);
+
+  // Clue Stone at Pillar Forest entrance (-10.8, 3.2)
+  const csX = -10.8, csZ = 3.2, csY = islandHeight(csX, csZ);
+  draw(M.boxDark, csX, csY + 0.9, csZ, 0.3, 1.8, 1.8, 0.5);
+  draw(M.crystalSun, csX - 0.5, csY + 2.05, csZ + 0.1, t * 0.9, 0.25, 0.25, 0.25, 0, 0, 1.0);
+  draw(M.crystalWave, csX, csY + 2.05, csZ, t * 0.9, 0.25, 0.25, 0.25, 0, 0, 1.0);
+  draw(M.crystalStar, csX + 0.5, csY + 2.05, csZ - 0.1, t * 0.9, 0.25, 0.25, 0.25, 0, 0, 1.0);
+
+  // Puzzle 1: 3 Crystals (Sun / Wave / Star)
+  for (const cr of crystals) {
+    const cy_ = islandHeight(cr.x, cr.z);
+    draw(M.boxStone, cr.x, cy_ + 0.45, cr.z, 0, 1.1, 0.9, 1.1);
+    const em = cr.active ? 1.35 : 0.28 + Math.sin(t * 3 + cr.id) * 0.12;
+    draw(cr.mesh, cr.x, cy_ + 1.9 + Math.sin(t * 2.2 + cr.id) * 0.2, cr.z, t * (cr.active ? 2.2 : 0.7), 1, 1, 1, 0, 0, em);
+  }
+
+  // Puzzle 2: Temple Gate, Emitter, Receiver & Mirrors
+  draw(M.boxDark, templeX - 2.6, templeY + 2.3, templeZ - 3.3, 0, 1.2, 4.8, 1.2);
+  draw(M.boxDark, templeX + 2.6, templeY + 2.3, templeZ - 3.3, 0, 1.2, 4.8, 1.2);
+  draw(M.boxStone, templeX, templeY + 4.9, templeZ - 3.3, 0, 6.8, 0.9, 1.5);
+  // Sliding Stone Gate
+  draw(M.gate, templeX, templeY + 2.1 + gateSlide * 4.4, templeZ - 3.3);
+  // Emitter pedestal
+  draw(M.boxStone, beamEmitter.x, templeY + 0.85, beamEmitter.z, 0, 0.9, 1.7, 0.9);
+  draw(M.crystalSun, beamEmitter.x, templeY + 2.15, beamEmitter.z, t * 1.8, 0.55, 0.55, 0.55, 0, 0, 1.5);
+  // Receiver pedestal
+  draw(M.boxStone, beamReceiver.x, templeY + 0.85, beamReceiver.z, 0, 0.9, 1.7, 0.9);
+  draw(gateOpen ? M.crystalSun : M.boxDark, beamReceiver.x, templeY + 2.15, beamReceiver.z, t * 1.5, 0.6, 0.6, 0.6, 0, 0, gateOpen ? 1.6 : 0.1);
+  // Mirrors
+  for (const mr of mirrorObjs) {
+    const yaw = mr.step * (Math.PI / 4);
+    draw(M.boxStone, mr.x, templeY + 0.45, mr.z, 0, 1.2, 0.9, 1.2);
+    draw(M.mirrorFrame, mr.x, templeY + 1.9, mr.z, yaw);
+    draw(M.mirrorGlass, mr.x, templeY + 1.9, mr.z, yaw, 1, 1, 1, 0, 0, 0.45);
+  }
+  // Golden light beam path
+  const by = templeY + 2.15;
+  drawBeamSegment(beamEmitter.x, by, beamEmitter.z, mirrorObjs[0].x, by, mirrorObjs[0].z, 1.65, 0.88);
+  if (isMirror1Aligned()) {
+    drawBeamSegment(mirrorObjs[0].x, by, mirrorObjs[0].z, mirrorObjs[1].x, by, mirrorObjs[1].z, 1.65, 0.88);
+    if (isMirror2Aligned()) {
+      drawBeamSegment(mirrorObjs[1].x, by, mirrorObjs[1].z, beamReceiver.x, by, beamReceiver.z, 1.9, 0.95);
+    } else {
+      const a = mirrorObjs[1].step * (Math.PI / 4);
+      drawBeamSegment(mirrorObjs[1].x, by, mirrorObjs[1].z, mirrorObjs[1].x + Math.sin(a)*5.5, by, mirrorObjs[1].z + Math.cos(a)*5.5, 1.1, 0.55);
+    }
+  } else {
+    const a = mirrorObjs[0].step * (Math.PI / 4);
+    drawBeamSegment(mirrorObjs[0].x, by, mirrorObjs[0].z, mirrorObjs[0].x + Math.sin(a)*5.5, by, mirrorObjs[0].z + Math.cos(a)*5.5, 1.1, 0.55);
+  }
+
+  // Lighthouse
+  draw(M.lighthouseBase, lhX, lhY + 2.6, lhZ);
+  draw(M.lighthouseRed, lhX, lhY + 7.2, lhZ);
+  draw(M.lighthouseTop, lhX, lhY + 10.6, lhZ);
+  draw(M.lighthouseRoof, lhX, lhY + 12.1, lhZ);
+  // Lighthouse lantern core
+  draw(M.shard, lhX, lhY + 11.4, lhZ, t * 2.4, lighthouseLit ? 1.8 : 0.7, lighthouseLit ? 1.4 : 0.6, lighthouseLit ? 1.8 : 0.7, 0, 0, lighthouseLit ? 2.2 : 0.3);
+  if (lighthouseLit) {
+    const ba = t * 0.7;
+    draw(M.bigBeam, lhX + Math.sin(ba)*17, lhY + 11.4, lhZ + Math.cos(ba)*17, ba, 1, 1, 1, Math.PI/2, 0, 1.6, 0, 0.28);
+    draw(M.bigBeam, lhX - Math.sin(ba)*17, lhY + 11.4, lhZ - Math.cos(ba)*17, ba + Math.PI, 1, 1, 1, Math.PI/2, 0, 1.6, 0, 0.28);
+  }
+
+  // 3 Shards
+  for (const sh of shards) {
+    if (!sh.unlocked || sh.collected) continue;
+    const sy_ = islandHeight(sh.x, sh.z);
+    draw(M.shard, sh.x, sy_ + 1.9 + Math.sin(t * 2.8 + sh.id) * 0.3, sh.z, t * 1.9, 1.15, 1.15, 1.15, 0, 0, 1.55);
+  }
+
+  // Peaceful forest wisps (real 3D GLB asset from Instinct, opaque -> BLEND two-pass)
+  const wispGLB = window.LighthouseGLB && window.LighthouseGLB.assets.wisp;
+  for (const w of wisps) {
+    const s = w.calm > 0 ? 1.1 : 1.45;
+    const faceYaw = Math.atan2(Math.sin(t * w.spd + w.ph + Math.PI / 2), Math.cos(t * w.spd + w.ph + Math.PI / 2));
+    if (wispGLB) {
+      // Pass 1: Opaque nodes (Body, Core, Eyes, Tails)
+      for (const e of wispGLB.opaque) {
+        const em = (w.calm > 0 ? 0.35 : 0.85) * Math.max(0.35, e.emissive);
+        draw(e.mesh, w.x, w.y, w.z, faceYaw, s, s, s, 0, 0, em, 0, 1.0);
+      }
+      // Pass 2: Transparent BLEND nodes (WingL / WingR with subtle flutter)
+      gl.depthMask(false);
+      const flap = Math.sin(t * (w.calm > 0 ? 5.5 : 11.5) + w.ph) * 0.22;
+      for (const e of wispGLB.blend) {
+        const rz = e.name === "WingL" ? flap : (e.name === "WingR" ? -flap : 0);
+        draw(e.mesh, w.x, w.y, w.z, faceYaw, s, s, s, 0, rz, 0.55, 0, e.alpha);
+      }
+      gl.depthMask(true);
+    } else {
+      draw(M.wisp, w.x, w.y, w.z, t * 2.2, s * 0.7, s * 0.7, s * 0.7, 0, 0, w.calm > 0 ? 0.5 : 1.25);
+    }
+  }
+
+  // Ambient fireflies
+  for (const ff of fireflies) {
+    const fy = islandHeight(ff.x, ff.z) + ff.y + Math.sin(t * ff.spd + ff.ph) * 0.5;
+    draw(M.particle, ff.x + Math.sin(t * 0.3 + ff.ph) * 1.2, fy, ff.z, t, 0.65, 0.65, 0.65, 0, 0, 1.1 + nf * 0.8);
+  }
+
+  // Burst particles
+  for (const p of particles) {
+    const s = Math.max(0.1, p.life / p.max);
+    draw(M.particle, p.x, p.y, p.z, t * 4, s * 1.6, s * 1.6, s * 1.6, 0, 0, 1.5);
+  }
+
+  // Player character (contact shadow + animated bob & lantern)
+  const gShadow = Math.max(-0.08, islandHeight(player.x, player.z)) + 0.04;
+  draw(M.playerShadow, player.x, gShadow, player.z, 0, 1, 1, 1, 0, 0, 0, 0, 0.36);
+  const bob = player.grounded ? Math.abs(Math.sin(player.walkPhase)) * 0.14 : 0.1;
+  draw(M.playerCloak, player.x, player.y + 0.3 + bob, player.z, player.yaw);
+  draw(M.playerBody, player.x, player.y + 1.05 + bob, player.z, player.yaw);
+  draw(M.playerHead, player.x, player.y + 1.82 + bob, player.z, player.yaw);
+  // Held lantern glowing in hand
+  const lx = player.x + Math.sin(player.yaw + 0.65) * 0.65;
+  const lz = player.z + Math.cos(player.yaw + 0.65) * 0.65;
+  draw(M.playerLantern, lx, player.y + 1.18 + bob, lz, t * 2, pulseTime > 0 ? 1.8 : 1, pulseTime > 0 ? 1.8 : 1, pulseTime > 0 ? 1.8 : 1, 0, 0, Math.max(0.15, (1.5 + pulseTime * 1.5) * (1 - lanternDim * 0.78)));
+
+  drawMinimap();
+  requestAnimationFrame(frame);
+}
+
+updateObjectiveUI();
+requestAnimationFrame(frame);
+})();
+</script>
+</body>
+</html>
