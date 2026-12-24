@@ -19,7 +19,9 @@
     padding: 10px 14px;
     box-shadow: 0 8px 24px rgba(0,0,0,0.32);
   }
-  .objective { max-width: 340px; }
+  .objective { max-width: 340px; min-width: 0; flex: 1 1 auto; }
+  .objective-text, .objective-sub { overflow-wrap: anywhere; }
+  .top-bar > div:last-child { flex: 0 0 auto; }
   .objective-title { font-size: 11px; color: #fbbf24; letter-spacing: 0.04em; font-weight: 700; margin-bottom: 3px; }
   .objective-text { font-size: 14px; line-height: 1.4; color: #f8fafc; font-weight: 600; }
   .objective-sub { font-size: 12px; color: #cbd5e1; margin-top: 3px; }
@@ -124,8 +126,10 @@
   @media (pointer: coarse), (max-width: 720px) {
     #controls-hint { display: none; }
     .touch-ui { display: block; }
-    .objective { max-width: 210px; }
-    .objective-text { font-size: 12px; }
+    .objective { max-width: none; }
+    .objective-text { font-size: 12px; display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
+    .objective-sub { font-size: 11px; }
+    #toast { top: 150px; max-width: calc(100vw - 32px); font-size: 12px; }
     #minimap { width: 88px; height: 88px; bottom: 136px; left: 12px; }
   }
   #joy-zone {
