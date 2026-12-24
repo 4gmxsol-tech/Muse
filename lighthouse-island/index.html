@@ -1581,6 +1581,10 @@ function drawSkinnedGLB(key, opts) {
       const bones = e.mesh.bonesData || new Float32Array(MAX_BONES * 16);
       e.mesh.bonesData = bones;
       const count = Math.min(sk.joints.length, MAX_BONES);
+      if (sk.joints.length > MAX_BONES && !window.__boneWarned) {
+        window.__boneWarned = true;
+        console.warn("Skin has " + sk.joints.length + " joints but the engine supports " + MAX_BONES + "; extra bones are ignored.");
+      }
       for (let j = 0; j < count; j++) {
         const jointWorld = world[sk.joints[j]] || SM.ident();
         let m;
