@@ -112,6 +112,9 @@ body.menuopen #nbParty{display:flex}
   sh.innerHTML = '<button class="x" type="button" id="nbShut">&times;</button><h2>YOUR PARTY</h2>' +
     '<div class="sub">Room code</div><div class="code" id="nbShCode">----</div>' +
     '<div class="hint" id="nbShHint">Send this link to your friends. Each one shows up below when they are in.</div>' +
+    // v12e280: say on the sheet itself what a join costs on each path, so nobody reads a slow relay
+    // join as a broken button.
+    '<div class="hint" style="margin-top:4px;color:#9aa8c4">Same Wi-Fi joins in a few seconds. Different networks go through the relay: allow 20-40 seconds, and the join panel shows each path as it is tried.</div>' +
     '<canvas id="nbShQr" width="200" height="200"></canvas>' +
     '<div class="row"><input id="nbShLink" readonly><button class="act" type="button" id="nbShCopy">COPY</button><button class="act sec" type="button" id="nbShShare">SHARE</button></div>' +
     '<div class="sub">Players</div><div class="players" id="nbShPlayers"></div>' +
