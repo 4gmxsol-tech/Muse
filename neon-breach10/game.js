@@ -5424,6 +5424,8 @@ function netBroadcastSnap(s) {
 function spawnX() { return NET.mode === 'solo' ? 0 : ((NET.pid % 8) - 3.5) * 3; }
 function spawnZ(pid) { return (TH.spawnZ || 22) - Math.floor(pid / 8) * 3; }
 function mpStatus(t) {
+  // after PLAY SOLO INSTEAD the abandoned join keeps reporting for a few seconds; keep the solo answer
+  if (typeof JP !== 'undefined' && JP.cancelled && !NET.joining) { $('mpStatus').textContent = 'Playing solo. Press Create room when you want to host again.'; return; }
   // after a link-opened room falls back to solo, the abandoned attempt keeps reporting transport
   // progress for a few more seconds; keep the final answer on screen instead of the stale chatter
   if (NET.fallbackMsg) { $('mpStatus').textContent = NET.fallbackMsg; return; }
@@ -6070,8 +6072,58 @@ async function loadTurnCreds() {
     return CFTURN;
   } catch (e) { CFTURN_ERR = e.message; try { console.warn('[net] turn credentials unavailable: ' + e.message); } catch (er) {} return null; }
 }
+
+// v12e279: a join used to be one line of text inside a collapsed panel, so 20-40 s on the relay read
+// as a hang. This is the honest version: the stages it is actually trying, a live clock, what to
+// expect on each path, and a way out to solo at any moment.
+const JP = { el: null, t0: 0, iv: null, rows: {} };
+const JP_STAGES = [['direct', 'Same Wi-Fi'], ['relay', 'Relay'], ['turn', 'TURN relay']];
+function jpBuild(code) {
+  if (JP.el) return;
+  const d = document.createElement('div'); d.id = 'joinProg';
+  d.style.cssText = 'position:fixed;left:50%;bottom:calc(16px + env(safe-area-inset-bottom));transform:translateX(-50%);z-index:9999;width:min(420px,92vw);background:rgba(10,12,22,.94);border:1px solid #3a5f8a;border-radius:16px;padding:12px 14px;color:#dfe9ff;font:600 13px system-ui;box-shadow:0 8px 30px #000a';
+  d.innerHTML = '<div style="display:flex;justify-content:space-between;align-items:baseline;gap:8px"><b style="letter-spacing:.08em">JOINING ' + code + '</b><span id="jpClock" style="font-variant-numeric:tabular-nums;color:#9fd8ff">0.0s</span></div>'
+    + '<div id="jpRows" style="margin:8px 0 6px"></div>'
+    + '<div id="jpNote" style="font-weight:500;font-size:11.5px;line-height:1.45;color:#9aa8c4">Same Wi-Fi connects in a few seconds. On different networks the join goes through the relay and usually takes 20-40 seconds.</div>'
+    + '<button id="jpSolo" type="button" style="margin-top:10px;width:100%;padding:9px;border-radius:10px;border:1px solid #ffb25a;background:#2a1a10;color:#ffd9a0;font:800 12px system-ui;letter-spacing:.06em">PLAY SOLO INSTEAD</button>';
+  document.body.appendChild(d); JP.el = d; JP.rows = {};
+  for (const [id, label] of JP_STAGES) {
+    const r = document.createElement('div'); r.style.cssText = 'display:flex;align-items:center;gap:8px;margin:3px 0;opacity:.55';
+    r.innerHTML = '<span class="dot" style="width:8px;height:8px;border-radius:50%;background:#5a6a86;flex:0 0 auto"></span><span class="lb">' + label + '</span><span class="st" style="margin-left:auto;color:#9aa8c4;font-size:11px">waiting</span>';
+    d.querySelector('#jpRows').appendChild(r); JP.rows[id] = r;
+  }
+  const solo = d.querySelector('#jpSolo');
+  solo.addEventListener('click', () => {
+    NET.joining = false; JP.cancelled = true; jpHide();
+    try { const u = new URL(location.href); u.searchParams.delete('room'); history.replaceState(null, '', u.pathname + u.search); } catch (e) {}
+    const mp = $('mp'); if (mp) mp.open = false; document.body.classList.remove('menuopen');
+    mpStatus('Playing solo. Press Create room when you want to host again.');
+    toast('Solo on ' + (TH.name || MAP));
+  });
+}
+function jpShow(code) {
+  jpBuild(code); JP.cancelled = false; JP.t0 = performance.now();
+  if (JP.iv) clearInterval(JP.iv);
+  JP.iv = setInterval(() => {
+    const sec = (performance.now() - JP.t0) / 1000;
+    const c = JP.el && JP.el.querySelector('#jpClock'); if (c) c.textContent = sec.toFixed(1) + 's';
+    const n = JP.el && JP.el.querySelector('#jpNote');
+    if (n && sec > 14) n.textContent = 'Still connecting. The relay is slow on this network - a phone on the same Wi-Fi would already be in.';
+    if (sec > 26 && n) n.textContent = 'This is taking longer than the relay usually needs. Press PLAY SOLO INSTEAD to start now; the room can be joined again later.';
+  }, 120);
+}
+function jpStage(id, state) {
+  const r = JP.rows[id]; if (!r) return;
+  const dot = r.querySelector('.dot'), st = r.querySelector('.st');
+  if (state === 'try') { dot.style.background = '#ffd23f'; st.textContent = 'trying...'; r.style.opacity = '1'; }
+  else if (state === 'ok') { dot.style.background = '#5dffa0'; st.textContent = 'connected'; r.style.opacity = '1'; }
+  else if (state === 'fail') { dot.style.background = '#ff6a5a'; st.textContent = 'no answer'; r.style.opacity = '.75'; }
+}
+function jpHide() { if (JP.iv) { clearInterval(JP.iv); JP.iv = null; } if (JP.el) { JP.el.remove(); JP.el = null; JP.rows = {}; } }
+
 async function joinChain(code, silent) {
   let stages = [{ id: 'direct', cfg: ICE }];
+  if (!silent) { jpShow(code); jpStage('direct', 'try'); }
   const _cf = await loadTurnCreds();
   if (_cf) stages.push({ id: 'cloudflare', cfg: { iceServers: ICE.iceServers.concat(_cf) } });
   for (const t of TURNS) stages.push({ id: t.id, cfg: { iceServers: ICE.iceServers.concat(t.ice) } });
@@ -6084,21 +6136,23 @@ async function joinChain(code, silent) {
   } else if (lastVia) { const i = stages.findIndex((x) => x.id === lastVia); if (i > 0) stages = [stages[i]].concat(stages.slice(0, i), stages.slice(i + 1)); }
   const s0 = stages[0];
   if (!silent) mpStatus('Trying ' + s0.id + '... (room ' + code + ')'); netUi();
-  try { const c = await tryPeerJoin(code, s0.cfg, 5000); NET.via = s0.id; saveVia(s0.id); return c; }
-  catch (e) { const d = s0.id + ': ' + e; if (NET.diag[NET.diag.length - 1] !== d) NET.diag.push(d); }
+  try { const c = await tryPeerJoin(code, s0.cfg, 3000); NET.via = s0.id; saveVia(s0.id); if (!silent) jpStage(s0.id, 'ok'); return c; }
+  catch (e) { const d = s0.id + ': ' + e; if (NET.diag[NET.diag.length - 1] !== d) NET.diag.push(d); if (!silent) jpStage(s0.id, 'fail'); }
   // race: relay starts now and competes with the remaining TURN stages
   const abort = { aborted: false }; let relayDone = null;
   const relayP = tryRelayJoin(code, 40000, abort).then((rc) => { relayDone = rc || false; return rc; });
+  if (!silent) jpStage('relay', 'try');
   for (let i = 1; i < stages.length; i++) {
     if (relayDone !== null) break;
     const s = stages[i];
-    if (!silent) mpStatus('Trying ' + s.id + '... (room ' + code + ')'); netUi();
+    if (!silent) { mpStatus('Trying ' + s.id + '... (room ' + code + ')'); jpStage('turn', 'try'); netUi(); }
     try { const c = await tryPeerJoin(code, s.cfg, 5000); abort.aborted = true; NET.via = s.id; saveVia(s.id); return c; }
     catch (e) { const d = s.id + ': ' + e; if (NET.diag[NET.diag.length - 1] !== d) NET.diag.push(d); }
   }
-  if (!silent) mpStatus('Trying relay servers... (room ' + code + ')');
+  if (!silent) { mpStatus('Trying relay servers... (room ' + code + ')'); jpStage('relay', 'try'); }
   const rc = await relayP;
-  if (rc) { NET.via = 'relay'; saveVia('relay'); return rc; }
+  if (rc) { NET.via = 'relay'; saveVia('relay'); if (!silent) jpStage('relay', 'ok'); return rc; }
+  if (!silent) jpStage('relay', 'fail');
   if (NET.diag[NET.diag.length - 1] !== 'relay: unreachable') NET.diag.push('relay: unreachable');
   return null;
 }
@@ -6136,7 +6190,7 @@ setInterval(() => {
   _nbSnapWarn.style.display = 'block';
 }, 1000);
 function finishOk(c, how) {
-  nbReconShow(false);
+  nbReconShow(false); jpHide();
   NET.mode = 'client'; if (c._peer) NET.peer = c._peer; NET.hostConn = c; NET.joining = false; NET.via = how; NET.reconn = 0; netUi();
   mpStatus('Connected (' + how + ')' + (NET.diag.length ? ' - failed paths: ' + diagStr() : '') + '. Waiting for the host to start...');
   if (VC.on) netSend({ t: 'vj', on: 1 });
@@ -6182,7 +6236,7 @@ function joinRoom(code) {
       await new Promise((r) => setTimeout(r, wait));
     }
     if (NET.joining) {
-      NET.joining = false; netUi(); const _auto = NET.autoJoin; NET.autoJoin = false; NET.room = '';
+      NET.joining = false; jpHide(); netUi(); const _auto = NET.autoJoin; NET.autoJoin = false; NET.room = '';
       const _why = diagStr();
       mpStatus('Could not connect to room ' + code + ' (' + Math.round((performance.now() - t0) / 1000) + 's). What was tried: ' + _why + '. The room may be closed, or your network may block the relay. Press Join to retry, or play solo.');
       try { console.warn('[net] join failed for room ' + code + ' after ' + Math.round((performance.now() - t0) / 1000) + 's; paths: ' + _why); } catch (e) {}
