@@ -132,6 +132,13 @@
     #toast { top: 150px; max-width: calc(100vw - 32px); font-size: 12px; }
     #minimap { width: 88px; height: 88px; bottom: 136px; left: 12px; }
   }
+  @media (max-width: 430px) {
+    .top-bar { flex-wrap: wrap; gap: 8px; }
+    .top-bar > div:last-child { order: 1; margin-inline-start: auto; }
+    .objective { order: 2; flex: 1 1 100%; max-width: none; }
+    .objective-text { -webkit-line-clamp: 2; }
+    #toast { top: 168px; }
+  }
   #joy-zone {
     position: fixed; bottom: 18px; right: 18px; width: 112px; height: 112px;
     border-radius: 50%; background: rgba(15,23,42,0.45);
@@ -186,7 +193,7 @@
   <canvas id="minimap" width="140" height="140"></canvas>
 
   <div class="glass" id="controls-hint">
-    <kbd>WASD</kbd> / الأسهم: حركة &nbsp;|&nbsp; <kbd>Shift</kbd>: جري &nbsp;|&nbsp; <kbd>Space</kbd>: قفز<br>
+    <kbd>WASD</kbd> / الأسهم: حركة &nbsp;|&nbsp; <kbd>Shift</kbd> أو ادفع الجويستيك للآخر: جري &nbsp;|&nbsp; <kbd>Space</kbd>: قفز<br>
     <kbd>E</kbd>: تفاعل &nbsp;|&nbsp; <kbd>F</kbd>: نبضة المصباح &nbsp;|&nbsp; اسحب الماوس: الكاميرا
   </div>
 
@@ -757,6 +764,8 @@ let won = false;
 let elapsed = 0;
 let toastTimer = 0;
 let pulseTime = 0;
+let sprinting = false;
+let heroPrevX = null, heroPrevZ = null;
 let pulseCooldown = 0;
 let lanternDim = 0;
 let isHidden = false;
@@ -1105,7 +1114,9 @@ function updateLogic(dt, t) {
   const mag = Math.hypot(ix, iy);
   if (mag > 1) { ix /= mag; iy /= mag; }
 
-  const speed = (keys["ShiftLeft"] || keys["ShiftRight"]) ? 11.2 : 7.2;
+  const joyMag = Math.hypot(joyX, joyY);
+  sprinting = (keys["ShiftLeft"] || keys["ShiftRight"] || joyMag > 0.85);
+  const speed = sprinting ? 11.2 : 7.2;
   const sy = Math.sin(cam.yaw), cy = Math.cos(cam.yaw);
   const mx = ix * cy + iy * sy;
   const mz = -ix * sy + iy * cy;
@@ -1176,6 +1187,7 @@ function updateLogic(dt, t) {
       if (Math.hypot(player.x - sh.x, player.z - sh.z) < 2.15) {
         sh.collected = true;
         sfx.shardCollect();
+        pulseTime = 1.0;
         spawnBurst(sh.x, islandHeight(sh.x, sh.z) + 1.8, sh.z, 26);
         updateObjectiveUI();
         const cnt = collectedCount();
@@ -1851,16 +1863,15 @@ function frame(now) {
   const gShadow = Math.max(-0.08, islandHeight(player.x, player.z)) + 0.04;
   draw(M.playerShadow, player.x, gShadow, player.z, 0, 1, 1, 1, 0, 0, 0, 0, 0.36);
   const bob = player.grounded ? Math.abs(Math.sin(player.walkPhase)) * 0.14 : 0.1;
-  let _heroPrevX = null, _heroPrevZ = null;
   const heroAsset = window.LighthouseGLB && window.LighthouseGLB.assets && window.LighthouseGLB.assets.hero;
   let heroDrawn = false;
   if (heroAsset && heroAsset.skins && heroAsset.skins.length && window.LighthouseSkin) {
-    const dxp = player.x - (_heroPrevX || player.x);
-    const dzp = player.z - (_heroPrevZ || player.z);
-    const speed = Math.hypot(dxp, dzp) * 60;
-    _heroPrevX = player.x; _heroPrevZ = player.z;
-    const moving = speed > 0.8 || Math.hypot(joyX || 0, joyY || 0) > 0.15 || keys["KeyW"] || keys["KeyS"] || keys["KeyA"] || keys["KeyD"] || keys["ArrowUp"] || keys["ArrowDown"] || keys["ArrowLeft"] || keys["ArrowRight"];
-    const running = keys["ShiftLeft"] || keys["ShiftRight"];
+    const dxp = player.x - (heroPrevX === null ? player.x : heroPrevX);
+    const dzp = player.z - (heroPrevZ === null ? player.z : heroPrevZ);
+    const heroSpeed = Math.hypot(dxp, dzp) * 60;
+    heroPrevX = player.x; heroPrevZ = player.z;
+    const moving = heroSpeed > 0.8 || Math.hypot(joyX || 0, joyY || 0) > 0.15 || keys["KeyW"] || keys["KeyS"] || keys["KeyA"] || keys["KeyD"] || keys["ArrowUp"] || keys["ArrowDown"] || keys["ArrowLeft"] || keys["ArrowRight"];
+    const running = sprinting;
     const reactT = pulseTime > 0 ? (1.0 - pulseTime) / 1.4 : -1;
     const reacting = reactT >= 0 && reactT < 0.9;
     const clipName = reacting ? "react" : (!player.grounded ? "jump" : (moving ? (running ? "run" : "walk") : "idle"));
