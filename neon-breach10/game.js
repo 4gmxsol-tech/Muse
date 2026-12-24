@@ -4564,7 +4564,8 @@ function coachTick(dt) {
   if (COACH.step < 0) return; COACH.t += dt;
   if (COACH.step === 0) { if (Math.abs((player.yaw || 0) - COACH.yaw0) > 0.22 || COACH.t > 12) coachStep(1, 'HOLD FIRE TO SHOOT'); }
   else if (COACH.step === 1) { if ((state.shots || 0) - COACH.shots0 >= 3 || COACH.t > 14) coachStep(2, 'TAP RELOAD WHEN THE MAG IS LOW'); }
-  else if (COACH.step === 2) { const a = state.ammo[state.cur]; if (state.reloadT > 0 || COACH.t > 12 || (a && a.mag === 0)) coachEnd(); }
+  else if (COACH.step === 2) { const a = state.ammo[state.cur]; if (state.reloadT > 0 || COACH.t > 12 || (a && a.mag === 0)) { if (state.zoomed) coachEnd(); else coachStep(3, 'TAP ZOOM TO AIM IN'); } }
+  else if (COACH.step === 3) { if (state.zoomed || COACH.t > 12) coachEnd(); }
 }
 function reload() { const a = state.ammo[state.cur], W = WEAPONS[state.cur];
   if (state.reloadT > 0 && state.reloadMax > 0 && !state.reloadDone) { const pr = 1 - state.reloadT / state.reloadMax; if (pr >= 0.55 && pr <= 0.75) { state.reloadDone = true; state.reloadT = 0; finishReload(); state.perfT = 4; state.perfects = (state.perfects || 0) + 1; toast('PERFECT RELOAD +10% damage'); sfx('coin', 0.8); } return; } if (state.reloadT > 0 || a.mag >= effMag(state.cur) || a.res <= 0) return; state.reloadT = W.reload * Math.max(0.4, 1 - 0.06 * (save.meta.perm.rld || 0)); state.reloadMax = state.reloadT; state.reloadDone = false; sfx('reload'); updateHud(); }
